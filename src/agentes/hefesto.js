@@ -1,0 +1,146 @@
+// Hefesto: dispara o job no Jenkins, espera terminar e lê o relatório JUnit (testReport).
+// Com usuário + API token o Jenkins dispensa o crumb (CSRF).
+import { criarCliente, sleep } from '../lib/http.js';
+import { logger } from '../lib/log.js';
+
+export const caminhoJob = job =>
+  job
+    .split('/')
+    .filter(Boolean)
+    .map(p => `/job/${encodeURIComponent(p)}`)
+    .join('');
+
+// O Karate põe em errorDetails só a posição (">> classpath:...feature:10"); a causa fica no stack trace.
+export function motivo(c) {
+  const linhas = [c.errorDetails, c.errorStackTrace]
+    .filter(Boolean)
+    .join('\n')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean);
+  // 1º: uma linha de exceção com mensagem (TypeError: ..., UnknownHostException: ...); 2º: palavra-chave
+  const excecao = linhas.find(l => /\b\w*(Exception|Error)\b:\s*\S/.test(l) && !/KarateException:\s*$/.test(l));
+  const util = excecao || linhas.find(l => !/^>>|^at |^\.\.\.|^-+$/.test(l) && !/:\s*$/.test(l) && /exception|error|erro|failed|refused|timeout|timed out|status|match|unknownhost|ssl|not found|expected|falh/i.test(l));
+  const posicao = linhas.find(l => l.startsWith('>>'));
+  return [util, posicao].filter(Boolean).join('  ') || linhas[0] || '';
+}
+
+const STATUS_CASO = { PASSED: 'pass', FIXED: 'pass', FAILED: 'fail', REGRESSION: 'fail', SKIPPED: 'skip' };
+
+export function criarHefesto(cfg) {
+  const log = logger('Hefesto', cfg);
+  const jenkins = criarCliente('Jenkins', cfg.jenkins.url, { auth: 'basic', ...cfg.jenkins }, cfg);
+  const relativo = u => (u.startsWith(cfg.jenkins.url) ? u.slice(cfg.jenkins.url.length) : new URL(u).pathname);
+
+  // O crumb vale para a sessão em que foi emitido: devolve também o cookie dela.
+  async function crumb() {
+    const res = await jenkins('/crumbIssuer/api/json', { raw: true }).catch(e => {
+      throw new Error(`Hefesto: não consegui o crumb do Jenkins (${e.message}). Use um API token.`);
+    });
+    const d = await res.json();
+    const cookie = (res.headers.getSetCookie?.() || [])
+      .map(c => c.split(';')[0])
+      .join('; ');
+    return { [d.crumbRequestField]: d.crumb, ...(cookie ? { Cookie: cookie } : {}) };
+  }
+
+  async function disparar(job = cfg.jenkins.job, extras = {}) {
+    if (!job) throw new Error('Hefesto: defina JENKINS_JOB');
+    const params = { ...(cfg.jenkins.params || {}), ...extras };
+    const temParams = Object.keys(params).length > 0;
+    const q = temParams ? '?' + new URLSearchParams(params) : '';
+    if (cfg.dryRun) {
+      log(`[dry-run] dispararia ${job}${q}`);
+      return null;
+    }
+    const rota = `${caminhoJob(job)}/${temParams ? 'buildWithParameters' : 'build'}${q}`;
+    let res;
+    try {
+      res = await jenkins(rota, { method: 'POST', raw: true });
+    } catch (e) {
+      // 403 com senha (ou sem login): o Jenkins exige o crumb (proteção CSRF). Com API token isso não acontece.
+      if (e.status !== 403) throw e;
+      log('Jenkins pediu o crumb (CSRF); tentando de novo com ele');
+      res = await jenkins(rota, { method: 'POST', raw: true, headers: await crumb() });
+    }
+    const fila = res.headers.get('location');
+    if (!fila) throw new Error('Hefesto: o Jenkins não devolveu o item da fila (Location)');
+    log(`Build de ${job} na fila`);
+    return relativo(fila);
+  }
+
+  async function aguardarInicio(fila) {
+    const limite = Date.now() + cfg.buildTimeoutMs;
+    while (Date.now() < limite) {
+      const q = await jenkins(`${fila.replace(/\/$/, '')}/api/json`);
+      if (q.cancelled) throw new Error('Hefesto: build cancelado na fila');
+      if (q.executable?.number) return q.executable.number;
+      await sleep(cfg.pollMs);
+    }
+    throw new Error('Hefesto: tempo esgotado esperando o build sair da fila');
+  }
+
+  async function aguardarFim(job, numero) {
+    const limite = Date.now() + cfg.buildTimeoutMs;
+    log(`Acompanhando ${job} #${numero}`);
+    while (Date.now() < limite) {
+      const b = await jenkins(`${caminhoJob(job)}/${numero}/api/json?tree=building,result,duration,url`);
+      if (!b.building && b.result) {
+        log(`${job} #${numero} terminou: ${b.result}`);
+        return b;
+      }
+      await sleep(cfg.pollMs);
+    }
+    throw new Error(`Hefesto: tempo esgotado esperando ${job} #${numero}`);
+  }
+
+  async function lerResultados(job, numero) {
+    try {
+      const r = await jenkins(
+        `${caminhoJob(job)}/${numero}/testReport/api/json?tree=suites[cases[name,className,status,duration,errorDetails,errorStackTrace]]`
+      );
+      return (r.suites || []).flatMap(s =>
+        (s.cases || []).map(c => ({
+          nome: c.name,
+          classe: c.className,
+          status: STATUS_CASO[c.status] || 'fail',
+          duracao: c.duration || 0,
+          erro: motivo(c),
+        }))
+      );
+    } catch (e) {
+      if (e.status === 404) {
+        log(`${job} #${numero} não publicou relatório JUnit (testReport)`);
+        return [];
+      }
+      throw e;
+    }
+  }
+
+  // Lista os jobs (entra nas pastas até 3 níveis), com o nome no formato que o JENKINS_JOB espera: pasta/job
+  async function listarJobs() {
+    const arvore = 'jobs[name,_class,jobs[name,_class,jobs[name,_class]]]';
+    const d = await jenkins(`/api/json?tree=${encodeURIComponent(arvore)}`);
+    const saida = [];
+    const andar = (jobs = [], prefixo = '') => {
+      for (const j of jobs) {
+        const nome = prefixo + j.name;
+        if (j.jobs) andar(j.jobs, nome + '/');
+        else saida.push({ job: nome, tipo: (j._class || '').split('.').pop() });
+      }
+    };
+    andar(d.jobs);
+    return saida;
+  }
+
+  async function executar(job = cfg.jenkins.job, params = {}) {
+    const fila = await disparar(job, params);
+    if (!fila) return { simulado: true, job, casos: [] };
+    const numero = await aguardarInicio(fila);
+    const build = await aguardarFim(job, numero);
+    const casos = await lerResultados(job, numero);
+    return { job, numero, resultado: build.result, duracaoMs: build.duration, url: build.url, casos };
+  }
+
+  return { disparar, aguardarInicio, aguardarFim, lerResultados, executar, listarJobs };
+}

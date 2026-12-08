@@ -1,0 +1,160 @@
+// Ponta a ponta contra o mock: Zeus → Hermes → Atena → Hefesto → Hermes.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { criarMock } from '../mock/servidor.js';
+import { carregarConfig, exigirHttps } from '../src/lib/config.js';
+import { executarFluxo, casarResultados } from '../src/agentes/zeus.js';
+import { criarHefesto, caminhoJob, motivo } from '../src/agentes/hefesto.js';
+
+let mock, porta, pasta;
+const cfgPara = extra =>
+  carregarConfig({
+    JIRA_URL: `http://127.0.0.1:${porta}`,
+    JIRA_TOKEN: 'segredo-jira-123',
+    JIRA_PROJECT: 'PROJ',
+    ZEPHYR_CYCLE: 'PROJ-C1',
+    JENKINS_URL: `http://127.0.0.1:${porta}`,
+    JENKINS_USER: 'admin',
+    JENKINS_TOKEN: 'segredo-jenkins-456',
+    JENKINS_JOB: 'qa/karate-api-framework',
+    POLL_MS: '10',
+    ...extra,
+  });
+
+before(async () => {
+  mock = criarMock({ falhar: 'bloque' });
+  await new Promise(ok => mock.servidor.listen(0, '127.0.0.1', ok));
+  porta = mock.servidor.address().port;
+  pasta = await mkdtemp(join(tmpdir(), 'agentes-'));
+});
+after(async () => {
+  mock.servidor.close();
+  await rm(pasta, { recursive: true, force: true });
+});
+
+test('fluxo completo: cria casos, executa e grava resultados no ciclo', async () => {
+  mock.reset();
+  const r = await executarFluxo(cfgPara(), 'PROJ-101', { saida: pasta });
+  const e = mock.estado();
+
+  assert.equal(e.casos.length, 4);
+  assert.deepEqual(e.casos.map(c => c.key), ['PROJ-T1', 'PROJ-T2', 'PROJ-T3', 'PROJ-T4']);
+  assert.deepEqual(e.casos[0].issueLinks, ['PROJ-101']);
+  assert.equal(e.builds[0].job, 'qa/karate-api-framework');
+
+  assert.deepEqual(r.totais, { pass: 3, fail: 1, skip: 0, blocked: 0 });
+  assert.equal(e.resultados.length, 4);
+  assert.ok(e.resultados.every(x => x.ciclo === 'PROJ-C1'));
+  assert.equal(e.resultados.find(x => x.testCaseKey === 'PROJ-T3').status, 'Fail');
+
+  const feature = await readFile(join(pasta, 'PROJ-101', 'PROJ-101.feature'), 'utf8');
+  assert.match(feature, /@PROJ-T3 @PROJ-101-CA03/);
+  const resumo = await readFile(join(pasta, 'PROJ-101', 'resumo.md'), 'utf8');
+  assert.match(resumo, /3 ok · 1 falha/);
+  for (const s of ['segredo-jira-123', 'segredo-jenkins-456']) {
+    assert.ok(!resumo.includes(s) && !JSON.stringify(r).includes(s), 'segredo vazou no relatório');
+  }
+});
+
+test('dry-run não cria nada nem dispara build', async () => {
+  mock.reset();
+  const r = await executarFluxo(cfgPara({ DRY_RUN: 'true' }), 'PROJ-101', { saida: pasta });
+  const e = mock.estado();
+  assert.equal(e.casos.length + e.builds.length + e.resultados.length, 0);
+  assert.equal(r.build, null);
+});
+
+test('story sem critérios de aceite para o fluxo com erro claro', async () => {
+  mock.reset();
+  await assert.rejects(executarFluxo(cfgPara(), 'PROJ-999', { saida: pasta }), /HTTP 404/);
+});
+
+test('Hefesto envia parâmetros pelo buildWithParameters', async () => {
+  mock.reset();
+  await criarHefesto(cfgPara()).executar('karate', { AMBIENTE: 'hml' });
+  assert.deepEqual(mock.estado().builds[0].params, { AMBIENTE: 'hml' });
+});
+
+test('JENKINS_PARAMS vira padrão e o --param vence', async () => {
+  mock.reset();
+  const cfg = cfgPara({ JENKINS_PARAMS: 'AMBIENTE=des; TAGS=@smoke,@login ;THREADS=2' });
+  await criarHefesto(cfg).executar('karate', { AMBIENTE: 'hml' });
+  assert.deepEqual(mock.estado().builds[0].params, { AMBIENTE: 'hml', TAGS: '@smoke,@login', THREADS: '2' });
+});
+
+test('Jenkins com senha: pega o crumb (com o cookie da sessão) e dispara', async () => {
+  const m2 = criarMock({ exigirCrumb: true });
+  await new Promise(ok => m2.servidor.listen(0, '127.0.0.1', ok));
+  try {
+    const p2 = m2.servidor.address().port;
+    const cfg = carregarConfig({ JENKINS_URL: `http://127.0.0.1:${p2}`, JENKINS_USER: 'admin', JENKINS_TOKEN: 'senha', POLL_MS: '10' });
+    const r = await criarHefesto(cfg).executar('karate');
+    assert.equal(r.numero, 1);
+    assert.equal(m2.estado().builds.length, 1);
+  } finally {
+    m2.servidor.close();
+  }
+});
+
+test('lista os jobs, inclusive dentro de pastas', async () => {
+  const jobs = await criarHefesto(cfgPara()).listarJobs();
+  assert.deepEqual(jobs.map(j => j.job), ['karate-api-framework', 'qa/ruby-e2e']);
+  assert.equal(jobs[0].tipo, 'WorkflowJob');
+});
+
+test('casa resultado pela chave no nome ou pelo nome do cenário', () => {
+  const cen = [
+    { id: 'A', nome: 'Primeiro' },
+    { id: 'B', nome: 'Segundo' },
+    { id: 'C', nome: 'Terceiro' },
+  ];
+  const r = casarResultados(cen, { A: 'P-T1', B: 'P-T2', C: 'P-T3' }, [
+    { nome: 'P-T1 Primeiro', status: 'pass', duracao: 1 },
+    { nome: 'segundo', status: 'fail', duracao: 2 },
+    { nome: 'P-T10 Outro', status: 'fail', duracao: 1 },
+  ]);
+  assert.deepEqual(r.map(x => x.status), ['pass', 'fail', 'skip']);
+});
+
+test('token não trafega em http fora da máquina local', () => {
+  assert.throws(() => exigirHttps('JIRA_URL', 'http://jira.empresa.com'), /https/);
+  assert.doesNotThrow(() => exigirHttps('JIRA_URL', 'https://jira.empresa.com'));
+  assert.doesNotThrow(() => exigirHttps('JENKINS_URL', 'http://localhost:8080'));
+});
+
+test('motivo da falha vem do stack trace do Karate', () => {
+  const m = motivo({
+    errorDetails: '>> classpath:features/auth/login.feature:10',
+    errorStackTrace: 'com.intuit.karate.KarateException: \n>> classpath:features/auth/login.feature:10\njava.net.UnknownHostException: serverest.dev\n\tat com.x.Y.z(Y.java:1)',
+  });
+  assert.match(m, /UnknownHostException: serverest\.dev/);
+  assert.match(m, /login\.feature:10/);
+});
+
+test('caminho de job em pasta', () => {
+  assert.equal(caminhoJob('qa/karate api'), '/job/qa/job/karate%20api');
+});
+
+test('motivo prefere a exceção com mensagem à linha de código', () => {
+  const m = motivo({
+    errorDetails: '>> classpath:features/auth/login.feature:10',
+    errorStackTrace: "js failed:\n>>>>\n12:   karate.configure('connectTimeout', cfg.connectTimeout);\n<<<<\norg.graalvm.polyglot.PolyglotException: TypeError: Cannot read property 'connectTimeout' of undefined\n\tat x",
+  });
+  assert.match(m, /^org\.graalvm\.polyglot\.PolyglotException: TypeError: Cannot read property 'connectTimeout' of undefined/);
+});
+
+test('cenário já existente no Karate casa pelo nome, sem acento nem caixa', () => {
+  const r = casarResultados(
+    [{ id: 'A', nome: 'Cadastrar usuário com dados válidos' }],
+    { A: 'PROJ-T9' },
+    [
+      { nome: 'emailsSaoUnicos', status: 'pass', duracao: 0.1 },
+      { nome: 'cadastrar  usuario com dados validos', status: 'pass', duracao: 0.59 },
+    ]
+  );
+  assert.equal(r[0].status, 'pass');
+  assert.equal(r[0].duracao, 0.59);
+});

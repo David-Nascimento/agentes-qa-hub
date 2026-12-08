@@ -1,0 +1,23 @@
+{
+  "name": "agentes-qa-hub",
+  "version": "0.1.0",
+  "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins) e Zeus (orquestrador).",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "mock": "node mock/servidor.js",
+    "atena": "node --env-file-if-exists=.env src/cli.js atena",
+    "hermes": "node --env-file-if-exists=.env src/cli.js hermes",
+    "hefesto": "node --env-file-if-exists=.env src/cli.js hefesto",
+    "zeus": "node --env-file-if-exists=.env src/cli.js zeus",
+    "test": "node --test test/atena.test.js test/fluxo.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/David-Nascimento/agentes-qa-hub.git"
+  }
+}

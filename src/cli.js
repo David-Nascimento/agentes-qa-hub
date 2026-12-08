@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// Ponto de entrada: npm run <agente> -- <argumentos>
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { carregarConfig } from './lib/config.js';
+import { gerarCenarios, montarFeature } from './agentes/atena.js';
+import { criarHermes } from './agentes/hermes.js';
+import { criarHefesto } from './agentes/hefesto.js';
+import { executarFluxo } from './agentes/zeus.js';
+
+const AJUDA = `
+Uso:
+  npm run atena   -- <STORY>                 gera os cenários da story (não cria nada no Jira)
+  npm run hermes  -- story <STORY>           lê a story no Jira
+  npm run hermes  -- resultado <CASO> <pass|fail|blocked> [ciclo]
+  npm run hefesto -- [JOB] [--param CHAVE=VALOR ...]
+  npm run hefesto -- jobs                    lista os jobs do Jenkins (nome para o JENKINS_JOB)
+  npm run zeus    -- <STORY> [--param CHAVE=VALOR ...]   fluxo completo
+
+Exemplo com o mock:  npm run mock   (em outro terminal)  →  npm run zeus -- PROJ-101
+`;
+
+function separar(args) {
+  const params = {};
+  const resto = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--param' && args[i + 1]?.includes('=')) {
+      const [k, ...v] = args[++i].split('=');
+      params[k] = v.join('=');
+    } else resto.push(args[i]);
+  }
+  return { params, resto };
+}
+
+async function main() {
+  const [agente, ...args] = process.argv.slice(2);
+  const { params, resto } = separar(args);
+  if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
+  const cfg = carregarConfig();
+
+  switch (agente) {
+    case 'atena': {
+      if (!resto[0]) throw new Error('Informe a story. Ex.: npm run atena -- PROJ-101');
+      const story = await criarHermes(cfg).lerStory(resto[0]);
+      const gerado = gerarCenarios(story);
+      const feature = montarFeature(gerado);
+      const pasta = join('saida', story.key);
+      await mkdir(pasta, { recursive: true });
+      await writeFile(join(pasta, `${story.key}.feature`), feature);
+      console.log('\n' + feature);
+      console.log(`Salvo em ${join(pasta, `${story.key}.feature`)}`);
+      break;
+    }
+    case 'hermes': {
+      const hermes = criarHermes(cfg);
+      if (resto[0] === 'story' && resto[1]) console.log(await hermes.lerStory(resto[1]));
+      else if (resto[0] === 'resultado' && resto[1] && resto[2])
+        await hermes.gravarResultado(resto[1], { status: resto[2] }, { ciclo: resto[3] || cfg.zephyr.cycle });
+      else console.log(AJUDA);
+      break;
+    }
+    case 'hefesto': {
+      if (resto[0] === 'jobs') {
+        const jobs = await criarHefesto(cfg).listarJobs();
+        console.table(jobs);
+        console.log('Use o valor da coluna "job" em JENKINS_JOB.');
+        break;
+      }
+      const r = await criarHefesto(cfg).executar(resto[0] || cfg.jenkins.job, params);
+      console.table(r.casos.map(c => ({ caso: c.nome, status: c.status, tempo: c.duracao })));
+      const falhas = r.casos.filter(c => c.status === 'fail' && c.erro);
+      if (falhas.length) {
+        console.log('\nMotivo das falhas:');
+        for (const c of falhas) console.log(`- ${c.nome}: ${c.erro.split('\n').find(l => l.trim()) .trim().slice(0, 300)}`);
+      }
+      console.log(`${r.job} #${r.numero ?? '-'}: ${r.resultado ?? 'simulado'}`);
+      break;
+    }
+    case 'zeus': {
+      if (!resto[0]) throw new Error('Informe a story. Ex.: npm run zeus -- PROJ-101');
+      const r = await executarFluxo(cfg, resto[0], { params });
+      if (r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
+      break;
+    }
+    default:
+      console.log(AJUDA);
+      process.exitCode = 2;
+  }
+}
+
+main().catch(e => {
+  console.error('Erro:', e.message);
+  process.exitCode = 1;
+});

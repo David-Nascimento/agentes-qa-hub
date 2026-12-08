@@ -1,0 +1,63 @@
+// Configuração lida do ambiente (.env). Nenhum segredo fica no código.
+const env = process.env;
+
+const url = v => (v || '').replace(/\/$/, '');
+const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
+
+export function carregarConfig(e = env) {
+  const cfg = {
+    jira: {
+      url: url(e.JIRA_URL) || 'http://localhost:8089',
+      auth: e.JIRA_AUTH === 'basic' ? 'basic' : 'bearer',
+      user: e.JIRA_USER || '',
+      token: e.JIRA_TOKEN || '',
+      project: e.JIRA_PROJECT || 'PROJ',
+    },
+    zephyr: {
+      api: e.ZEPHYR_API_PATH || '/rest/atm/1.0',
+      cycle: e.ZEPHYR_CYCLE || '',
+    },
+    jenkins: {
+      url: url(e.JENKINS_URL) || 'http://localhost:8089',
+      user: e.JENKINS_USER || '',
+      token: e.JENKINS_TOKEN || '',
+      job: e.JENKINS_JOB || '',
+      // Parâmetros padrão do job, ex.: AMBIENTE=des;TAGS=@smoke;THREADS=2 (o --param da linha de comando vence)
+      params: lerParams(e.JENKINS_PARAMS),
+    },
+    dryRun: e.DRY_RUN === 'true',
+    buildTimeoutMs: num(e.BUILD_TIMEOUT_S, 900) * 1000,
+    pollMs: num(e.POLL_MS, 2000),
+  };
+  exigirHttps('JIRA_URL', cfg.jira.url);
+  exigirHttps('JENKINS_URL', cfg.jenkins.url);
+  return cfg;
+}
+
+// "A=1;B=x y" → { A: '1', B: 'x y' }. Separador ; porque as tags do Karate podem ter vírgula.
+export function lerParams(texto = '') {
+  const params = {};
+  for (const par of String(texto).split(';')) {
+    const i = par.indexOf('=');
+    if (i > 0) params[par.slice(0, i).trim()] = par.slice(i + 1).trim();
+  }
+  return params;
+}
+
+// Token só trafega em HTTPS, exceto para a própria máquina (mock e stack local).
+export function exigirHttps(nome, valor) {
+  const u = new URL(valor);
+  const local = ['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal'].includes(u.hostname);
+  if (u.protocol !== 'https:' && !local) {
+    throw new Error(`${nome} precisa ser https:// fora da máquina local (recebido: ${u.origin})`);
+  }
+}
+
+// Valores que nunca podem aparecer em log ou relatório.
+export const segredos = cfg => [cfg.jira.token, cfg.jenkins.token].filter(s => s && s.length >= 4);
+
+export function mascarar(texto, cfg) {
+  let t = String(texto);
+  for (const s of segredos(cfg)) t = t.split(s).join('***');
+  return t;
+}
