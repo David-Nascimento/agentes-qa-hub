@@ -8,6 +8,8 @@ O Argos fica rodando e, sozinho, consulta de tempos em tempos:
 | **GitHub Actions** | Últimas execuções de cada workflow de cada repositório | `/repos/<dono>/<repo>/actions/runs` |
 | **Zephyr Scale** | Resultados lançados nos ciclos, com o tempo de execução de cada caso | `/rest/atm/1.0/testrun/<ciclo>/testresults` |
 
+![Exemplo de saída do Argos no terminal](../img/argos-terminal.png)
+
 Ele **só lê** (só `GET`, ADR 0010). Não dispara build, não grava no Jira e não usa IA: a análise é regra simples, feita na sua máquina.
 
 ## O que ele avisa
@@ -54,6 +56,10 @@ Em cada rodada o Argos grava:
 | `saida/argos/resumo.md` | Pipelines (último build, resultado, duração, média, % de sucesso), cenários mais lentos e alertas da rodada |
 | `saida/argos/estado.json` | Histórico interno (últimos 20 tempos de cada cenário, último build visto de cada pipeline) |
 | `saida/eventos.jsonl` | Eventos para o painel |
+
+| Alerta levado ao Hefesto | Caixa de monitoramento |
+| --- | --- |
+| ![O Argos avisa o Hefesto que o build falhou](../img/argos-alerta.png) | ![Pipelines e cenários mais lentos](../img/argos-monitoramento.png) |
 
 No **coworking** (`npm run painel`), o Argos tem mesa própria, um telão na parede do térreo com a luz de cada pipeline e a caixa **Monitoramento · Argos** abaixo do coworking. Quando um alerta chega, ele vai até quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus.
 

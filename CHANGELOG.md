@@ -2,6 +2,12 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.8.1] - 2026-12-08
+
+### Documentação
+- README e guias com imagens: diagrama do fluxo, fluxo revisado, GIF do coworking, coworking completo, Argos no terminal, alerta do Argos e caixa de monitoramento (`docs/img/`).
+- Contagem de testes e de skills atualizada.
+
 ## [0.8.0] - 2026-12-08
 
 ### Adicionado

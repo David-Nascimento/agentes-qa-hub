@@ -2,6 +2,8 @@
 
 ## Visão geral
 
+![Fluxo dos agentes](img/fluxo.png)
+
 O agentes-qa-hub leva uma story do Jira até o resultado no ciclo do Zephyr Scale, passando pelo Jenkins. Cada etapa é um agente com uma responsabilidade só, e o Zeus orquestra o fluxo.
 
 ```mermaid
@@ -60,6 +62,8 @@ Trocar o Zephyr por outro gerenciador de testes, por exemplo, significa escrever
 Com `ATENA_BLOQUEAR_VAGOS=true`, o fluxo para entre as etapas 2 e 4 se houver critério vago.
 
 ## Fluxo revisado (recomendado com Jira real)
+
+![Fluxo revisado](img/fluxo-revisado.png)
 
 ```mermaid
 flowchart LR

@@ -10,9 +10,11 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 **Demonstração** (dados de exemplo, sem rodar nada): `http://localhost:4848/?demo=1`. Com mais agentes, para ver os andares: `?demo=1&agentes=14`.
 
-![Coworking dos agentes](../img/painel.png)
+![Coworking dos agentes em ação](../img/coworking.gif)
 
 ## O ambiente
+
+![Coworking completo, com atividade, monitoramento e histórico](../img/painel-completo.png)
 
 | Onde | O que é |
 | --- | --- |

@@ -1,17 +1,16 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.8.0](https://img.shields.io/badge/vers%C3%A3o-0.8.0-4C9A2A)
+![Versão 0.8.1](https://img.shields.io/badge/vers%C3%A3o-0.8.1-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
 
 Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
 
-```
-Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zephyr) → Hefesto (Jenkins) → Hermes (resultados no ciclo)
-                                         Zeus orquestra tudo
-```
+![Fluxo: story no Jira → Atena → Hermes → Hefesto → resultado no Zephyr; Zeus orquestra e o Argos vigia as pipelines](docs/img/fluxo.png)
+
+![Coworking dos agentes em ação: o Hermes busca a story no Jira e entrega à Atena](docs/img/coworking.gif)
 
 | Agente | O que faz |
 | --- | --- |
@@ -29,7 +28,7 @@ Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zeph
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 58 testes
+npm test                      # 68 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -53,6 +52,12 @@ npm run argos -- uma       # uma consulta só
 
 Configure no `.env` o que vigiar (`ARGOS_JENKINS_JOBS`, `ARGOS_GITHUB_REPOS`, `ARGOS_CICLOS`) e, para repositório privado, um `GITHUB_TOKEN` só de leitura. O resultado fica em `saida/argos/resumo.md` e no coworking. Para ligar junto com o Windows, veja o [guia do Argos](docs/guias/argos.md).
 
+![Exemplo de saída do Argos no terminal](docs/img/argos-terminal.png)
+
+| No coworking, o Argos leva cada alerta a quem precisa saber | Caixa de monitoramento |
+| --- | --- |
+| ![O Argos avisa o Hefesto que o build falhou](docs/img/argos-alerta.png) | ![Pipelines e cenários mais lentos](docs/img/argos-monitoramento.png) |
+
 ## Coworking dos agentes
 
 ```powershell
@@ -61,11 +66,13 @@ npm run painel        # http://localhost:4848 — ou ?demo=1 para a demonstraç�
 
 Um coworking em pixel art onde cada evento vira uma cena entre os agentes: o Zeus passa o bilhete da etapa, o Hermes busca a story no quiosque do Jira e entrega à Atena, a Atena manda os cenários, o Hefesto roda o build no rack do Jenkins e leva o relatório. Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço) e descem de elevador quando são chamados. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
 
-![Coworking dos agentes](docs/img/painel.png)
+![Coworking completo: escritório, atividade, monitoramento e histórico](docs/img/painel-completo.png)
 
 ## Na empresa: gerar → revisar → executar
 
 Fluxo recomendado com Jira e Jenkins reais, sem precisar de chave de LLM. Quem melhora os cenários é o QA com o agente da IDE (no Antigravity, a skill `story-revisada` conduz tudo):
+
+![Avaliar, gerar, revisar, simular, executar e acompanhar](docs/img/fluxo-revisado.png)
 
 ```powershell
 npm run hermes -- story PROJ-101        # 1. valida o acesso (só lê)
