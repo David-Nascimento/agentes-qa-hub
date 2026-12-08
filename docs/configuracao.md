@@ -44,6 +44,15 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | --- | --- | --- |
 | `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
 
+## Rede corporativa (no terminal, não no `.env`)
+
+Lidas quando o Node inicia, por isso vão no terminal ou nas variáveis de ambiente do Windows:
+
+| Variável | Quando usar |
+| --- | --- |
+| `NODE_EXTRA_CA_CERTS` | Jira ou Jenkins com certificado de uma CA interna (`unable to verify the first certificate`) |
+| `NODE_USE_ENV_PROXY=1` + `HTTPS_PROXY` | Proxy corporativo (Node 24) |
+
 ## Perfis prontos
 
 **Tudo no mock** (desenvolvimento, demonstração):

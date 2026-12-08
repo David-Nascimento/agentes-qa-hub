@@ -2,6 +2,12 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+- README enxuto como porta de entrada; detalhes em `docs/guias/` (Jira e Zephyr, Jenkins, Atena).
+- Documentação de rede corporativa (CA interna e proxy), conta de serviço e privacidade no Antigravity.
+
 ## [0.5.0] - 2026-12-08
 
 ### Adicionado

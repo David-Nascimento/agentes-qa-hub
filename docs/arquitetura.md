@@ -79,6 +79,10 @@ O Zeus casa cada teste do relatório JUnit do Jenkins com um caso do Zephyr:
 
 Teste sem correspondência é ignorado. Caso sem resultado aparece como "sem resultado" no resumo.
 
+## Guias
+
+Passo a passo de cada integração em [`docs/guias/`](guias/).
+
 ## Decisões
 
 As decisões técnicas e seus motivos estão em [`docs/adr/`](adr/).

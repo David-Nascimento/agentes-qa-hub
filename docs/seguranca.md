@@ -24,6 +24,17 @@
 - Mesmo mascarada, a story é informação da empresa. **Confira a política interna** antes de ligar a IA com o Jira corporativo.
 - A resposta da IA é tratada como sugestão: validada, completada pelas regras quando falta cobertura e marcada para revisão no `.feature`.
 
+## Antigravity (IA da IDE)
+
+- No fluxo `story-revisada`, o modelo do Antigravity lê a story, a avaliação e o `.feature`. Ele também é IA na nuvem: os dados da story saem da máquina como com `IA_PROVIDER`. Confira a política da empresa antes de usar com o Jira corporativo.
+- As skills e rules proíbem mostrar tokens ou o conteúdo do `.env` e exigem aprovação do QA antes de qualquer escrita real.
+
+## Credenciais pessoais e conta de serviço
+
+- Com o PAT ou o API token do seu usuário, tudo o que o agente fizer aparece como feito por você, com as suas permissões. Prefira tokens com validade.
+- Para uso contínuo, peça uma **conta de serviço** com permissão mínima (ex.: `svc-agentes-qa`).
+- Nunca desligue a verificação de certificado (`NODE_TLS_REJECT_UNAUTHORIZED=0`). Com CA interna, use `NODE_EXTRA_CA_CERTS` ([guia](guias/jira-zephyr.md#rede-corporativa)).
+
 ## Docker
 
 - A imagem roda com usuário sem privilégios (`node`), sem o `.env` e sem a pasta `saida/` (veja `.dockerignore`).

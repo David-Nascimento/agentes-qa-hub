@@ -54,6 +54,13 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | "não publicou relatório JUnit" | Job sem o passo `junit` | Adicione `junit '...xml'` no `post { always }` |
 | Tempo esgotado | Build parado na fila | Verifique executores e agentes do Jenkins |
 
+### Rede corporativa
+
+| Sintoma | Causa provável | Solução |
+| --- | --- | --- |
+| `unable to verify the first certificate` | CA interna da empresa | `$env:NODE_EXTRA_CA_CERTS="C:\caminho\ca.pem"` antes de rodar |
+| Timeout com a VPN ligada | Proxy corporativo | `$env:NODE_USE_ENV_PROXY="1"` e `$env:HTTPS_PROXY="http://proxy:porta"` |
+
 ### Atena com IA
 
 | Sintoma | Causa provável | Solução |
