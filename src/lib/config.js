@@ -25,12 +25,21 @@ export function carregarConfig(e = env) {
       // Parâmetros padrão do job, ex.: AMBIENTE=des;TAGS=@smoke;THREADS=2 (o --param da linha de comando vence)
       params: lerParams(e.JENKINS_PARAMS),
     },
+    // IA da Atena: desligada por padrão (IA_PROVIDER vazio = cenários por regras)
+    ia: {
+      provider: (e.IA_PROVIDER || '').trim().toLowerCase(),
+      key: e.IA_API_KEY || '',
+      modelo: e.IA_MODELO || '',
+      url: url(e.IA_URL),
+      max: num(e.IA_MAX_CENARIOS, 12),
+    },
     dryRun: e.DRY_RUN === 'true',
     buildTimeoutMs: num(e.BUILD_TIMEOUT_S, 900) * 1000,
     pollMs: num(e.POLL_MS, 2000),
   };
   exigirHttps('JIRA_URL', cfg.jira.url);
   exigirHttps('JENKINS_URL', cfg.jenkins.url);
+  if (cfg.ia.url) exigirHttps('IA_URL', cfg.ia.url);
   return cfg;
 }
 
@@ -54,7 +63,7 @@ export function exigirHttps(nome, valor) {
 }
 
 // Valores que nunca podem aparecer em log ou relatório.
-export const segredos = cfg => [cfg.jira.token, cfg.jenkins.token].filter(s => s && s.length >= 4);
+export const segredos = cfg => [cfg.jira?.token, cfg.jenkins?.token, cfg.ia?.key].filter(s => s && s.length >= 4);
 
 export function mascarar(texto, cfg) {
   let t = String(texto);

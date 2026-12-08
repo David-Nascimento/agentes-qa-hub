@@ -51,13 +51,38 @@ const STORIES = {
   },
 };
 
+// Resposta de IA previsível: um cenário positivo por critério do pedido + um negativo extra.
+function respostaIA(pedido, modo) {
+  const criterios = [...pedido.matchAll(/^(\d+)\. (.+)$/gm)].map(m => ({ n: +m[1], texto: m[2].trim() }));
+  const cenarios = criterios
+    .filter(c => !(modo === 'parcial' && c.n === 2))
+    .map(c => {
+      const m = c.texto.match(/^dad[oa]s?\s+(.+?),\s*quando\s+(.+?),\s*ent[ãa]o\s+(.+)$/i);
+      const [dado, quando, entao] = m ? m.slice(1) : ['o contexto da story', c.texto.toLowerCase(), 'o comportamento esperado acontece'];
+      return {
+        criterio: c.n,
+        tipo: 'positivo',
+        nome: entao.charAt(0).toUpperCase() + entao.slice(1, 70),
+        passos: [`Dado ${dado}`, `Quando ${quando}`, `Então ${entao}`],
+      };
+    });
+  cenarios.push({
+    criterio: 0,
+    tipo: 'negativo',
+    nome: 'Requisição sem autenticação é recusada',
+    passos: ['Dado um usuário não autenticado', 'Quando acessar a funcionalidade', 'Então o acesso é negado'],
+  });
+  return { cenarios };
+}
+
 export function criarMock({
   falhar = process.env.MOCK_FALHAR ?? 'bloque',
   exigirCrumb = process.env.MOCK_CRUMB === 'true', // imita o Jenkins com login por senha (CSRF ligado)
+  ia = process.env.MOCK_IA || 'ok', // ok | parcial (deixa o critério 2 sem cenário) | quebrado (resposta sem JSON)
 } = {}) {
   let estado;
   const reset = () =>
-    (estado = { casos: [], resultados: [], fila: [], builds: [], seq: { caso: 0, fila: 0, build: 0, resultado: 0 } });
+    (estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], seq: { caso: 0, fila: 0, build: 0, resultado: 0 } });
   reset();
 
   const json = (res, status, corpo, headers = {}) => {
@@ -95,6 +120,20 @@ export function criarMock({
 
     if (p === '/__estado') return json(res, 200, estado);
     if (p === '/__reset' && req.method === 'POST') return reset(), json(res, 204);
+    // ---------------- IA (Gemini e Claude) ----------------
+    const rotaGemini = /^\/v1beta\/models\/[^/]+:generateContent$/.test(p);
+    if ((rotaGemini || p === '/v1/messages') && req.method === 'POST') {
+      const chave = rotaGemini ? req.headers['x-goog-api-key'] : req.headers['x-api-key'];
+      if (!chave) return json(res, 401, { error: { message: 'API key ausente' } });
+      const b = await lerCorpo(req);
+      const pedido = rotaGemini ? b.contents?.[0]?.parts?.[0]?.text || '' : b.messages?.[0]?.content || '';
+      estado.ia.push({ provedor: rotaGemini ? 'gemini' : 'anthropic', pedido });
+      const texto = ia === 'quebrado' ? 'Desculpe, não consegui gerar os cenários.' : JSON.stringify(respostaIA(pedido, ia));
+      return rotaGemini
+        ? json(res, 200, { candidates: [{ content: { parts: [{ text: texto }] } }] })
+        : json(res, 200, { content: [{ type: 'text', text: '```json\n' + texto + '\n```' }] });
+    }
+
     if (!req.headers.authorization) return json(res, 401, { message: 'Sem autenticação' });
 
     // ---------------- Jira ----------------

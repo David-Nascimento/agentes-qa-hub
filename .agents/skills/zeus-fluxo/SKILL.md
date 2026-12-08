@@ -1,0 +1,40 @@
+---
+name: zeus-fluxo
+description: Executa o fluxo completo de QA de uma story do Jira - gera os cenários, cria os casos no Zephyr, roda a suíte no Jenkins e grava os resultados no ciclo. Use quando pedirem para "testar a story X de ponta a ponta" ou "rodar o fluxo dos agentes".
+---
+
+# Zeus: fluxo completo
+
+```
+Story (Jira) → Atena (cenários) → Hermes (casos no Zephyr) → Hefesto (Jenkins) → Hermes (resultados no ciclo)
+```
+
+## Antes de rodar
+
+1. Confirme a chave da story.
+2. Pergunte onde vai rodar, porque isso decide o `.env`:
+   - **Mock** (`npm run mock` aberto em outro terminal): seguro, nada real é tocado.
+   - **Jenkins real + Jira mock:** testa a execução de verdade sem escrever no Jira.
+   - **Jira real:** rode primeiro com `DRY_RUN=true` e só desligue depois que o usuário aprovar o que viu.
+3. Confirme que `npm test` passa.
+
+## Rodar
+
+```
+npm run zeus -- <CHAVE>
+```
+
+Com parâmetros do job: `npm run zeus -- <CHAVE> --param AMBIENTE=des`.
+
+## Depois de rodar
+
+1. Leia `saida/<CHAVE>/resumo.md` e apresente a tabela ao usuário.
+2. Para cada falha, use a explicação do motivo (como na skill `hefesto-jenkins`).
+3. Para cada cenário **sem resultado**: o nome no Jenkins não casou com o caso. O cenário no Karate precisa ter a chave do caso no nome (`PROJ-T12 ...`) ou o mesmo nome gerado pela Atena.
+4. Se a Atena usou IA, lembre o usuário de revisar os cenários `@negativo` e `@borda`.
+
+## Não faça
+
+- Não rode com `DRY_RUN=false` contra o Jira real sem confirmação explícita do usuário.
+- Não edite o `.env` para trocar de ambiente sem avisar.
+- Não cole tokens, chaves de IA ou o conteúdo do `.env` na conversa.

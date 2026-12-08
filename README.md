@@ -11,7 +11,7 @@ Story (Jira) → Atena (cenários) → Hermes (casos no Zephyr) → Hefesto (bui
 
 | Agente | Arquivo | O que faz |
 | --- | --- | --- |
-| **Atena** | `src/agentes/atena.js` | Lê os **Critérios de aceite** da story e gera cenários BDD (Gherkin pt-BR). `Dado…, quando…, então…` vira passos; critério livre é marcado `# REVISAR`. |
+| **Atena** | `src/agentes/atena.js` | Lê os **Critérios de aceite** da story e gera cenários BDD (Gherkin pt-BR). Por **regras** (padrão) ou com **IA** (Gemini ou Claude), que sugere também cenários negativos e de borda. |
 | **Hermes** | `src/agentes/hermes.js` | Jira + Zephyr Scale **Server/DC** (API ATM `/rest/atm/1.0`): lê a story, cria os casos (`PROJ-T…`) ligados a ela e grava o resultado de cada caso no ciclo. |
 | **Hefesto** | `src/agentes/hefesto.js` | Jenkins: dispara o job (com ou sem parâmetros), espera a fila e o build e lê o relatório JUnit (`testReport`). |
 | **Zeus** | `src/agentes/zeus.js` | Orquestra o fluxo, casa cada resultado do Jenkins com o caso do Zephyr e grava `saida/<STORY>/`. |
@@ -24,7 +24,7 @@ Sem dependências: só Node.js **22.9+**. Nenhum segredo fica no código: tudo v
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 18 testes, incluindo o fluxo ponta a ponta
+npm test                      # 32 testes: fluxo ponta a ponta, IA e pacote do Antigravity
 
 # terminal 1
 npm run mock                  # Jira + Zephyr + Jenkins falsos em http://localhost:8089
@@ -48,6 +48,24 @@ npm run hefesto -- jobs                       # lista os jobs do Jenkins
 npm run hefesto -- karate-api-tests --param AMBIENTE=des
 $env:MOCK_FALHAR=""; npm run mock             # mock com tudo passando
 ```
+
+## Atena com IA (opcional)
+
+Por padrão a Atena usa regras: `Dado…, quando…, então…` vira passos e critério livre sai marcado `# REVISAR`. Com IA ligada, ela pede os cenários a um modelo e:
+
+- **valida** a resposta (passos em Gherkin, um `Quando` por cenário, critério existente);
+- garante **cobertura**: critério que a IA esquecer entra pelas regras;
+- marca os cenários com `@negativo` ou `@borda` e avisa no topo do `.feature` que foram sugeridos por IA;
+- **volta para as regras** se o modelo estiver fora do ar ou responder fora do formato. O fluxo nunca quebra por causa da IA.
+
+```
+IA_PROVIDER=gemini          # ou anthropic
+IA_API_KEY=<sua chave>
+```
+
+**Privacidade:** antes de enviar, a Atena mascara e-mails, tokens, números longos (CPF, conta, telefone) e URLs da story. Mesmo assim, o título e os critérios vão para o provedor de IA. Com o Jira da empresa, confira a política interna antes de ligar.
+
+Para testar sem chave real, aponte para o mock: `IA_PROVIDER=gemini`, `IA_API_KEY=qualquer`, `IA_URL=http://localhost:8089`.
 
 ## 2. Jenkins de verdade (devops-observability-stack)
 
@@ -98,8 +116,24 @@ Quando um cenário falha, o Hefesto mostra o motivo tirado do stack trace do JUn
 - Tokens são mascarados (`***`) em logs, erros e relatórios.
 - Recomendado: tokens com permissão mínima e um projeto/ciclo de testes no Jira.
 
+## No Antigravity
+
+Abra a pasta do projeto como workspace. O Antigravity carrega sozinho:
+
+| Onde | O que é | Quando entra |
+| --- | --- | --- |
+| `AGENTS.md` | Papéis e regras do projeto | Sempre |
+| `.agents/skills/atena-cenarios` | Gera os cenários de uma story | Pedido de cenários, ou `/atena-cenarios` |
+| `.agents/skills/hermes-jira` | Lê story e grava resultado no Zephyr | Pedido sobre Jira, ou `/hermes-jira` |
+| `.agents/skills/hefesto-jenkins` | Roda job e explica falhas | Pedido sobre Jenkins, ou `/hefesto-jenkins` |
+| `.agents/skills/zeus-fluxo` | Fluxo completo da story | "Teste a story X de ponta a ponta", ou `/zeus-fluxo` |
+| `.agents/rules/cenarios-gherkin.md` | Padrão dos `.feature` | Ao mexer em `*.feature` |
+| `.agents/rules/jira-jenkins-reais.md` | Cuidados fora do mock | Quando o agente vai usar Jira/Jenkins reais |
+
+As skills chamam os comandos `npm run …` do projeto: o Antigravity orquestra e explica, e a lógica fica no código testado. Exemplo de pedido: *"Rode o fluxo da PROJ-103 no Jenkins real e me explique as falhas"*.
+
 ## Próximos passos
 
-- Plugar um modelo de IA na Atena (hoje ela é determinística: mesma story, mesmos cenários).
-- Levar para o Antigravity: cada agente vira uma skill, com o Zeus como workflow (veja `AGENTS.md`).
+- Validar a Atena com uma chave real do Gemini ou do Claude.
+- Conectar ao Jira/Zephyr real (primeiro com `DRY_RUN=true`).
 - Abrir bug no Jira para cada falha (o QA HUB IA já faz isso: `reportBug` em `qa-ai-agent/server/jira.js`).

@@ -1,0 +1,47 @@
+// Pacote do Antigravity: skills e rules no formato que ele carrega.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const frontmatter = texto => {
+  const m = texto.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+  if (!m) return null;
+  return Object.fromEntries(
+    m[1].split(/\r?\n/).map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim().replace(/^"|"$/g, '')])
+  );
+};
+
+const scripts = JSON.parse(await readFile('package.json', 'utf8')).scripts;
+
+test('cada skill tem SKILL.md com name igual à pasta e description', async () => {
+  const pastas = await readdir('.agents/skills');
+  assert.deepEqual(pastas.sort(), ['atena-cenarios', 'hefesto-jenkins', 'hermes-jira', 'zeus-fluxo']);
+  for (const p of pastas) {
+    const texto = await readFile(join('.agents/skills', p, 'SKILL.md'), 'utf8');
+    const fm = frontmatter(texto);
+    assert.ok(fm, `${p}: sem frontmatter`);
+    assert.equal(fm.name, p);
+    assert.ok(fm.description?.length > 40, `${p}: description curta demais`);
+    // todo "npm run X" citado na skill existe no package.json
+    for (const [, s] of texto.matchAll(/npm run (\w+)/g)) assert.ok(scripts[s], `${p}: script inexistente ${s}`);
+  }
+});
+
+test('rules têm trigger válido e os campos que ele exige', async () => {
+  for (const f of await readdir('.agents/rules')) {
+    const fm = frontmatter(await readFile(join('.agents/rules', f), 'utf8'));
+    assert.ok(['always_on', 'model_decision', 'glob', 'manual'].includes(fm?.trigger), `${f}: trigger inválido`);
+    if (fm.trigger === 'model_decision') assert.ok(fm.description, `${f}: model_decision exige description`);
+    if (fm.trigger === 'glob') assert.ok(fm.globs, `${f}: glob exige globs`);
+  }
+});
+
+test('nenhum segredo no pacote', async () => {
+  for (const dir of ['.agents/skills/atena-cenarios', '.agents/skills/hermes-jira', '.agents/skills/hefesto-jenkins', '.agents/skills/zeus-fluxo', '.agents/rules']) {
+    for (const f of await readdir(dir)) {
+      const t = await readFile(join(dir, f), 'utf8');
+      assert.ok(!/(TOKEN|KEY)=\S{6,}/.test(t), `${dir}/${f}: parece conter um segredo`);
+    }
+  }
+});

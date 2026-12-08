@@ -3,7 +3,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { carregarConfig } from './lib/config.js';
-import { gerarCenarios, montarFeature } from './agentes/atena.js';
+import { gerarCenarios, gerarCenariosComIA, montarFeature } from './agentes/atena.js';
+import { criarIA } from './lib/ia.js';
+import { logger } from './lib/log.js';
 import { criarHermes } from './agentes/hermes.js';
 import { criarHefesto } from './agentes/hefesto.js';
 import { executarFluxo } from './agentes/zeus.js';
@@ -42,7 +44,8 @@ async function main() {
     case 'atena': {
       if (!resto[0]) throw new Error('Informe a story. Ex.: npm run atena -- PROJ-101');
       const story = await criarHermes(cfg).lerStory(resto[0]);
-      const gerado = gerarCenarios(story);
+      const ia = criarIA(cfg);
+      const gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: logger('Atena', cfg) }) : gerarCenarios(story);
       const feature = montarFeature(gerado);
       const pasta = join('saida', story.key);
       await mkdir(pasta, { recursive: true });
