@@ -89,7 +89,7 @@ test('servidor: página, eventos via SSE, só GET e só localhost', async () => 
   try {
     const pagina = await http(porta);
     assert.equal(pagina.status, 200);
-    assert.match(pagina.corpo, /agentes-qa-hub · escritório/);
+    assert.match(pagina.corpo, /agentes-qa-hub · coworking/);
     assert.match(pagina.headers['content-security-policy'], /connect-src 'self'/);
 
     const sse = await http(porta, { caminho: '/eventos' });
@@ -103,4 +103,17 @@ test('servidor: página, eventos via SSE, só GET e só localhost', async () => 
   } finally {
     await painel.parar();
   }
+});
+
+test('página do painel: script válido e somente leitura (só EventSource, nenhuma escrita)', async () => {
+  const { Script } = await import('node:vm');
+  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const script = html.split('<script>')[1].split('</script>')[0];
+  assert.doesNotThrow(() => new Script(script));
+  assert.match(script, /new EventSource\('\/eventos'\)/);
+  for (const proibido of [/\bfetch\s*\(/, /XMLHttpRequest/, /sendBeacon/, /WebSocket/, /method\s*:/i, /<form/i]) {
+    assert.doesNotMatch(html, proibido, `o painel não pode ter ${proibido}`);
+  }
+  // cada sala comporta 10 agentes; o resto sobe de andar
+  assert.match(script, /const POR_ANDAR = 10;/);
 });

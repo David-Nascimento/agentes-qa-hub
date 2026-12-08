@@ -2,6 +2,21 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.7.0] - 2026-12-08
+
+### Alterado
+- O painel virou um coworking: uma sala aberta com uma mesa por agente, distribuídas automaticamente (ADR 0009).
+- Resolução maior: o desenho acompanha a tela e a densidade de pixels; personagens maiores, com acessórios próprios.
+- Cada evento vira uma cena entre os agentes: bilhete do Zeus, story entregue pelo Hermes à Atena, cenários para o Hermes, casos para o Hefesto, relatório do build de volta, comemoração no fim. As cenas aceleram quando os eventos chegam mais rápido que a animação.
+- Estações no térreo: quiosque do Jira, arquivo do Zephyr, rack do Jenkins, quadro do fluxo e café.
+
+### Adicionado
+- Andares: cada sala comporta 10 agentes; o 11º sobe para o 1º andar (Laboratório) e o 21º para o 2º andar (Terraço). Agentes e papéis trocam de andar pelo elevador.
+- Botões de andar e "Seguir a ação" (só mudam a visão; o painel continua somente leitura).
+- Agente com nome novo nos eventos ganha mesa automaticamente.
+- Demonstração com mais agentes: `?demo=1&agentes=14`.
+- Teste que garante que a página só usa `EventSource` (sem `fetch`, formulários ou WebSocket).
+
 ## [0.6.0] - 2026-12-08
 
 ### Adicionado

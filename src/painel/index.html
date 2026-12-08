@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>agentes-qa-hub · escritório</title>
+<title>agentes-qa-hub · coworking</title>
 <style>
   :root {
     --folha: #4C9A2A;
@@ -29,16 +29,24 @@
   .chip b { font-size: 17px; font-family: ui-monospace, Consolas, monospace; }
   .chip.ok b { color: var(--folha-escuro); }
   .chip.falha b { color: var(--erro); }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px 24px; }
-  #escritorio { width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 3px solid var(--folha-escuro); background: #6DB33F; display: block; }
-  aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  section.caixa { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; }
+  main { padding: 16px 20px 24px; max-width: 1500px; margin: 0 auto; }
+  #coworking { width: 100%; aspect-ratio: 16 / 10; display: block; border-radius: 12px; border: 3px solid var(--folha-escuro); background: #E6D9BE; image-rendering: pixelated; }
+  #andares { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  #andares[hidden] { display: none; }
+  #andares button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--borda); background: #fff; color: var(--texto); cursor: pointer; }
+  #andares button.ativo { background: var(--folha); color: #fff; border-color: var(--folha); }
+  #andares button .ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #F2B705; margin-left: 6px; vertical-align: middle; }
+  #andares .seguir { margin-left: auto; }
+  #andares .seguir.ligado { background: var(--folha-claro); color: var(--folha-escuro); border-color: var(--folha); }
+  .paineis { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  section.caixa { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; min-width: 0; }
   section.caixa h2 { margin: 0; font-size: 14px; padding: 10px 14px; background: var(--folha); color: #fff; letter-spacing: .3px; }
-  #feed, #historico { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; font-size: 13px; }
+  #feed, #historico { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-size: 13px; }
   #feed li { padding: 7px 14px; border-bottom: 1px solid #F0F5EC; display: grid; grid-template-columns: 62px 64px 1fr; gap: 6px; }
   #feed li time { color: var(--suave); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
   #feed li .ag { font-weight: 700; }
   #feed li.erro { background: #FDF1EF; }
+  #feed li.vazio { display: block; }
   #historico li { padding: 10px 14px; border-bottom: 1px solid #F0F5EC; }
   #historico li .linha1 { display: flex; justify-content: space-between; font-weight: 700; }
   #historico li .linha2 { color: var(--suave); font-size: 12px; margin-top: 3px; }
@@ -47,15 +55,15 @@
   .pill.ok { background: var(--folha-claro); color: var(--folha-escuro); }
   .pill.falha { background: #FBE9E7; color: var(--erro); }
   .pill.bloq { background: #FFF4D6; color: #8A6100; }
-  footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
+  footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 900px) { .paineis { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
 </style>
 </head>
 <body>
 <header>
-  <h1><span class="logo"></span>agentes-qa-hub · escritório</h1>
+  <h1><span class="logo"></span>agentes-qa-hub · coworking</h1>
   <span id="status">conectando…</span>
-  <span class="somente-leitura">Somente leitura: o painel só observa os agentes.</span>
+  <span class="somente-leitura">Somente leitura: o painel só observa os eventos dos agentes.</span>
 </header>
 
 <div id="placar">
@@ -70,8 +78,9 @@
 </div>
 
 <main>
-  <canvas id="escritorio" width="960" height="600" aria-label="Escritório dos agentes em pixel art"></canvas>
-  <aside>
+  <nav id="andares" hidden aria-label="Andares do prédio"></nav>
+  <canvas id="coworking" aria-label="Coworking dos agentes em pixel art"></canvas>
+  <div class="paineis">
     <section class="caixa">
       <h2>Atividade</h2>
       <ul id="feed"><li class="vazio">Esperando os agentes…</li></ul>
@@ -80,51 +89,76 @@
       <h2>Histórico de stories</h2>
       <ul id="historico"><li class="vazio">Nenhuma story rodada ainda.</li></ul>
     </section>
-  </aside>
+  </div>
 </main>
 <footer>Os agentes gravam cada passo em <code>saida/eventos.jsonl</code>; este painel só lê esse arquivo. Demonstração: <a href="?demo=1">?demo=1</a></footer>
 
 <script>
 'use strict';
-// ------------------------------------------------------------------ estado
-const AGENTES = {
-  Atena:   { cor: '#4C9A2A', sala: 'LABORATÓRIO',      papel: 'cenários',        cabelo: '#5B3A1E', pele: '#F2C9A0' },
-  Hermes:  { cor: '#2E86AB', sala: 'CORREIO DO JIRA',  papel: 'Jira + Zephyr',   cabelo: '#2B2B2B', pele: '#C98F63' },
-  Hefesto: { cor: '#D9731A', sala: 'FORJA JENKINS',    papel: 'execução',        cabelo: '#7A2E12', pele: '#E0AC7E' },
-  Zeus:    { cor: '#2E6B16', sala: 'SALA DE COMANDO',  papel: 'orquestração',    cabelo: '#E8E8E8', pele: '#EDC29A' },
-};
-const estado = {};
-for (const nome of Object.keys(AGENTES)) estado[nome] = { situacao: 'ocioso', ultimo: 0, msg: '', badgeAte: 0 };
-let fluxo = null;
-const feed = [];
-const historico = [];
-let aoVivo = false;
-
+const $ = id => document.getElementById(id);
 const agora = () => Date.now();
 const hora = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const curto = (s, n = 34) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
 
+// ================================================================== agentes
+// Os quatro conhecidos têm visual próprio. Qualquer outro nome que aparecer nos eventos
+// ganha uma mesa automaticamente, com cores geradas a partir do nome.
+const CONHECIDOS = {
+  Zeus:    { cor: '#2E6B16', papel: 'orquestração',        cabelo: '#ECECEC', pele: '#EDC29A', calca: '#2B3A55', extra: 'zeus' },
+  Atena:   { cor: '#4C9A2A', papel: 'critérios + cenários', cabelo: '#5B3A1E', pele: '#F2C9A0', calca: '#33415C', extra: 'atena' },
+  Hermes:  { cor: '#2E86AB', papel: 'Jira + Zephyr',        cabelo: '#2B2B2B', pele: '#C98F63', calca: '#33415C', extra: 'hermes' },
+  Hefesto: { cor: '#D9731A', papel: 'Jenkins',              cabelo: '#7A2E12', pele: '#E0AC7E', calca: '#3B3B3B', extra: 'hefesto' },
+};
+const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
+const MAX_AGENTES = 30;
+const AGENTES = {}, ORDEM = [], estado = {}, atores = {}, MESAS = {};
+let fluxo = null;
+const feed = [], historico = [];
+
+function garantirAgente(nome) {
+  if (!nome || AGENTES[nome]) return;
+  if (!/^[\p{L}][\p{L}\d _-]{0,19}$/u.test(nome) || ORDEM.length >= MAX_AGENTES) return;
+  const h = hash(nome);
+  AGENTES[nome] = CONHECIDOS[nome] || {
+    cor: `hsl(${h % 360} 52% 40%)`,
+    papel: 'agente',
+    cabelo: `hsl(${(h >> 3) % 360} 30% 22%)`,
+    pele: ['#F2C9A0', '#C98F63', '#E0AC7E', '#8D5A3B'][h % 4],
+    calca: '#33415C',
+    extra: null,
+  };
+  ORDEM.push(nome);
+  estado[nome] = { situacao: 'ocioso', ultimo: 0, badgeAte: 0 };
+  distribuirMesas();
+  atores[nome] = { nome, x: 0, y: 0, piso: MESAS[nome].piso, oculto: false, local: `mesa:${nome}`, caminho: [], destino: null, chegou: null, pose: 'sentado', passo: 0, carregando: null, bolha: null, emote: null, pulaAte: 0 };
+  for (const a of Object.values(atores)) if (!a.caminho.length) teleportar(a, a.local);
+}
+// ================================================================== estado (vem dos eventos)
 function marcar(nome, situacao, ts = agora(), duracao = 0) {
   const s = estado[nome];
   if (!s) return;
   s.situacao = situacao;
   s.ultimo = ts;
-  if (duracao) s.badgeAte = ts + duracao;
+  s.badgeAte = duracao ? ts + duracao : 0;
 }
 
 function aplicar(e, recente) {
+  garantirAgente(e.agente);
+  garantirAgente(e.ativo);
   const ts = e.ts ? Date.parse(e.ts) : agora();
   const t = recente ? agora() : ts;
   switch (e.tipo) {
     case 'fluxo_inicio':
-      fluxo = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, fim: false };
-      for (const n of Object.keys(estado)) marcar(n, 'ocioso', t);
+      fluxo = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, job: e.job, fim: false };
+      for (const n of ORDEM) marcar(n, 'ocioso', t);
       marcar('Zeus', 'trabalhando', t);
       break;
     case 'etapa':
       if (!fluxo) fluxo = { story: e.story, etapa: 0 };
       fluxo.etapa = e.etapa;
       fluxo.ativo = e.ativo;
-      for (const n of ['Atena', 'Hermes', 'Hefesto']) if (n !== e.ativo && estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
+      for (const n of ORDEM) if (n !== 'Zeus' && n !== e.ativo && estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
       marcar(e.ativo, 'trabalhando', t);
       marcar('Zeus', 'trabalhando', t);
       break;
@@ -134,23 +168,21 @@ function aplicar(e, recente) {
     case 'casos': if (fluxo) { fluxo.casosNovos = e.novos; fluxo.casosReuso = e.reaproveitados; } break;
     case 'build':
       if (fluxo) fluxo.build = { job: e.job, numero: e.numero, resultado: e.resultado, pass: e.pass, fail: e.fail };
-      marcar('Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 6000);
+      marcar(e.agente || 'Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 8000);
       break;
     case 'fluxo_fim':
       if (fluxo) { fluxo.fim = true; fluxo.totais = e.totais; fluxo.etapa = e.bloqueado ? fluxo.etapa : 5; fluxo.ativo = null; fluxo.bloqueado = !!e.bloqueado; }
       historico.unshift({ story: e.story, titulo: e.titulo || fluxo?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? fluxo?.pontos, build: e.build, bloqueado: !!e.bloqueado, ts });
       historico.splice(30);
-      for (const n of ['Atena', 'Hermes', 'Hefesto']) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
-      marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) ? 'erro' : 'ok', t, 7000);
+      for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;
+      marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) ? 'erro' : 'ok', t, 9000);
       break;
     case 'erro':
-      marcar(e.agente || 'Zeus', 'erro', t, 8000);
+      marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);
       if (fluxo) fluxo.fim = true;
       break;
     case 'log':
-      if (estado[e.agente] && (!fluxo || fluxo.fim || e.agente === fluxo.ativo || e.agente === 'Zeus')) {
-        if (estado[e.agente].situacao !== 'erro') marcar(e.agente, 'trabalhando', t);
-      }
+      if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!fluxo || fluxo.fim || e.agente === fluxo.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
       break;
   }
   if (e.tipo === 'log' || e.tipo === 'erro') {
@@ -159,7 +191,6 @@ function aplicar(e, recente) {
   }
 }
 
-// estados expiram: trabalhando → ocioso depois de alguns segundos sem notícia (exceto o agente da etapa atual)
 function envelhecer() {
   const t = agora();
   for (const [n, s] of Object.entries(estado)) {
@@ -168,10 +199,14 @@ function envelhecer() {
     if ((s.situacao === 'ok' || s.situacao === 'erro') && s.badgeAte && t > s.badgeAte) { s.situacao = 'ocioso'; s.badgeAte = 0; }
   }
 }
+const dormindo = (nome) => {
+  const s = estado[nome], a = atores[nome];
+  return a.pose === 'sentado' && s.situacao === 'ocioso' && (!fluxo || fluxo.fim) && agora() - s.ultimo > 20000;
+};
 
-// ------------------------------------------------------------------ painéis HTML
-const $ = id => document.getElementById(id);
+// ================================================================== placar, feed e histórico (HTML)
 function texto(el, v) { if (el.textContent !== String(v)) el.textContent = v; }
+let assinaturaListas = '';
 function atualizarPainel() {
   const f = fluxo || {};
   texto($('p-story'), f.story || '—');
@@ -183,6 +218,9 @@ function atualizarPainel() {
   texto($('p-ok'), f.totais ? f.totais.pass : (f.build ? f.build.pass : '—'));
   texto($('p-falha'), f.totais ? f.totais.fail : (f.build ? f.build.fail : '—'));
 
+  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}`;
+  if (assinatura === assinaturaListas) return;
+  assinaturaListas = assinatura;
   const ulFeed = $('feed');
   ulFeed.innerHTML = feed.length ? '' : '<li class="vazio">Esperando os agentes…</li>';
   for (const i of feed.slice(0, 60)) {
@@ -210,270 +248,1062 @@ function atualizarPainel() {
   }
 }
 
-// ------------------------------------------------------------------ pixel art
-const cv = $('escritorio');
+// ================================================================== planta do coworking (unidades de arte: 640 x 400)
+const W = 640, H = 400;
+const ZONA = { x0: 16, x1: 420, y0: 96, y1: 384 };   // área das mesas (cresce com o número de agentes)
+const CORREDOR_X = 432;                               // corredor vertical entre as mesas e as estações
+const ESTACOES = {
+  quadro:  { visita: { x: 222, y: 86 } },
+  jira:    { visita: { x: 500, y: 106 } },
+  zephyr:  { visita: { x: 564, y: 106 } },
+  jenkins: { visita: { x: 572, y: 206 } },
+  cafe:    { visita: { x: 552, y: 388 } },
+  cafe2:   { visita: { x: 528, y: 390 } },
+};
+
+const totalAndares = () => Math.max(1, Math.ceil(ORDEM.length / POR_ANDAR));
+function distribuirMesas() {
+  for (let piso = 0; piso < totalAndares(); piso++) {
+    const nomes = ORDEM.slice(piso * POR_ANDAR, (piso + 1) * POR_ANDAR);
+    const n = nomes.length;
+    const cols = n <= 4 ? 2 : n <= 9 ? 3 : 4;
+    const linhas = Math.ceil(n / cols);
+    const cw = (ZONA.x1 - ZONA.x0) / cols;
+    const ch = Math.min(120, (ZONA.y1 - ZONA.y0) / linhas);
+    const y0 = ZONA.y0 + ((ZONA.y1 - ZONA.y0) - linhas * ch) / 2;
+    nomes.forEach((nome, i) => {
+      const c = i % cols, l = Math.floor(i / cols);
+      const cy = Math.round(y0 + ch * l);
+      MESAS[nome] = { cx: Math.round(ZONA.x0 + cw * c + cw / 2), topo: cy + 44, corredor: cy + 92, piso, larg: Math.round(Math.min(80, cw - 34)) };
+    });
+  }
+}
+
+// pontos de um lugar, do ponto final até a entrada no corredor
+// elevador: mesmo lugar em todos os andares (parede da direita)
+const ELEVADOR = { x: 609, porta: 76, frente: 106 };
+const POR_PISO = ['elevador', 'pausa', 'pausa2'];
+function pontos(chave) {
+  const [tipo, arg] = chave.split(':');
+  if (tipo === 'mesa') {
+    const m = MESAS[arg];
+    const assento = { x: m.cx, y: m.topo + 10 };
+    const lado = { x: m.cx - m.larg / 2 - 14, y: assento.y };
+    return [assento, lado, { x: lado.x, y: m.corredor }];
+  }
+  if (tipo === 'visita') { const m = MESAS[arg]; return [{ x: m.cx + 20, y: m.corredor }]; }
+  if (tipo === 'elevador') return [{ x: ELEVADOR.x, y: ELEVADOR.porta }, { x: ELEVADOR.x, y: ELEVADOR.frente }];
+  if (tipo === 'pausa') return [+arg === 0 ? ESTACOES.cafe.visita : { x: 552, y: 388 }];
+  if (tipo === 'pausa2') return [+arg === 0 ? ESTACOES.cafe2.visita : { x: 528, y: 390 }];
+  return [ESTACOES[tipo].visita];
+}
+// estações do Jira, Zephyr, Jenkins e o quadro ficam no térreo
+function pisoDe(chave) {
+  const [tipo, arg] = chave.split(':');
+  if (tipo === 'mesa' || tipo === 'visita') return MESAS[arg]?.piso ?? 0;
+  return POR_PISO.includes(tipo) ? +arg : 0;
+}
+const existe = chave => {
+  const [tipo, arg] = chave.split(':');
+  if (tipo === 'mesa' || tipo === 'visita') return !!MESAS[arg];
+  if (POR_PISO.includes(tipo)) return arg !== undefined && +arg >= 0 && +arg < totalAndares();
+  return !!ESTACOES[tipo];
+};
+function rota(de, para) {
+  const A = pontos(de), B = pontos(para);
+  const ea = A[A.length - 1], eb = B[B.length - 1];
+  const r = A.slice(1);
+  if (Math.abs(ea.y - eb.y) > 0.5) r.push({ x: CORREDOR_X, y: ea.y }, { x: CORREDOR_X, y: eb.y });
+  return r.concat([...B].reverse());
+}
+
+// ================================================================== motor das cenas
+let vel = 1;          // acelera quando os eventos chegam mais rápido que as cenas
+let pular = false;    // aba escondida: aplica o estado sem animar
+let geracao = 0;      // muda quando uma cena é interrompida
+const VEL_ANDAR = 140; // unidades por segundo
+const voos = [];
+let zephyrBrilho = 0;
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+
+function teleportar(a, chave) {
+  if (!existe(chave)) chave = `mesa:${a.nome}`;
+  const p = pontos(chave)[0];
+  a.x = p.x; a.y = p.y; a.local = chave; a.caminho = []; a.destino = null; a.piso = pisoDe(chave); a.oculto = false;
+  a.pose = chave.startsWith('mesa:') ? 'sentado' : 'em_pe';
+  const r = a.chegou; a.chegou = null; if (r) r();
+}
+function casaTodos() {
+  for (const a of Object.values(atores)) { teleportar(a, `mesa:${a.nome}`); a.carregando = null; a.bolha = null; }
+  if (seguir) pisoVisivel = 0;
+  for (const v of voos.splice(0)) v.fim();
+}
+function finalizarMovimentos() {
+  for (const a of Object.values(atores)) if (a.caminho.length) teleportar(a, a.destino);
+  for (const v of voos.splice(0)) v.fim();
+}
+const maos = a => ({ x: a.x, y: a.y - 16, piso: a.piso });
+
+// câmera: mostra o andar onde a ação está (o usuário pode fixar um andar nos botões)
+let pisoVisivel = 0, seguir = true, ultimaTroca = 0, focoPendente = null;
+const portaAte = {};
+function focar(piso) {
+  if (!seguir || piso === pisoVisivel) { if (piso === pisoVisivel) focoPendente = null; return; }
+  if (performance.now() - ultimaTroca < 1500) { focoPendente = piso; return; }
+  pisoVisivel = piso; ultimaTroca = performance.now(); focoPendente = null;
+}
+
+function caminhar(a, chave) {
+  if (a.local === chave) return Promise.resolve();
+  if (pular) { teleportar(a, chave); return Promise.resolve(); }
+  focar(a.piso);
+  return new Promise(res => { a.caminho = rota(a.local, chave); a.destino = chave; a.chegou = res; });
+}
+async function andar(nome, chave) {
+  const a = atores[nome];
+  if (!a || !existe(chave)) return;
+  if (a.caminho.length) teleportar(a, a.destino);
+  if (a.local === chave) return;
+  if (pular) { teleportar(a, chave); return; }
+  const g = geracao;
+  const destino = pisoDe(chave);
+  if (destino !== a.piso) {
+    // outro andar: vai até o elevador, some, aparece no elevador do andar de destino
+    await caminhar(a, `elevador:${a.piso}`);
+    if (g !== geracao) return;
+    portaAte[a.piso] = performance.now() + 1100 / vel;
+    await dormir(300 / vel);
+    if (g !== geracao) return;
+    a.oculto = true;
+    await dormir(pular ? 0 : 1000 / vel);
+    if (g !== geracao) return;
+    teleportar(a, `elevador:${destino}`);
+    portaAte[destino] = performance.now() + 1000 / vel;
+    focar(destino);
+    await dormir(pular ? 0 : 250 / vel);
+    if (g !== geracao) return;
+  }
+  await caminhar(a, chave);
+}
+function lancar(de, para, item, ms = 700) {
+  if (pular) return Promise.resolve();
+  if (de.piso !== para.piso) {
+    // entre andares o papel vai pelo elevador
+    const porta = piso => ({ x: ELEVADOR.x, y: 52, piso });
+    return lancar(de, porta(de.piso), item, ms * 0.7)
+      .then(() => { portaAte[de.piso] = performance.now() + 600 / vel; return dormir(500 / vel); })
+      .then(() => { portaAte[para.piso] = performance.now() + 900 / vel; focar(para.piso); return dormir(200 / vel); })
+      .then(() => lancar(porta(para.piso), para, item, ms * 0.8));
+  }
+  return new Promise(res => voos.push({ item, piso: de.piso, x0: de.x, y0: de.y, x1: para.x, y1: para.y, t0: performance.now(), dur: ms / vel, fim: res }));
+}
+function falar(nome, frase, tipo = 'fala', ms = 1600) {
+  const a = atores[nome];
+  if (!a) return Promise.resolve();
+  focar(a.piso);
+  a.bolha = { texto: curto(frase, 40), tipo, ate: performance.now() + ms / vel };
+  return pular ? Promise.resolve() : dormir(ms / vel);
+}
+
+// cada cena recebe um "roteiro": se a cena for interrompida, os passos seguintes viram nada
+function roteiro() {
+  const g = geracao;
+  const ok = () => g === geracao;
+  const nada = Promise.resolve();
+  return {
+    andar: (n, k) => ok() ? andar(n, k) : nada,
+    falar: (n, f, tipo, ms) => ok() ? falar(n, f, tipo, ms) : nada,
+    esperar: ms => ok() && !pular ? dormir(ms / vel) : nada,
+    entregar: (de, para, item, ms) => ok() && atores[de] && atores[para] ? lancar(maos(atores[de]), maos(atores[para]), item, ms) : nada,
+    lancarPara: (de, ponto, item, ms) => ok() && atores[de] ? lancar(maos(atores[de]), ponto, item, ms) : nada,
+    pegar: (n, item) => { if (ok() && atores[n]) atores[n].carregando = item; },
+    emote: (n, tipo, ms) => { if (ok() && atores[n]) atores[n].emote = { tipo, ate: performance.now() + ms / vel }; },
+    comemorar: (nomes, ms) => { if (ok()) for (const n of nomes) if (atores[n]) atores[n].pulaAte = performance.now() + ms / vel; },
+    vivo: ok,
+  };
+}
+
+const ORDENS = {
+  1: e => [`${e.ativo}, busca a ${e.story || fluxo?.story || 'story'} no Jira`, 'Indo pro Jira!'],
+  2: e => [`${e.ativo}, avalia os critérios`, 'Deixa comigo!'],
+  3: e => [`${e.ativo}, cadastra os casos`, 'Pro Zephyr!'],
+  4: e => [`${e.ativo}, roda o ${fluxo?.job || 'job'}`, 'Acendendo a forja!'],
+  5: e => [`${e.ativo}, grava os resultados`, 'Gravando no ciclo!'],
+};
+const ESTACAO_DA_ETAPA = { 1: 'jira', 3: 'zephyr', 4: 'jenkins', 5: 'zephyr' };
+const tem = n => !!atores[n];
+
+async function cena(e, r) {
+  const quem = tem(e.agente) ? e.agente : 'Zeus';
+  switch (e.tipo) {
+    case 'fluxo_inicio': {
+      for (const n of ORDEM) r.emote(n, '!', 1000);
+      await r.esperar(500);
+      await r.andar('Zeus', 'quadro');
+      await r.falar('Zeus', `Nova story: ${e.story}!`, 'fala', 1700);
+      if (e.dryRun) await r.falar('Zeus', 'Modo simulado (DRY_RUN)', 'alerta', 1300);
+      if (e.feature) await r.falar('Zeus', 'Usando a .feature revisada', 'fala', 1300);
+      await r.andar('Zeus', 'mesa:Zeus');
+      break;
+    }
+    case 'etapa': {
+      const alvo = e.ativo;
+      if (!tem(alvo)) break;
+      if (alvo !== 'Zeus') {
+        const [ordem, resposta] = ORDENS[e.etapa] ? ORDENS[e.etapa](e) : [`${alvo}, sua vez`, 'Deixa comigo!'];
+        await r.andar('Zeus', 'mesa:Zeus');
+        await r.falar('Zeus', ordem, 'fala', 1500);
+        await r.entregar('Zeus', alvo, 'bilhete');
+        await r.falar(alvo, resposta, 'fala', 1000);
+      }
+      await r.andar(alvo, ESTACAO_DA_ETAPA[e.etapa] || `mesa:${alvo}`);
+      break;
+    }
+    case 'story': {
+      const destino = tem('Atena') ? 'Atena' : 'Zeus';
+      r.pegar(quem, 'envelope');
+      await r.falar(quem, `${e.story}: ${e.titulo || ''}`, 'fala', 1800);
+      await r.andar(quem, `visita:${destino}`);
+      await r.falar(quem, 'Story nova pra você!', 'fala', 1100);
+      r.pegar(quem, null);
+      await r.entregar(quem, destino, 'envelope');
+      r.falar(destino, 'Vou ler os critérios', 'fala', 1300);
+      await r.andar(quem, `mesa:${quem}`);
+      break;
+    }
+    case 'avaliacao': {
+      const p = e.pontos;
+      const tipo = p == null ? 'alerta' : p >= 70 ? 'ok' : p >= 40 ? 'alerta' : 'erro';
+      await r.falar(quem, p == null || !e.total ? 'Story sem critérios de aceite' : `Critérios: ${p}/100`, tipo, 1800);
+      if (e.vagos > 0 && tem('Zeus') && quem !== 'Zeus') {
+        await r.andar(quem, 'visita:Zeus');
+        await r.falar(quem, `${e.vagos} critério(s) vago(s)!`, 'erro', 1600);
+        await r.falar('Zeus', 'Precisa revisar a story', 'alerta', 1300);
+        await r.andar(quem, `mesa:${quem}`);
+      }
+      break;
+    }
+    case 'cenarios': {
+      const para = tem('Hermes') ? 'Hermes' : 'Zeus';
+      const como = /^ia/.test(e.origem || '') ? 'pela IA' : e.origem === 'revisado' ? 'revisados' : 'prontos';
+      await r.falar(quem, `${e.total} cenário(s) ${como}`, 'ok', 1500);
+      const cartas = [];
+      for (let i = 0; i < Math.min(5, Math.max(1, e.total || 1)); i++) { cartas.push(r.entregar(quem, para, 'cartao', 850)); await r.esperar(170); }
+      await Promise.all(cartas);
+      await r.falar(para, 'Recebi! Vou cadastrar', 'fala', 1100);
+      break;
+    }
+    case 'casos': {
+      const prox = tem('Hefesto') ? 'Hefesto' : 'Zeus';
+      await r.falar(quem, `${e.novos} caso(s) novo(s)${e.reaproveitados ? ` · ${e.reaproveitados} reuso` : ''}`, 'ok', 1500);
+      r.pegar(quem, 'caixa');
+      await r.andar(quem, `visita:${prox}`);
+      await r.falar(quem, 'Casos prontos, pode rodar!', 'fala', 1200);
+      r.pegar(quem, null);
+      await r.entregar(quem, prox, 'caixa');
+      r.falar(prox, 'Forja acesa!', 'fala', 1100);
+      await r.andar(quem, `mesa:${quem}`);
+      break;
+    }
+    case 'build': {
+      const falhou = e.fail > 0 || e.resultado === 'FAILURE';
+      const simulado = e.resultado === 'SIMULADO';
+      await r.falar(quem, simulado ? 'Build simulado (DRY_RUN)' : `${e.job} #${e.numero}: ${e.resultado}`, simulado ? 'alerta' : falhou ? 'erro' : 'ok', 1800);
+      const para = tem('Hermes') ? 'Hermes' : 'Zeus';
+      r.pegar(quem, 'relatorio');
+      await r.andar(quem, `visita:${para}`);
+      await r.falar(quem, `${e.pass} ok · ${e.fail} falha`, falhou ? 'erro' : 'ok', 1500);
+      r.pegar(quem, null);
+      await r.entregar(quem, para, 'relatorio');
+      r.falar(para, 'Vou gravar no ciclo', 'fala', 1100);
+      await r.andar(quem, `mesa:${quem}`);
+      break;
+    }
+    case 'fluxo_fim': {
+      const tot = e.totais || {};
+      const voltas = ORDEM.filter(n => n !== 'Zeus' && n !== 'Hermes').map(n => r.andar(n, `mesa:${n}`));
+      if (tem('Hermes')) {
+        if (!e.bloqueado) {
+          r.pegar('Hermes', 'relatorio');
+          await r.andar('Hermes', 'visita:Zeus');
+          await r.falar('Hermes', 'Resultados gravados!', 'ok', 1200);
+          r.pegar('Hermes', null);
+          await r.entregar('Hermes', 'Zeus', 'relatorio');
+        }
+        voltas.push(r.andar('Hermes', 'mesa:Hermes'));
+      }
+      const fala = e.bloqueado ? `${e.story} bloqueada: revisar critérios` : `${e.story}: ${tot.pass ?? 0} ok · ${tot.fail ?? 0} falha`;
+      await r.falar('Zeus', fala, e.bloqueado ? 'alerta' : tot.fail ? 'erro' : 'ok', 2400);
+      await Promise.all(voltas);
+      if (!e.bloqueado && !tot.fail) { r.comemorar(ORDEM, 2200); await r.esperar(2200); }
+      else if (!e.bloqueado && tem('Hefesto')) await r.falar('Hefesto', 'Vou olhar a falha', 'alerta', 1500);
+      else if (e.bloqueado && tem('Atena')) await r.falar('Atena', 'Mando os pontos vagos pro PO', 'alerta', 1500);
+      break;
+    }
+    case 'erro':
+      await r.falar(quem, e.msg || 'Erro', 'erro', 2600);
+      break;
+    case 'log': {
+      const m = e.msg || '';
+      if (!tem(e.agente)) break;
+      if (quem === 'Zeus' && /^\d\/5 |^Pronto/.test(m)) break;           // a cena da etapa já mostra
+      if (/^Critérios: |cenário\(s\) (por|do arquivo)|^Story [A-Z]/.test(m)) break;
+      const caso = m.match(/^Caso (\S+) criado/);
+      if (caso) {
+        r.falar(quem, `${caso[1]} criado`, 'ok', 900);
+        await r.lancarPara(quem, { x: 533, y: 64, piso: 0 }, 'cartao', 600);
+        zephyrBrilho = performance.now() + 500;
+        await r.esperar(250);
+        break;
+      }
+      const resultado = m.match(/^(\S+) → (\w+)/);
+      if (resultado) {
+        await r.falar(quem, `${resultado[1]}: ${resultado[2]}`, /fail/i.test(resultado[2]) ? 'erro' : /pass/i.test(resultado[2]) ? 'ok' : 'fala', 900);
+        break;
+      }
+      await r.falar(quem, m, /falh|erro|FAILURE/i.test(m) ? 'erro' : 'fala', 1100);
+      break;
+    }
+  }
+}
+
+const fila = [];
+let processando = false;
+let ambienteAtivo = false;
+async function rodarCena(e) {
+  const r = roteiro();
+  let timer;
+  await Promise.race([
+    cena(e, r).catch(err => console.warn('cena', err)),
+    new Promise(res => { timer = setTimeout(() => { geracao++; casaTodos(); res(); }, 45000); }),
+  ]);
+  clearTimeout(timer);
+}
+async function processar() {
+  if (processando) return;
+  processando = true;
+  while (fila.length) {
+    const e = fila.shift();
+    vel = Math.min(4, 1 + fila.length * 0.4);
+    aplicar(e, true);
+    if (!pular) await rodarCena(e);
+  }
+  vel = 1;
+  processando = false;
+}
+function receber(e) {
+  if (ambienteAtivo) { geracao++; ambienteAtivo = false; casaTodos(); }
+  fila.push(e);
+  if (fila.length > 120) for (const velho of fila.splice(0, fila.length - 30)) aplicar(velho, true);
+  processar();
+}
+document.addEventListener('visibilitychange', () => { pular = document.hidden; if (pular) finalizarMovimentos(); });
+
+// vida no coworking: sem fluxo rodando, alguém vai tomar um café de vez em quando
+const CONVERSAS = [
+  ['Critério bem escrito é outra vida', 'Nem me fale'],
+  ['Viu o build de hoje?', 'Verdinho!'],
+  ['Bora revisar a .feature depois?', 'Bora!'],
+  ['Dia tranquilo no Jira', 'Por enquanto…'],
+  ['Pausa rápida e volto', 'Traz um pra mim'],
+];
+let proximoCafe = agora() + 15000;
+setInterval(() => {
+  if (pular || processando || fila.length || ambienteAtivo || (fluxo && !fluxo.fim) || agora() < proximoCafe) return;
+  proximoCafe = agora() + 30000 + Math.random() * 30000;
+  pausaCafe();
+}, 1000);
+async function pausaCafe() {
+  ambienteAtivo = true;
+  const r = roteiro();
+  const piso = Math.floor(Math.random() * totalAndares());
+  const [a, b] = ORDEM.filter(n => MESAS[n].piso === piso).sort(() => Math.random() - 0.5);
+  const dupla = b && Math.random() < 0.65;
+  const [fala, resposta] = CONVERSAS[Math.floor(Math.random() * CONVERSAS.length)];
+  await Promise.all([r.andar(a, `pausa:${piso}`), dupla ? r.andar(b, `pausa2:${piso}`) : null]);
+  await r.falar(a, dupla ? fala : 'Hora do café', 'fala', 2000);
+  if (dupla) await r.falar(b, resposta, 'fala', 1600);
+  await r.esperar(600);
+  await Promise.all([r.andar(a, `mesa:${a}`), dupla ? r.andar(b, `mesa:${b}`) : null]);
+  if (r.vivo()) ambienteAtivo = false;
+}
+
+// os quatro agentes conhecidos já começam com mesa; outros entram quando aparecerem nos eventos
+for (const n of Object.keys(CONHECIDOS)) garantirAgente(n);
+
+// ================================================================== desenho
+const cv = $('coworking');
 const g = cv.getContext('2d');
-g.imageSmoothingEnabled = false;
-const U = 3; // 1 "pixel" da arte = 3 px do canvas (320 x 200 unidades)
-const px = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(Math.round(x * U), Math.round(y * U), Math.round(w * U), Math.round(h * U)); };
-const txt = (s, x, y, cor, tam = 11, peso = 'bold', alin = 'left') => {
-  g.fillStyle = cor; g.font = `${peso} ${tam}px ui-monospace, Consolas, monospace`; g.textAlign = alin; g.textBaseline = 'top';
-  g.fillText(s, x * U, y * U);
+let K = 2; // pixels do canvas por unidade de arte
+function dimensionar() {
+  const dpr = window.devicePixelRatio || 1;
+  const largura = cv.clientWidth || 1100;
+  cv.width = Math.round(largura * dpr);
+  cv.height = Math.round(largura * dpr * H / W);
+  K = cv.width / W;
+  g.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', dimensionar);
+dimensionar();
+
+const px = (x, y, w, h, cor) => {
+  const x0 = Math.round(x * K), y0 = Math.round(y * K);
+  g.fillStyle = cor;
+  g.fillRect(x0, y0, Math.round((x + w) * K) - x0, Math.round((y + h) * K) - y0);
+};
+const fonte = (tam, peso) => `${peso} ${Math.max(1, tam * K).toFixed(1)}px ui-monospace, Consolas, 'Courier New', monospace`;
+const txt = (s, x, y, cor, tam = 5, peso = 'bold', alin = 'left') => {
+  g.fillStyle = cor; g.font = fonte(tam, peso); g.textAlign = alin; g.textBaseline = 'top';
+  g.fillText(s, x * K, y * K);
+};
+const larguraTxt = (s, tam, peso = 'bold') => { g.font = fonte(tam, peso); return g.measureText(s).width / K; };
+
+// ---------- personagem 16 x 24 (arte original)
+// H cabelo · S pele · E olho · M boca · C camisa · D gola · A braço · P calça · F sapato
+const CORPO = [
+  '....HHHHHHHH....', '...HHHHHHHHHH...', '..HHHHHHHHHHHH..', '..HHSSSSSSSSHH..',
+  '..HSSSSSSSSSSH..', '..SSSESSSSESSS..', '..SSSESSSSESSS..', '..SSSSSSSSSSSS..',
+  '...SSSSMMSSSS...', '....SSSSSSSS....', '.....SSSSSS.....', '...CCCDDDDCCC...',
+  '..CCCCCCCCCCCC..', '.ACCCCCCCCCCCCA.', '.ACCCCCCCCCCCCA.', '.ACCCCCCCCCCCCA.',
+  '.SCCCCCCCCCCCCS.', '..PPPPPPPPPPPP..', '..PPPPPPPPPPPP..', '..PPPPP..PPPPP..',
+  '..PPPPP..PPPPP..', '..PPPPP..PPPPP..', '..FFFFF..FFFFF..', '.FFFFFF..FFFFFF.',
+];
+const variar = f => { const r = CORPO.map(l => [...l]); f(r); return r.map(l => l.join('')); };
+const QUADROS = {
+  normal: CORPO,
+  piscar: variar(r => { r[5][5] = 'S'; r[5][10] = 'S'; }),
+  dormindo: variar(r => { for (let j = 10; j >= 1; j--) r[j] = [...CORPO[j - 1]]; r[0] = [...'................']; r[6][5] = 'S'; r[6][10] = 'S'; }),
+  andarA: variar(r => { r[21] = [...'..PPPPP..FFFFF..']; r[22] = [...'..FFFFF..FFFFFF.']; r[23] = [...'.FFFFFF.........']; }),
+  andarB: variar(r => { r[21] = [...'..FFFFF..PPPPP..']; r[22] = [...'.FFFFFF..FFFFF..']; r[23] = [...'.........FFFFFF.']; }),
+  digitB: variar(r => { r[15] = [...'.SCCCCCCCCCCCCS.']; r[16] = [...'..CCCCCCCCCCCC..']; }),
+  bracos: variar(r => {
+    for (let j = 13; j <= 16; j++) { r[j][1] = '.'; r[j][14] = '.'; }
+    for (let j = 9; j <= 12; j++) { r[j][1] = 'A'; r[j][14] = 'A'; }
+    r[7][1] = 'S'; r[8][1] = 'S'; r[7][14] = 'S'; r[8][14] = 'S';
+  }),
+};
+// acessórios: [x, y, cor, é da cabeça?] — 'H' usa a cor do cabelo
+const linha = (y, x0, x1, cor, cab = 1) => Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y, cor, cab]);
+const ACESSORIOS = {
+  atena: [
+    ...[[4, 5], [6, 5], [4, 6], [6, 6], [9, 5], [11, 5], [9, 6], [11, 6], [7, 5], [8, 5]].map(([x, y]) => [x, y, '#2B2B2B', 1]),
+    ...[[14, 3], [14, 4], [15, 5], [15, 6], [15, 7], [14, 8]].map(([x, y]) => [x, y, 'H', 1]),
+  ],
+  hermes: [
+    ...linha(0, 4, 11, '#1F5F7A'), ...linha(1, 3, 12, '#1F5F7A'), ...linha(2, 2, 13, '#1F5F7A'), ...linha(3, 2, 14, '#174A60'),
+    ...[[1, 1], [0, 0], [1, 2], [0, 1], [13, 1], [14, 1], [15, 0], [14, 2], [15, 1]].map(([x, y]) => [x, y, '#FFFFFF', 1]),
+  ],
+  hefesto: [
+    ...linha(8, 3, 6, 'H'), ...linha(8, 9, 12, 'H'), ...linha(9, 4, 11, 'H'), ...linha(10, 5, 10, 'H'),
+    [4, 11, '#7A4E2A', 0], [11, 11, '#7A4E2A', 0],
+    ...[12, 13, 14, 15, 16, 17, 18].flatMap(y => linha(y, 4, 11, '#7A4E2A', 0)),
+  ],
+  zeus: [
+    ...linha(8, 3, 6, '#F4F4F4'), ...linha(8, 9, 12, '#F4F4F4'), ...linha(9, 3, 12, '#F4F4F4'), ...linha(10, 4, 11, '#F4F4F4'), ...linha(11, 6, 9, '#F4F4F4', 0),
+    ...[[2, 2], [3, 1], [2, 3], [13, 2], [12, 1], [13, 3]].map(([x, y]) => [x, y, '#E8C547', 1]),
+    ...[[8, 13], [7, 14], [8, 15], [7, 16]].map(([x, y]) => [x, y, '#E8C547', 0]),
+  ],
 };
 
-// salas (em unidades)
-const SALAS = {
-  Atena:   { x: 8,   y: 8 },
-  Hermes:  { x: 164, y: 8 },
-  Hefesto: { x: 8,   y: 110 },
-  Zeus:    { x: 164, y: 110 },
-};
-const LARG = 148, ALT = 84;
-
-// personagem 10 x 14: H cabelo, S pele, E olho, C camisa, A braço (camisa), P calça, F sapato
-const SPRITE = {
-  normal: [
-    '..HHHHHH..', '.HHHHHHHH.', '.HSSSSSSH.', '.SSESSESS.', '.SSSSSSSS.', '..SSSSSS..',
-    '.CCCCCCCC.', 'ACCCCCCCCA', 'ACCCCCCCCA', 'S.CCCCCC.S', '..PPPPPP..', '..PP..PP..', '..PP..PP..', '.FFF..FFF.',
-  ],
-  digitando: [
-    '..HHHHHH..', '.HHHHHHHH.', '.HSSSSSSH.', '.SSESSESS.', '.SSSSSSSS.', '..SSSSSS..',
-    '.CCCCCCCC.', 'CCCCCCCCCC', 'ACCCCCCCCA', '.SCCCCCCS.', '..PPPPPP..', '..PP..PP..', '..PP..PP..', '.FFF..FFF.',
-  ],
-  dormindo: [
-    '..........', '..HHHHHH..', '.HHHHHHHH.', '.HSSSSSSH.', '.SS-SS-SS.', '.SSSSSSSS.',
-    '.CCCCCCCC.', 'ACCCCCCCCA', 'ACCCCCCCCA', 'S.CCCCCC.S', '..PPPPPP..', '..PP..PP..', '..PP..PP..', '.FFF..FFF.',
-  ],
-};
-function personagem(nome, x, y, quadro, corCamisa) {
+const E = 1.5; // tamanho de cada pixel do personagem, em unidades
+function sprite(nome, quadro, x, y, camisa) {
   const a = AGENTES[nome];
-  const pal = { H: a.cabelo, S: a.pele, E: '#1B1B1B', '-': '#1B1B1B', C: corCamisa || a.cor, A: corCamisa || a.cor, P: '#33415C', F: '#222' };
-  SPRITE[quadro].forEach((linha, j) => [...linha].forEach((ch, i) => { if (pal[ch]) px(x + i, y + j, 1, 1, pal[ch]); }));
-}
-
-function arvore(x, y) {
-  px(x + 3, y + 8, 2, 4, '#6B4423');
-  px(x, y + 2, 8, 6, '#2E6B16'); px(x + 1, y, 6, 2, '#3E8A22'); px(x + 1, y + 2, 3, 3, '#4C9A2A');
-}
-
-function cenario(t) {
-  // grama e caminho
-  px(0, 0, 320, 200, '#6DB33F');
-  for (let i = 0; i < 70; i++) px((i * 53) % 320, (i * 37) % 200, 1, 1, '#5FA233');
-  px(0, 95, 320, 12, '#8A8F98'); px(0, 95, 320, 1, '#B9BDC4'); px(0, 106, 320, 1, '#6E737B');
-  for (let x = 4; x < 320; x += 16) px(x, 100, 8, 1, '#F2F2F2');
-  px(156, 0, 8, 200, '#8A8F98'); px(156, 95, 8, 12, '#8A8F98');
-  for (let y = 4; y < 200; y += 14) if (y < 94 || y > 107) px(159, y, 1, 6, '#F2F2F2');
-  // pacote do Hermes passando pela rua quando há casos sendo criados
-  if (fluxo && !fluxo.fim && fluxo.etapa === 3) {
-    const xc = (t / 18) % 340 - 20;
-    px(xc, 97, 14, 7, '#2E86AB'); px(xc + 10, 98, 4, 3, '#BFE3F2'); px(xc + 2, 104, 3, 2, '#222'); px(xc + 10, 104, 3, 2, '#222');
-  }
-}
-
-function sala(nome, t) {
-  const { x, y } = SALAS[nome];
-  const a = AGENTES[nome];
-  const s = estado[nome];
-  // sombra, paredes, piso
-  px(x + 2, y + 2, LARG, ALT, 'rgba(0,0,0,.18)');
-  px(x, y, LARG, ALT, '#FFFFFF');
-  px(x, y, LARG, 12, a.cor);
-  txt(a.sala, x + 5, y + 3, '#FFFFFF', 12);
-  // luz de situação no telhado
-  const luz = s.situacao === 'erro' ? '#E74C3C' : s.situacao === 'ok' ? '#9BE15D' : s.situacao === 'trabalhando' ? '#FFD54A' : '#DADADA';
-  px(x + LARG - 10, y + 3, 6, 6, '#FFFFFF'); px(x + LARG - 9, y + 4, 4, 4, luz);
-  px(x + 3, y + 46, LARG - 6, ALT - 49, '#F3EFE6');
-  for (let i = x + 3; i < x + LARG - 3; i += 12) px(i, y + 46, 1, ALT - 49, '#E6DFD0');
-
-  // mesa, monitor e personagem
-  const mx = x + 14, my = y + 50;
-  const quadro = s.situacao === 'trabalhando' ? (Math.floor(t / 220) % 2 ? 'digitando' : 'normal') : s.situacao === 'ocioso' ? 'dormindo' : 'normal';
-  const corCamisa = s.situacao === 'erro' && Math.floor(t / 300) % 2 ? '#E74C3C' : null;
-  // janela na parede
-  px(x + 10, y + 17, 30, 20, '#D6E6CB'); px(x + 11, y + 18, 28, 18, '#BFE3F2'); px(x + 25, y + 18, 1, 18, '#D6E6CB'); px(x + 11, y + 27, 28, 1, '#D6E6CB');
-  px(x + 13, y + 30, 6, 5, '#6DB33F'); px(x + 30, y + 28, 7, 7, '#5FA233');
-  // cadeira, personagem sentado (a mesa cobre as pernas), mesa e monitor de lado
-  px(mx + 20, my - 6, 12, 7, '#55606E');
-  personagem(nome, mx + 21, my - 13 + (quadro === 'dormindo' ? 2 : 0), quadro, corCamisa);
-  px(mx, my, 36, 4, '#9C6B3C'); px(mx + 2, my + 4, 3, 10, '#7A512B'); px(mx + 31, my + 4, 3, 10, '#7A512B');
-  px(mx + 1, my - 11, 18, 11, '#2B2F36');
-  const tela = s.situacao === 'erro' ? '#5B1D17' : s.situacao === 'trabalhando' ? '#13311A' : '#1B1F25';
-  px(mx + 2, my - 10, 16, 8, tela);
-  if (s.situacao === 'trabalhando') {
-    for (let k = 0; k < 4; k++) {
-      const w = 3 + ((Math.floor(t / 160) + k * 3) % 11);
-      px(mx + 3, my - 9 + k * 2, w, 1, '#7BD36B');
+  const pal = { H: a.cabelo, S: a.pele, E: '#1B1B1B', M: '#B5544A', C: camisa || a.cor, D: '#FFFFFF', A: camisa || a.cor, P: a.calca, F: '#2A2A2A' };
+  const linhas = QUADROS[quadro];
+  for (let j = 0; j < 24; j++) {
+    const l = linhas[j];
+    let i = 0;
+    while (i < 16) {
+      const cor = pal[l[i]];
+      let k = i + 1;
+      while (k < 16 && l[k] === l[i]) k++;
+      if (cor) px(x + i * E, y + j * E, (k - i) * E, E, cor);
+      i = k;
     }
   }
-  px(mx + 8, my - 2, 4, 2, '#2B2F36');
-  // teclado
-  px(mx + 20, my - 1, 10, 1, '#DADADA');
-  // balões
-  if (s.situacao === 'ocioso') {
+  const dy = quadro === 'dormindo' ? 1 : 0;
+  for (const [i, j, cor, cab] of ACESSORIOS[a.extra] || []) px(x + i * E, y + (j + (cab ? dy : 0)) * E, E, E, cor === 'H' ? a.cabelo : cor);
+}
+
+function item(tipo, x, y) {
+  switch (tipo) {
+    case 'bilhete': px(x - 3, y - 2, 7, 5, '#FFFFFF'); px(x - 2, y - 1, 5, 1, '#9AA3AD'); px(x - 2, y + 1, 4, 1, '#9AA3AD'); break;
+    case 'envelope': px(x - 5, y - 3, 10, 7, '#FFFFFF'); px(x - 5, y - 3, 10, 1, '#C9CED4'); px(x - 4, y - 2, 2, 1, '#9AA3AD'); px(x - 2, y - 1, 4, 1, '#9AA3AD'); px(x + 2, y - 2, 2, 1, '#9AA3AD'); px(x - 1, y, 2, 1, '#C0392B'); break;
+    case 'cartao': px(x - 3, y - 2, 7, 5, '#4C9A2A'); px(x - 2, y - 1, 5, 1, '#E8F4E0'); px(x - 2, y + 1, 3, 1, '#E8F4E0'); break;
+    case 'caixa': px(x - 5, y - 4, 10, 8, '#C99A5B'); px(x - 1, y - 4, 2, 8, '#8B5A2B'); px(x - 5, y - 4, 10, 1, '#DDB57A'); break;
+    case 'relatorio': px(x - 4, y - 5, 8, 10, '#FFFFFF'); px(x - 3, y - 3, 4, 1, '#4C9A2A'); px(x - 3, y - 1, 5, 1, '#4C9A2A'); px(x - 3, y + 1, 3, 1, '#C0392B'); px(x - 3, y + 3, 5, 1, '#9AA3AD'); break;
+  }
+}
+
+function desenharAtor(a, t) {
+  const s = estado[a.nome];
+  let quadro = 'normal', oy = 0;
+  if (a.pose === 'andando') { const f = Math.floor(a.passo * 7) % 2; quadro = f ? 'andarA' : 'andarB'; oy = f ? -1 : 0; }
+  else if (t < a.pulaAte) { quadro = 'bracos'; oy = -Math.round(Math.abs(Math.sin(t / 140)) * 6); }
+  else if (dormindo(a.nome)) quadro = 'dormindo';
+  else if (s.situacao === 'trabalhando' && a.pose === 'em_pe') quadro = Math.floor(t / 180) % 2 ? 'digitB' : 'normal';
+  else if (Math.floor(t / 90 + a.x) % 45 === 0) quadro = 'piscar';
+  if (a.pose !== 'sentado') px(a.x - 9, a.y - 1, 18, 3, 'rgba(0,0,0,.16)');
+  const camisa = s.situacao === 'erro' && Math.floor(t / 300) % 2 ? '#E74C3C' : null;
+  sprite(a.nome, quadro, a.x - 12, a.y - 36 + oy, camisa);
+  if (a.carregando) item(a.carregando, a.x, a.y - 14 + oy);
+  a.oy = oy;
+}
+
+// ---------- mobília
+function janela(x, y, w, h, t) {
+  px(x, y, w, h, '#FFFFFF');
+  px(x + 2, y + 2, w - 4, h - 4, '#BFE3F2');
+  const nuvem = x + 2 + ((t / 260 + x) % (w - 14));
+  px(nuvem, y + 8, 10, 3, '#FFFFFF'); px(nuvem + 2, y + 6, 5, 2, '#FFFFFF');
+  px(x + 2, y + h - 14, w - 4, 12, '#6DB33F');
+  px(x + 6, y + h - 20, 9, 8, '#3E8A22'); px(x + w - 16, y + h - 22, 10, 10, '#4C9A2A');
+  px(x + w / 2 - 1, y, 2, h, '#FFFFFF'); px(x, y + h / 2 - 1, w, 2, '#FFFFFF');
+  px(x - 2, y + h, w + 4, 3, '#E3DCCB');
+}
+function relogio(cx, cy) {
+  g.fillStyle = '#2B2F36'; g.beginPath(); g.arc(cx * K, cy * K, 10 * K, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(cx * K, cy * K, 8.5 * K, 0, Math.PI * 2); g.fill();
+  const d = new Date();
+  const ponteiro = (ang, comp, larg, cor) => {
+    g.strokeStyle = cor; g.lineWidth = larg * K; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx * K, cy * K);
+    g.lineTo((cx + Math.sin(ang) * comp) * K, (cy - Math.cos(ang) * comp) * K); g.stroke();
+  };
+  ponteiro(((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2, 4.5, 1.4, '#1C3312');
+  ponteiro(d.getMinutes() / 60 * Math.PI * 2, 6.5, 1, '#1C3312');
+  ponteiro(d.getSeconds() / 60 * Math.PI * 2, 7, 0.5, '#C0392B');
+}
+function quadroBranco(t) {
+  const x = 150, y = 8, w = 148, h = 52;
+  const f = fluxo || {};
+  px(x - 2, y - 2, w + 4, h + 4, '#9AA3AD'); px(x, y, w, h, '#FFFFFF');
+  px(x + 100, y + h + 2, 30, 2, '#9AA3AD'); px(x + 104, y + h, 6, 2, '#C0392B'); px(x + 112, y + h, 6, 2, '#2E86AB'); px(x + 120, y + h, 6, 2, '#4C9A2A');
+  txt(f.story ? `FLUXO · ${f.story}` : 'QUADRO DO ZEUS', x + 4, y + 3, '#2E6B16', 5.5);
+  if (f.titulo) txt(curto(f.titulo, 40), x + 4, y + 11, '#5D7651', 4.2, 'normal');
+  const nomes = ['story', 'critério', 'casos', 'build', 'grava'];
+  for (let i = 0; i < 5; i++) {
+    const bx = x + 4 + i * 28.5, by = y + 19;
+    const feito = f.etapa > i + 1 || (f.fim && !f.bloqueado && f.etapa >= i + 1);
+    const atual = f.etapa === i + 1 && !f.fim;
+    const travou = f.fim && f.bloqueado && f.etapa === i + 1;
+    const cor = travou ? '#E8A33D' : feito ? '#4C9A2A' : atual ? (Math.floor(t / 400) % 2 ? '#FFD54A' : '#E9C84A') : '#E3E7EC';
+    px(bx, by, 25, 11, cor);
+    txt(nomes[i], bx + 12.5, by + 3.2, feito || travou ? '#FFFFFF' : '#1C3312', 3.8, 'bold', 'center');
+    if (i < 4) px(bx + 25, by + 5, 3.5, 1, '#9AA3AD');
+  }
+  const status = f.fim ? (f.bloqueado ? 'BLOQUEADA' : f.totais && f.totais.fail ? 'COM FALHAS' : 'CONCLUÍDA') : f.etapa ? 'EM ANDAMENTO' : 'AGUARDANDO STORY';
+  const corStatus = f.fim ? (f.bloqueado ? '#B7791F' : f.totais && f.totais.fail ? '#C0392B' : '#2E6B16') : '#1C3312';
+  txt(status, x + 4, y + 34, corStatus, 5);
+  const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.cenarios != null ? `${f.cenarios} cen.` : null, f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null].filter(Boolean).join(' · ');
+  if (resumo) txt(resumo, x + 4, y + 43, '#5D7651', 4.2, 'normal');
+}
+// cada andar tem um ambiente próprio; do 4º andar em diante os temas se repetem
+const TEMAS = [
+  { nome: 'Coworking',   placa: 'COWORKING DOS AGENTES',   chao: '#E6D9BE', chaoLinha: '#D8C8A6', tapete: '#DCEDD0', tapeteBorda: '#CFE3BF', tampo: '#C08A55', tampoLuz: '#D9A673', frente: '#9C6B3C', frenteSombra: '#7A512B', cadeira: '#55606E', cadeiraLuz: '#6B7683', papel: '#5D7651', placaFundo: '#2E6B16', placaTexto: '#FFFFFF' },
+  { nome: 'Laboratório', placa: 'LABORATÓRIO DOS AGENTES', chao: '#2B3544', chaoLinha: '#334155', tapete: '#1F2937', tapeteBorda: '#2DD4BF', tampo: '#E5E7EB', tampoLuz: '#F9FAFB', frente: '#94A3B8', frenteSombra: '#64748B', cadeira: '#0F766E', cadeiraLuz: '#14B8A6', papel: '#99F6E4', placaFundo: '#0F172A', placaTexto: '#5EEAD4' },
+  { nome: 'Terraço',     placa: 'TERRAÇO DOS AGENTES',     chao: '#B98552', chaoLinha: '#A0703F', tapete: '#86C66B', tapeteBorda: '#6DB33F', tampo: '#F3EEE4', tampoLuz: '#FFFFFF', frente: '#D6CBB8', frenteSombra: '#B8AC97', cadeira: '#C0392B', cadeiraLuz: '#E74C3C', papel: '#1C3312', placaFundo: '#7A4E2A', placaTexto: '#FFF6CC' },
+];
+const tema = piso => TEMAS[piso % TEMAS.length];
+const nomeAndar = piso => `${piso === 0 ? 'Térreo' : `${piso}º andar`} · ${tema(piso).nome}`;
+
+function cadeira(nome) {
+  const m = MESAS[nome], T = tema(m.piso);
+  px(m.cx - 13, m.topo - 22, 26, 20, T.cadeira); px(m.cx - 12, m.topo - 21, 24, 2, T.cadeiraLuz);
+  px(m.cx - 2, m.topo - 2, 4, 3, '#3A3F47');
+}
+function mesa(nome, t) {
+  const m = MESAS[nome], a = AGENTES[nome], s = estado[nome], at = atores[nome], T = tema(m.piso), L = m.larg;
+  const x = m.cx - L / 2, y = m.topo;
+  const presente = at.local === `mesa:${nome}` && !at.caminho.length;
+  const trabalhando = presente && s.situacao === 'trabalhando';
+  // tampo e frente
+  px(x, y, L, 12, T.tampo); px(x, y, L, 2, T.tampoLuz);
+  px(x, y + 12, L, 14, T.frente); px(x, y + 12, L, 1, T.frenteSombra);
+  px(x + 2, y + 24, 4, 2, T.frenteSombra); px(x + L - 6, y + 24, 4, 2, T.frenteSombra);
+  // plaquinha com o nome
+  px(m.cx - 26, y + 15, 52, 9, '#F7FAF4'); px(m.cx - 26, y + 15, 2, 9, a.cor);
+  txt(curto(nome, 11), m.cx + 1, y + 16.8, '#1C3312', 5, 'bold', 'center');
+  txt(a.papel, m.cx, y + 28, T.papel, 4, 'normal', 'center');
+  // notebook (a tampa esconde o peito de quem está sentado)
+  px(m.cx - 10, y - 2, 20, 7, '#3A3F47'); px(m.cx - 9, y - 1, 18, 5, '#4A505A');
+  px(m.cx - 1, y + 1, 2, 2, a.cor);
+  if (trabalhando) px(m.cx - 10, y - 3, 20, 1, Math.floor(t / 200) % 2 ? '#BDF2A8' : '#8FD47A');
+  px(m.cx - 12, y + 5, 24, 3, '#2B2F36');
+  // monitor de lado, virado para quem olha
+  const tela = s.situacao === 'erro' ? '#5B1D17' : trabalhando ? '#13311A' : s.situacao === 'ok' ? '#173D1B' : '#1B1F25';
+  px(m.cx + 14, y - 13, 17, 12, '#2B2F36'); px(m.cx + 15, y - 12, 15, 9, tela);
+  px(m.cx + 21, y - 1, 3, 2, '#2B2F36'); px(m.cx + 18, y + 1, 9, 1, '#2B2F36');
+  if (trabalhando) for (let k = 0; k < 4; k++) px(m.cx + 16, y - 11 + k * 2, 2 + ((Math.floor(t / 150) + k * 3) % 11), 1, '#7BD36B');
+  else if (s.situacao === 'ok') { px(m.cx + 19, y - 8, 1, 1, '#7BD36B'); px(m.cx + 20, y - 7, 1, 1, '#7BD36B'); px(m.cx + 21, y - 8, 1, 1, '#7BD36B'); px(m.cx + 22, y - 9, 1, 1, '#7BD36B'); px(m.cx + 23, y - 10, 1, 1, '#7BD36B'); }
+  else if (s.situacao === 'erro') { px(m.cx + 22, y - 11, 1, 4, '#E74C3C'); px(m.cx + 22, y - 6, 1, 1, '#E74C3C'); }
+  objetoDaMesa(a.extra, m.cx, y, t);
+}
+function objetoDaMesa(extra, cx, y, t) {
+  switch (extra) {
+    case 'atena': // pilha de livros
+      px(cx - 29, y - 3, 13, 3, '#C0392B'); px(cx - 28, y, 12, 3, '#2E86AB'); px(cx - 29, y + 3, 13, 3, '#E8C547'); px(cx - 27, y - 6, 9, 3, '#4C9A2A'); break;
+    case 'hermes': // bandeja de envelopes
+      px(cx - 30, y + 2, 15, 5, '#7A8CA0'); px(cx - 29, y - 2, 13, 5, '#FFFFFF'); px(cx - 28, y - 1, 4, 1, '#9AA3AD'); px(cx - 24, y, 4, 1, '#9AA3AD'); px(cx - 20, y - 1, 3, 1, '#9AA3AD'); break;
+    case 'hefesto': // bigorna e martelo
+      px(cx - 31, y, 14, 3, '#4A4A4A'); px(cx - 28, y + 3, 8, 4, '#3A3A3A'); px(cx - 33, y + 1, 3, 1, '#4A4A4A');
+      px(cx - 22, y - 7, 2, 7, '#8B5A2B'); px(cx - 25, y - 8, 8, 3, '#6E737B'); break;
+    case 'zeus': { // luminária com raio
+      px(cx - 26, y - 8, 2, 13, '#2B2F36'); px(cx - 30, y - 12, 10, 5, '#E8C547');
+      const brilho = Math.floor(t / 500) % 2 ? '#FFF2A8' : '#E8C547';
+      px(cx - 27, y - 7, 2, 1, brilho); px(cx - 28, y - 6, 2, 1, brilho); px(cx - 29, y + 1, 7, 4, '#2B2F36'); break;
+    }
+    default: // caneca e plantinha
+      px(cx - 29, y + 1, 5, 5, '#FFFFFF'); px(cx - 24, y + 2, 2, 2, '#FFFFFF');
+      px(cx - 20, y + 1, 6, 5, '#9C6B3C'); px(cx - 21, y - 5, 8, 6, '#4C9A2A'); px(cx - 19, y - 7, 4, 2, '#5FB035');
+  }
+}
+const naEstacao = (estacao, so = null) => Object.values(atores).some(a => a.local === estacao && !a.caminho.length && (!so || estado[a.nome].situacao === so));
+function quiosqueJira(t) {
+  const x = 456, y = 58;
+  px(x + 10, y + 32, 8, 8, '#55606E'); px(x + 4, y + 40, 20, 2, '#3A3F47');
+  px(x, y, 28, 32, '#2E86AB'); px(x + 2, y + 2, 24, 24, '#0B2540');
+  txt('JIRA', x + 14, y + 4, '#BFE3F2', 5, 'bold', 'center');
+  px(x + 9, y + 12, 10, 7, '#FFFFFF'); px(x + 10, y + 13, 2, 1, '#9AA3AD'); px(x + 12, y + 14, 4, 1, '#9AA3AD'); px(x + 16, y + 13, 2, 1, '#9AA3AD');
+  if (naEstacao('jira')) px(x + 2, y + 2 + Math.floor(t / 50) % 24, 24, 1, '#7BD36B');
+  px(x + 2, y + 27, 24, 3, '#1F5F7A');
+}
+function arquivoZephyr(t) {
+  const x = 516, y = 56;
+  px(x + 4, y - 9, 26, 9, '#4C9A2A'); txt('ZEPHYR', x + 17, y - 7.6, '#FFFFFF', 4.6, 'bold', 'center');
+  px(x, y, 34, 44, '#8A97A6'); px(x, y, 34, 2, '#A9B4C0');
+  const brilha = performance.now() < zephyrBrilho;
+  for (let k = 0; k < 3; k++) {
+    px(x + 3, y + 5 + k * 12, 28, 10, k === 0 && brilha ? '#BDF2A8' : '#7A8796');
+    px(x + 14, y + 9 + k * 12, 6, 2, '#D9DEE4');
+  }
+  const f = fluxo || {};
+  const n = Math.min(10, (f.casosNovos || 0) + (f.casosReuso || 0));
+  for (let i = 0; i < n; i++) px(x + 3 + i * 3, y + 40, 2, 3, '#4C9A2A');
+}
+function rackJenkins(t) {
+  const x = 588, y = 120;
+  px(x, y - 10, 40, 10, '#D9731A'); txt('JENKINS', x + 20, y - 8.4, '#FFFFFF', 5, 'bold', 'center');
+  px(x, y, 40, 92, '#2B2F36'); px(x + 2, y + 2, 36, 86, '#1E2227');
+  const rodando = naEstacao('jenkins', 'trabalhando');
+  for (let k = 0; k < 6; k++) {
+    const yy = y + 6 + k * 12;
+    px(x + 4, yy, 32, 9, '#353B44');
+    for (let l = 0; l < 4; l++) {
+      const aceso = rodando ? (Math.floor(t / 110) + k * 3 + l * 5) % 4 === 0 : (Math.floor(t / 900) + k + l) % 9 === 0;
+      px(x + 6 + l * 4, yy + 3, 2, 2, aceso ? '#7BD36B' : '#2E4A2A');
+    }
+    px(x + 24, yy + 2, 10, 1, '#4A505A'); px(x + 24, yy + 4, 10, 1, '#4A505A'); px(x + 24, yy + 6, 10, 1, '#4A505A');
+  }
+  const b = fluxo && fluxo.build;
+  px(x + 10, y + 80, 20, 5, b ? (b.fail > 0 || b.resultado === 'FAILURE' ? '#E74C3C' : '#7BD36B') : '#3A3F47');
+}
+function mesaReuniao() {
+  const x = 470, y = 238;
+  px(x + 10, y - 9, 12, 8, '#55606E'); px(x + 52, y - 9, 12, 8, '#55606E');
+  px(x + 6, y, 64, 24, '#A8743F'); px(x, y + 4, 76, 16, '#C08A55'); px(x + 6, y + 1, 64, 2, '#D9A673');
+  px(x + 30, y + 8, 14, 6, '#FFFFFF'); px(x + 32, y + 9, 8, 1, '#9AA3AD'); px(x + 32, y + 11, 6, 1, '#9AA3AD');
+  px(x + 10, y + 25, 12, 7, '#55606E'); px(x + 52, y + 25, 12, 7, '#55606E');
+}
+function sofa() {
+  const x = 446, y = 338;
+  px(x, y, 74, 10, '#3E7F22'); px(x, y + 10, 74, 12, '#4C9A2A');
+  px(x - 3, y + 4, 5, 18, '#3E7F22'); px(x + 72, y + 4, 5, 18, '#3E7F22');
+  px(x + 6, y + 12, 28, 6, '#5FB035'); px(x + 40, y + 12, 28, 6, '#5FB035');
+}
+function cafe(t) {
+  const x = 556, y = 326;
+  px(x, y, 72, 6, '#C08A55'); px(x, y + 6, 72, 28, '#9C6B3C');
+  px(x + 24, y + 9, 1, 22, '#7A512B'); px(x + 48, y + 9, 1, 22, '#7A512B');
+  txt('CAFÉ', x + 36, y + 15, '#F5E6CF', 5, 'bold', 'center');
+  px(x + 8, y - 16, 16, 16, '#2B2F36'); px(x + 11, y - 13, 10, 4, '#4A505A'); px(x + 20, y - 7, 2, 2, '#E74C3C');
+  px(x + 13, y - 4, 5, 4, '#FFFFFF');
+  if (naEstacao('pausa:0') || naEstacao('pausa2:0')) { const v = Math.floor(t / 160) % 4; px(x + 15, y - 8 - v, 1, 2, '#E3E3E3'); }
+  px(x + 34, y - 4, 5, 4, '#FFFFFF'); px(x + 41, y - 4, 5, 4, '#E8F4E0');
+  px(x + 58, y - 4, 8, 4, '#9C6B3C'); px(x + 56, y - 14, 12, 10, '#4C9A2A'); px(x + 59, y - 17, 6, 3, '#5FB035');
+}
+function planta(x, base) {
+  px(x - 5, base - 8, 10, 8, '#9C6B3C'); px(x - 5, base - 8, 10, 1, '#B98552');
+  px(x - 8, base - 21, 16, 13, '#3E8A22'); px(x - 5, base - 26, 10, 6, '#4C9A2A'); px(x - 3, base - 18, 4, 4, '#5FB035');
+}
+
+function chao(piso) {
+  const T = tema(piso), estilo = piso % TEMAS.length;
+  px(0, 72, W, H - 72, T.chao);
+  if (estilo === 1) {                                   // laboratório: placas quadradas
+    for (let y = 72; y < H; y += 16) px(0, y, W, 1, T.chaoLinha);
+    for (let x = 0; x < W; x += 16) px(x, 72, 1, H - 72, T.chaoLinha);
+  } else if (estilo === 2) {                            // terraço: deck de tábuas
+    for (let x = 0; x < W; x += 10) px(x, 72, 1, H - 72, T.chaoLinha);
+    for (let x = 0; x < W; x += 10) px(x, 72 + ((x * 7) % 90) + 20, 10, 1, T.chaoLinha);
+  } else {                                              // coworking: madeira
+    for (let y = 72; y < H; y += 12) {
+      px(0, y, W, 1, T.chaoLinha);
+      for (let x = ((y - 72) / 12) % 2 ? 0 : 24; x < W; x += 48) px(x, y, 1, 12, T.chaoLinha);
+    }
+  }
+  px(10, 90, 416, 306, T.tapeteBorda); px(12, 92, 412, 302, T.tapete);
+}
+function cidade(x, y, w, h, t, noite) {
+  px(x, y, w, h, noite ? '#0B1220' : '#9ED8F5');
+  for (let i = 0; i < w; i += 9) {
+    const alt = 10 + ((i * 37 + x) % 22);
+    px(x + i, y + h - alt, 8, alt, noite ? '#1E293B' : '#7FB3CF');
+    if (noite) for (let j = y + h - alt + 2; j < y + h - 2; j += 4) if ((i + j + Math.floor(t / 1500)) % 3) px(x + i + 2, j, 1, 1, '#FDE68A');
+  }
+}
+function painelDoAndar(piso, t) {
+  const x = 150, y = 8, w = 148, h = 52, T = tema(piso), lab = piso % TEMAS.length === 1;
+  const fundo = lab ? '#0B1220' : '#7A4E2A', textoCor = lab ? '#99F6E4' : '#FFF6CC';
+  px(x - 2, y - 2, w + 4, h + 4, lab ? '#2DD4BF' : '#5C3A1E'); px(x, y, w, h, fundo);
+  txt(nomeAndar(piso).toUpperCase(), x + 4, y + 3, textoCor, 5);
+  const nomes = ORDEM.filter(n => MESAS[n].piso === piso);
+  nomes.forEach((n, i) => {
+    const s = estado[n], cx = x + 4 + Math.floor(i / 5) * 72, cy = y + 12 + (i % 5) * 7.4;
+    const cor = s.situacao === 'trabalhando' ? '#FFD54A' : s.situacao === 'ok' ? '#7BD36B' : s.situacao === 'erro' ? '#E74C3C' : '#64748B';
+    px(cx, cy + 1, 3, 3, cor);
+    txt(curto(n, 14), cx + 5, cy, textoCor, 4.2, 'normal');
+  });
+  if (fluxo && !fluxo.fim && fluxo.story) txt(`${fluxo.story} · etapa ${fluxo.etapa || 0}/5`, x + w - 4, y + 3, '#FDE68A', 4.2, 'bold', 'right');
+}
+function elevador(piso) {
+  const x = 588, y = 12;
+  const aberto = performance.now() < (portaAte[piso] || 0);
+  px(x - 2, y - 2, 44, 62, '#8A949F'); px(x, y + 8, 40, 52, '#5B6470');
+  const abre = aberto ? 13 : 0;
+  px(x + 1, y + 9, 19 - abre, 51, '#B9C3CE'); px(x + 20 + abre, y + 9, 19 - abre, 51, '#B9C3CE');
+  if (!aberto) px(x + 20, y + 9, 1, 51, '#8A949F');
+  else px(x + 20 - abre, y + 56, abre * 2, 4, '#E8E2D0');
+  px(x + 9, y, 22, 7, '#1B1F25');
+  txt(piso === 0 ? 'T' : String(piso), x + 20, y + 0.8, '#7BD36B', 5.2, 'bold', 'center');
+  px(x + 12, y + 2, 2, 1, totalAndares() > piso + 1 ? '#7BD36B' : '#3A3F47');
+  px(x + 26, y + 4, 2, 1, piso > 0 ? '#7BD36B' : '#3A3F47');
+  px(x + 42, y + 30, 3, 6, '#D9DEE4'); px(x + 43, y + 31, 1, 1, '#FFD54A'); px(x + 43, y + 34, 1, 1, '#FFD54A');
+}
+function placa(piso) {
+  const T = tema(piso);
+  px(306, 10, 114, 16, T.placaFundo); px(306, 24, 114, 2, piso % TEMAS.length === 1 ? '#2DD4BF' : '#1F4F0F');
+  txt(T.placa, 363, 14.2, T.placaTexto, 5, 'bold', 'center');
+}
+function cenarioFixo(t, piso) {
+  chao(piso);
+  const estilo = piso % TEMAS.length;
+  if (estilo === 0) {
+    px(440, 326, 194, 72, '#EFDDB8');                                    // tapete do lounge
+    px(0, 0, W, 64, '#F5F2EA'); px(0, 0, W, 3, '#E3DCCB');
+    px(0, 60, W, 2, '#4C9A2A'); px(0, 62, W, 10, '#D9CFB8'); px(0, 62, W, 1, '#C9BFA8');
+    janela(14, 10, 58, 42, t); janela(80, 10, 58, 42, t);
+    piso === 0 ? quadroBranco(t) : painelDoAndar(piso, t);
+    placa(piso);
+    relogio(363, 44);
+  } else if (estilo === 1) {
+    px(440, 326, 194, 72, '#1E3A3A');
+    px(0, 0, W, 64, '#1E293B'); px(0, 0, W, 3, '#0F172A');
+    cidade(14, 10, 124, 42, t, true); px(75, 10, 2, 42, '#334155'); px(12, 8, 128, 2, '#334155'); px(12, 52, 128, 2, '#334155');
+    cidade(440, 10, 136, 42, t, true); px(506, 10, 2, 42, '#334155'); px(438, 8, 140, 2, '#334155'); px(438, 52, 140, 2, '#334155');
+    px(0, 60, W, 2, '#2DD4BF'); px(0, 62, W, 10, '#0F172A');
+    painelDoAndar(piso, t);
+    placa(piso);
+    const d = new Date();
+    px(343, 32, 40, 14, '#0B1220'); px(343, 32, 40, 1, '#2DD4BF');
+    txt(`${String(d.getHours()).padStart(2, '0')}${d.getSeconds() % 2 ? ':' : ' '}${String(d.getMinutes()).padStart(2, '0')}`, 363, 35, '#5EEAD4', 6.5, 'bold', 'center');
+  } else {
+    px(440, 326, 194, 72, '#D9C7A4');
+    px(0, 0, W, 72, '#9ED8F5'); px(0, 0, W, 14, '#8BCDF0');
+    g.fillStyle = '#FFE680'; g.beginPath(); g.arc(470 * K, 24 * K, 9 * K, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 3; i++) { const nx = (t / (300 + i * 90) + i * 220) % (W + 40) - 40; px(nx, 12 + i * 9, 18, 4, '#FFFFFF'); px(nx + 4, 9 + i * 9, 9, 3, '#FFFFFF'); }
+    cidade(0, 34, W, 22, t, false);
+    px(0, 54, W, 2, '#FFFFFF'); px(0, 56, W, 14, 'rgba(205,235,247,.55)');
+    for (let x = 0; x < W; x += 40) px(x, 54, 2, 16, '#FFFFFF');
+    px(0, 70, W, 2, '#8A6A4A');
+    painelDoAndar(piso, t);
+    placa(piso);
+  }
+  elevador(piso);
+}
+
+// ---------- mobília dos andares de cima
+function maquinaLanches() {
+  const x = 446, y = 128;
+  px(x, y, 30, 44, '#0F766E'); px(x + 3, y + 3, 18, 30, '#CCFBF1');
+  for (let l = 0; l < 4; l++) for (let c = 0; c < 3; c++) px(x + 5 + c * 6, y + 5 + l * 7, 4, 4, ['#F59E0B', '#EC4899', '#8B5CF6', '#EF4444'][(l + c) % 4]);
+  px(x + 23, y + 6, 4, 10, '#134E4A'); px(x + 3, y + 36, 18, 4, '#134E4A');
+}
+function pingPong() {
+  const x = 470, y = 230;
+  px(x, y, 90, 30, '#15803D'); px(x, y, 90, 1, '#FFFFFF'); px(x, y + 29, 90, 1, '#FFFFFF');
+  px(x + 44, y - 3, 2, 34, '#E5E7EB'); px(x + 2, y + 14, 86, 1, '#FFFFFF');
+  px(x + 4, y + 30, 3, 6, '#374151'); px(x + 83, y + 30, 3, 6, '#374151');
+  px(x + 20, y + 8, 3, 3, '#FFFFFF');
+}
+function puffs() {
+  [[452, 346, '#F59E0B'], [478, 350, '#8B5CF6'], [504, 346, '#EC4899']].forEach(([x, y, c]) => { px(x, y, 20, 14, c); px(x + 2, y - 2, 16, 3, c); px(x + 4, y + 2, 8, 3, 'rgba(255,255,255,.25)'); });
+}
+function balcao(rotulo, cor, corTexto) {
+  const x = 556, y = 326;
+  px(x, y, 72, 6, '#E5E7EB'); px(x, y + 6, 72, 28, cor);
+  txt(rotulo, x + 36, y + 15, corTexto, 5, 'bold', 'center');
+  px(x + 8, y - 22, 16, 22, '#E5E7EB'); px(x + 10, y - 20, 12, 8, '#CBD5E1'); px(x + 10, y - 10, 12, 8, '#CBD5E1');
+  px(x + 34, y - 4, 5, 4, '#FFFFFF'); px(x + 41, y - 4, 5, 4, '#FDE68A');
+}
+function guardaSol(x, y) {
+  px(x - 14, y + 10, 28, 12, '#F3EEE4'); px(x - 12, y + 22, 3, 6, '#B8AC97'); px(x + 9, y + 22, 3, 6, '#B8AC97');
+  px(x - 1, y - 18, 2, 28, '#7A4E2A');
+  px(x - 20, y - 22, 40, 5, '#E74C3C'); px(x - 16, y - 25, 32, 3, '#E74C3C'); px(x - 10, y - 22, 6, 5, '#FFFFFF'); px(x + 4, y - 22, 6, 5, '#FFFFFF');
+  px(x - 24, y + 12, 7, 9, '#C0392B'); px(x + 17, y + 12, 7, 9, '#C0392B');
+}
+function floreira(x, y, h) {
+  px(x, y, 26, h, '#7A4E2A'); px(x, y, 26, 2, '#9C6B3C');
+  for (let i = 4; i < h - 4; i += 8) { px(x + 3, y + i - 6, 20, 7, '#3E8A22'); px(x + 6 + (i % 12), y + i - 7, 3, 3, ['#F59E0B', '#EC4899', '#FFFFFF'][i % 3]); }
+}
+function espreguicadeiras() {
+  [[450, 344], [488, 344]].forEach(([x, y]) => { px(x, y, 30, 10, '#FFFFFF'); px(x, y - 6, 9, 8, '#FFFFFF'); px(x + 2, y + 2, 26, 6, '#2E86AB'); px(x + 2, y + 10, 2, 4, '#9AA3AD'); px(x + 26, y + 10, 2, 4, '#9AA3AD'); });
+}
+function moveisDoAndar(piso, t, objs) {
+  const estilo = piso % TEMAS.length;
+  if (piso === 0) {
+    objs.push([100, () => quiosqueJira(t)], [100, () => arquivoZephyr(t)], [212, () => rackJenkins(t)],
+      [270, mesaReuniao], [364, sofa], [360, () => cafe(t)], [226, () => planta(456, 226)], [310, () => planta(616, 310)]);
+  } else if (estilo === 1) {
+    objs.push([172, maquinaLanches], [266, pingPong], [364, puffs], [360, () => balcao('SNACKS', '#0F766E', '#CCFBF1')], [226, () => planta(616, 226)]);
+  } else if (estilo === 2) {
+    objs.push([258, () => guardaSol(478, 230)], [258, () => guardaSol(548, 230)], [300, () => floreira(604, 124, 176)], [364, espreguicadeiras], [360, () => balcao('SUCOS', '#C08A55', '#FFF6CC')]);
+  } else {
+    objs.push([364, sofa], [360, () => cafe(t)], [270, mesaReuniao]);
+  }
+}
+
+function bolha(a, t) {
+  const b = a.bolha;
+  if (!b || t > b.ate) return false;
+  const cores = {
+    fala:   ['#FFFFFF', '#1C3312', '#1C3312'],
+    ok:     ['#E8F4E0', '#2E6B16', '#1C3312'],
+    erro:   ['#FDECEA', '#C0392B', '#7A1F16'],
+    alerta: ['#FFF4D6', '#B7791F', '#5C3D00'],
+  }[b.tipo] || ['#FFFFFF', '#1C3312', '#1C3312'];
+  const w = Math.ceil(larguraTxt(b.texto, 4.6)) + 8, h = 10;
+  const topoCabeca = a.y - 36 + (a.oy || 0);
+  const x = Math.max(2, Math.min(W - w - 2, a.x - w / 2)), y = Math.max(2, topoCabeca - h - 5);
+  px(x - 1, y, w + 2, h, cores[1]); px(x, y - 1, w, h + 2, cores[1]); px(x, y, w, h, cores[0]);
+  const cx = Math.max(x + 3, Math.min(x + w - 5, a.x - 1));
+  px(cx, y + h, 3, 2, cores[1]); px(cx + 1, y + h, 1, 1, cores[0]); px(cx + 1, y + h + 2, 1, 1, cores[1]);
+  txt(b.texto, x + w / 2, y + 2.4, cores[2], 4.6, 'bold', 'center');
+  return true;
+}
+function icone(a, t) {
+  const s = estado[a.nome];
+  const topo = a.y - 36 + (a.oy || 0);
+  if (a.emote && t < a.emote.ate) {
+    px(a.x - 3, topo - 13, 7, 10, '#FFD54A'); px(a.x - 2, topo - 12, 5, 8, '#FFF6CC');
+    px(a.x, topo - 11, 1, 4, '#8A6100'); px(a.x, topo - 6, 1, 1, '#8A6100');
+    return;
+  }
+  if (dormindo(a.nome)) {
     const sub = (t / 600) % 3;
-    txt('z', mx + 33, my - 16 - sub * 2, '#7A8CA0', 11);
-    txt('Z', mx + 36, my - 21 - sub * 2, '#7A8CA0', 13);
+    txt('z', a.x + 10, topo - 2 - sub * 2, '#7A8CA0', 5);
+    txt('Z', a.x + 14, topo - 7 - sub * 2, '#7A8CA0', 6.5);
+    return;
+  }
+  if (a.pose !== 'sentado') return;
+  if (s.situacao === 'ok') {
+    px(a.x + 6, topo - 11, 10, 10, '#4C9A2A'); px(a.x + 7, topo - 10, 8, 8, '#FFFFFF');
+    [[9, -6], [10, -5], [11, -6], [12, -7], [13, -8]].forEach(([dx, dy]) => px(a.x + dx, topo + dy, 1, 1, '#2E6B16'));
   } else if (s.situacao === 'erro') {
-    px(mx + 31, my - 27, 9, 10, '#E74C3C'); px(mx + 32, my - 26, 7, 8, '#FFFFFF');
-    px(mx + 35, my - 25, 1, 4, '#E74C3C'); px(mx + 35, my - 20, 1, 1, '#E74C3C');
-  } else if (s.situacao === 'ok') {
-    px(mx + 31, my - 27, 9, 10, '#4C9A2A'); px(mx + 32, my - 26, 7, 8, '#FFFFFF');
-    px(mx + 33, my - 22, 1, 1, '#2E6B16'); px(mx + 34, my - 21, 1, 1, '#2E6B16'); px(mx + 35, my - 22, 1, 1, '#2E6B16'); px(mx + 36, my - 23, 1, 1, '#2E6B16'); px(mx + 37, my - 24, 1, 1, '#2E6B16');
-  }
-
-  // quadro na parede com os números do agente
-  const qx = x + 62, qy = y + 16;
-  px(qx, qy, 80, 26, '#F7FAF4'); px(qx, qy, 80, 1, a.cor); px(qx, qy + 25, 80, 1, '#D6E6CB');
-  const linhas = painelSala(nome);
-  linhas.forEach((l, i) => txt(l, qx + 3, qy + 3 + i * 7, i === 0 ? a.cor : '#1C3312', i === 0 ? 11 : 12, i === 0 ? 'bold' : 'bold'));
-  decoracao(nome, x, y, t);
-  // nome e papel
-  txt(nome, mx + 18, y + ALT - 7, '#1C3312', 12, 'bold', 'center');
-  txt(a.papel, x + 98, y + ALT - 7, '#5D7651', 11, 'normal', 'center');
-}
-
-function painelSala(nome) {
-  const f = fluxo || {};
-  switch (nome) {
-    case 'Atena': return ['CRITÉRIOS', f.pontos != null ? `nota ${f.pontos}/100` : 'nota —', f.cenarios != null ? `${f.cenarios} cenários` : 'cenários —'];
-    case 'Hermes': return ['ZEPHYR', f.casosNovos != null ? `${f.casosNovos} casos novos` : 'casos —', f.casosReuso ? `${f.casosReuso} reaproveitados` : (f.story ? f.story : '')];
-    case 'Hefesto': return ['JENKINS', f.build ? (f.build.numero ? `build #${f.build.numero}` : 'simulado') : 'build —', f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : ''];
-    case 'Zeus': return ['FLUXO', f.story || 'aguardando', f.etapa ? `etapa ${f.etapa}/5${f.fim ? ' · fim' : ''}` : ''];
-  }
-  return [];
-}
-
-function decoracao(nome, x, y, t) {
-  const s = estado[nome];
-  const f = fluxo || {};
-  if (nome === 'Atena') {
-    // estante de livros + medidor da nota
-    px(x + 120, y + 48, 22, 26, '#8B5A2B');
-    ['#4C9A2A', '#E8C547', '#2E86AB', '#C0392B', '#8E44AD', '#4C9A2A'].forEach((c, i) => px(x + 122 + (i % 3) * 6, y + 50 + Math.floor(i / 3) * 12, 4, 9, c));
-    const nota = f.pontos ?? 0;
-    px(x + 62, y + 44, 50, 3, '#E2E8DC'); px(x + 62, y + 44, Math.round(50 * nota / 100), 3, nota >= 70 ? '#4C9A2A' : nota >= 40 ? '#E8A33D' : '#E74C3C');
-  }
-  if (nome === 'Hermes') {
-    // prateleira de pacotes = casos criados
-    const n = Math.min(12, (f.casosNovos || 0) + (f.casosReuso || 0));
-    for (let i = 0; i < 12; i++) {
-      const cx = x + 100 + (i % 4) * 11, cy = y + 52 + Math.floor(i / 4) * 9;
-      px(cx, cy, 9, 7, i < n ? '#C99A5B' : '#EFE8DA');
-      if (i < n) px(cx + 4, cy, 1, 7, '#8B5A2B');
-    }
-  }
-  if (nome === 'Hefesto') {
-    // fornalha que acende durante o build
-    const ativo = s.situacao === 'trabalhando';
-    px(x + 104, y + 50, 34, 26, '#5A5A5A'); px(x + 108, y + 56, 26, 14, '#2B2B2B');
-    if (ativo) {
-      const chama = Math.floor(t / 120) % 3;
-      px(x + 110, y + 62 - chama, 22, 8 + chama, '#E86A17'); px(x + 114, y + 64 - chama, 14, 6, '#FFD54A');
-    } else if (f.build) {
-      px(x + 110, y + 66, 22, 4, f.build.fail > 0 ? '#C0392B' : '#4C9A2A');
-    }
-  }
-  if (nome === 'Zeus') {
-    // telão com as 5 etapas
-    px(x + 100, y + 50, 40, 22, '#1B1F25');
-    const nomes = ['story', 'crit', 'casos', 'build', 'grava'];
-    for (let i = 0; i < 5; i++) {
-      const feito = f.etapa > i + 1 || (f.fim && !f.bloqueado);
-      const atual = f.etapa === i + 1 && !f.fim;
-      const cor = feito ? '#4C9A2A' : atual ? (Math.floor(t / 400) % 2 ? '#FFD54A' : '#B8A23A') : '#3A3F47';
-      px(x + 103 + i * 7, y + 54, 5, 5, cor);
-    }
-    txt(f.fim ? (f.bloqueado ? 'BLOQUEADO' : (f.totais && f.totais.fail ? 'COM FALHAS' : 'CONCLUÍDO')) : (f.etapa ? 'EM ANDAMENTO' : 'AGUARDANDO'), x + 120, y + 62, '#E8F4E0', 10, 'bold', 'center');
+    px(a.x + 6, topo - 11, 10, 10, '#E74C3C'); px(a.x + 7, topo - 10, 8, 8, '#FFFFFF');
+    px(a.x + 10, topo - 9, 2, 4, '#E74C3C'); px(a.x + 10, topo - 4, 2, 1, '#E74C3C');
   }
 }
 
-let ultimoPainel = 0;
+const navAndares = $('andares');
+let assinaturaAndares = '';
+function atualizarAndares() {
+  const total = totalAndares();
+  if (total <= 1) { navAndares.hidden = true; return; }
+  const agoraMs = performance.now();
+  const ativos = new Set(Object.values(atores)
+    .filter(a => a.caminho.length || (a.bolha && agoraMs < a.bolha.ate) || estado[a.nome].situacao === 'trabalhando')
+    .map(a => a.piso));
+  const assinatura = `${total}|${pisoVisivel}|${seguir}|${[...ativos].sort()}|${ORDEM.length}`;
+  if (assinatura === assinaturaAndares) return;
+  assinaturaAndares = assinatura;
+  navAndares.hidden = false;
+  navAndares.replaceChildren();
+  for (let p = 0; p < total; p++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = `${nomeAndar(p)} (${ORDEM.filter(n => MESAS[n].piso === p).length})`;
+    if (p === pisoVisivel) b.className = 'ativo';
+    if (ativos.has(p) && p !== pisoVisivel) { const d = document.createElement('span'); d.className = 'ponto'; d.title = 'atividade neste andar'; b.append(d); }
+    b.addEventListener('click', () => { seguir = false; pisoVisivel = p; assinaturaAndares = ''; });
+    navAndares.append(b);
+  }
+  const s = document.createElement('button');
+  s.type = 'button';
+  s.className = 'seguir' + (seguir ? ' ligado' : '');
+  s.textContent = seguir ? 'Seguindo a ação' : 'Seguir a ação';
+  s.addEventListener('click', () => { seguir = !seguir; assinaturaAndares = ''; });
+  navAndares.append(s);
+}
+
+let anterior = performance.now(), ultimoPainel = 0;
+function atualizarMovimento(t) {
+  const dt = Math.min(0.05, (t - anterior) / 1000);
+  anterior = t;
+  for (const a of Object.values(atores)) {
+    if (!a.caminho.length) continue;
+    const alvo = a.caminho[0];
+    const dx = alvo.x - a.x, dy = alvo.y - a.y, d = Math.hypot(dx, dy), passo = VEL_ANDAR * vel * dt;
+    if (d <= passo) { a.x = alvo.x; a.y = alvo.y; a.caminho.shift(); } else { a.x += dx / d * passo; a.y += dy / d * passo; }
+    a.passo += dt * Math.min(vel, 2);
+    a.pose = 'andando';
+    if (!a.caminho.length) {
+      a.local = a.destino; a.destino = null;
+      a.pose = a.local.startsWith('mesa:') ? 'sentado' : 'em_pe';
+      const r = a.chegou; a.chegou = null; if (r) r();
+    }
+  }
+  for (let i = voos.length - 1; i >= 0; i--) if (t - voos[i].t0 >= voos[i].dur) { const v = voos.splice(i, 1)[0]; v.fim(); }
+}
+
 function quadro(t) {
+  if (cv.width !== Math.round((cv.clientWidth || 1100) * (window.devicePixelRatio || 1))) dimensionar();
   envelhecer();
-  cenario(t);
-  for (const nome of Object.keys(SALAS)) sala(nome, t);
-  if (t - ultimoPainel > 250) { atualizarPainel(); ultimoPainel = t; }
+  atualizarMovimento(t);
+  if (focoPendente !== null && performance.now() - ultimaTroca >= 1500) focar(focoPendente);
+  if (pisoVisivel >= totalAndares()) pisoVisivel = 0;
+  const piso = pisoVisivel;
+  cenarioFixo(t, piso);
+  const objs = [];
+  const daqui = ORDEM.filter(n => MESAS[n].piso === piso);
+  for (const n of daqui) objs.push([MESAS[n].topo - 1, () => cadeira(n)], [MESAS[n].topo + 26, () => mesa(n, t)]);
+  const visiveis = Object.values(atores).filter(a => a.piso === piso && !a.oculto);
+  for (const a of visiveis) objs.push([a.y + 0.5, () => desenharAtor(a, t)]);
+  if (daqui.length <= 4) {
+    const [primeira, ultima] = [MESAS[daqui[0]], MESAS[daqui[daqui.length - 1]]];
+    objs.push([primeira.topo + 4, () => planta(218, primeira.topo + 4)]);
+    if (ultima.topo !== primeira.topo) objs.push([ultima.topo + 4, () => planta(218, ultima.topo + 4)]);
+  }
+  moveisDoAndar(piso, t, objs);
+  objs.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
+  for (const v of voos) {
+    if (v.piso !== piso) continue;
+    const p = Math.min(1, (t - v.t0) / v.dur);
+    item(v.item, v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p - Math.sin(Math.PI * p) * 22);
+  }
+  for (const a of visiveis.sort((a, b) => a.y - b.y)) if (!bolha(a, t)) icone(a, t);
+  if (t - ultimoPainel > 250) { atualizarPainel(); atualizarAndares(); ultimoPainel = t; }
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
 
-// ------------------------------------------------------------------ dados: ao vivo ou demonstração
-const status = $('status');
-function setStatus(txt, classe) { status.textContent = txt; status.className = classe || ''; }
+// ================================================================== dados: ao vivo ou demonstração
+const statusEl = $('status');
+const setStatus = (texto, classe) => { statusEl.textContent = texto; statusEl.className = classe || ''; };
 
-if (new URLSearchParams(location.search).has('demo')) {
+const parametros = new URLSearchParams(location.search);
+// só na demonstração: ?demo=1&agentes=14 cria agentes de exemplo para mostrar os andares
+const EXEMPLOS = ['Apolo', 'Ártemis', 'Dionísio', 'Hera', 'Poseidon', 'Deméter', 'Ares', 'Afrodite', 'Héstia', 'Perséfone', 'Íris', 'Nice', 'Éolo', 'Selene', 'Hélio', 'Eos', 'Têmis', 'Nêmesis', 'Tique', 'Morfeu', 'Hebe', 'Cronos', 'Reia', 'Gaia', 'Urano', 'Pã'];
+if (parametros.has('demo')) {
   setStatus('demonstração', 'demo');
+  const quantos = Math.max(4, Math.min(MAX_AGENTES, Number(parametros.get('agentes')) || 4));
+  EXEMPLOS.slice(0, quantos - 4).forEach(garantirAgente);
   demo();
 } else {
-  const fonte = new EventSource('/eventos');
-  fonte.addEventListener('historico', m => {
-    const lista = JSON.parse(m.data);
-    for (const e of lista) aplicar(e, false);
-    aoVivo = true;
+  const fonteEventos = new EventSource('/eventos');
+  fonteEventos.addEventListener('historico', m => {
+    for (const e of JSON.parse(m.data)) aplicar(e, false);   // o passado entra sem animação
     setStatus('ao vivo');
   });
-  fonte.onmessage = m => aplicar(JSON.parse(m.data), true);
-  fonte.onerror = () => setStatus('sem conexão · tentando de novo', 'off');
-  fonte.onopen = () => setStatus('ao vivo');
+  fonteEventos.onmessage = m => receber(JSON.parse(m.data));
+  fonteEventos.onerror = () => setStatus('sem conexão · tentando de novo', 'off');
+  fonteEventos.onopen = () => setStatus('ao vivo');
 }
 
-function demo() {
-  const roteiro = [
-    [600, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-101' }],
+async function demo() {
+  const roteiroDemo = [
+    [800, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-101', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '1/5 Lendo a story PROJ-101' }],
-    [1500, { agente: 'Hermes', tipo: 'log', msg: 'Story PROJ-101: Login com e-mail e senha' }],
-    [0, { agente: 'Hermes', tipo: 'story', titulo: 'Login com e-mail e senha' }],
-    [900, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+    [900, { agente: 'Hermes', tipo: 'log', msg: 'Story PROJ-101: Login com e-mail e senha' }],
+    [0, { agente: 'Hermes', tipo: 'story', titulo: 'Login com e-mail e senha', story: 'PROJ-101' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '2/5 Atena avaliando os critérios e gerando cenários' }],
-    [1800, { agente: 'Atena', tipo: 'avaliacao', pontos: 88, vagos: 0 }],
+    [900, { agente: 'Atena', tipo: 'avaliacao', pontos: 88, vagos: 0, total: 4 }],
     [0, { agente: 'Atena', tipo: 'log', msg: 'Critérios: 88/100 · 3 ok · 1 atenção · 0 vago(s)' }],
-    [1600, { agente: 'Atena', tipo: 'cenarios', total: 4, origem: 'regras' }],
-    [0, { agente: 'Atena', tipo: 'log', msg: '4 cenário(s) por regras; 0 para revisar' }],
-    [900, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
+    [900, { agente: 'Atena', tipo: 'log', msg: '4 cenário(s) por regras; 0 para revisar' }],
+    [0, { agente: 'Atena', tipo: 'cenarios', total: 4, origem: 'regras' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '3/5 Hermes criando os casos no Zephyr (4 novo(s), 0 reaproveitado(s))' }],
-    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T1 criado: Deve acessar a página inicial' }],
-    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T2 criado: Deve ver a mensagem "E-mail ou senha inválidos"' }],
-    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T3 criado: A conta deve ficar bloqueada por 15 minutos' }],
-    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T4 criado: O botão Entrar fica desabilitado' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T1 criado: Deve acessar a página inicial' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T2 criado: Deve ver a mensagem "E-mail ou senha inválidos"' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T3 criado: A conta deve ficar bloqueada por 15 minutos' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T4 criado: O botão Entrar fica desabilitado' }],
     [0, { agente: 'Hermes', tipo: 'casos', novos: 4, reaproveitados: 0 }],
-    [800, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '4/5 Hefesto executando karate-api-tests' }],
-    [1200, { agente: 'Hefesto', tipo: 'log', msg: 'Build de karate-api-tests na fila' }],
+    [800, { agente: 'Hefesto', tipo: 'log', msg: 'Build de karate-api-tests na fila' }],
     [1500, { agente: 'Hefesto', tipo: 'log', msg: 'Acompanhando karate-api-tests #12' }],
-    [5200, { agente: 'Hefesto', tipo: 'log', msg: 'karate-api-tests #12 terminou: UNSTABLE' }],
+    [4500, { agente: 'Hefesto', tipo: 'log', msg: 'karate-api-tests #12 terminou: UNSTABLE' }],
     [0, { agente: 'Hefesto', tipo: 'build', job: 'karate-api-tests', numero: 12, resultado: 'UNSTABLE', pass: 3, fail: 1 }],
-    [900, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '5/5 Hermes gravando os resultados no ciclo' }],
-    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T1 → Pass no ciclo PROJ-C1' }],
-    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T2 → Pass no ciclo PROJ-C1' }],
-    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T3 → Fail no ciclo PROJ-C1' }],
-    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T4 → Pass no ciclo PROJ-C1' }],
-    [600, { agente: 'Zeus', tipo: 'log', msg: 'Pronto: 3 ok, 1 falha, 0 sem resultado → saida/PROJ-101' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T1 → Pass no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T2 → Pass no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T3 → Fail no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T4 → Pass no ciclo PROJ-C1' }],
+    [0, { agente: 'Zeus', tipo: 'log', msg: 'Pronto: 3 ok, 1 falha, 0 sem resultado → saida/PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-101', titulo: 'Login com e-mail e senha', totais: { pass: 3, fail: 1, skip: 0 }, pontos: 88, build: 'karate-api-tests #12' }],
-    [6000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-104' }],
+    [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-102', job: 'karate-api-tests' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-102' }],
+    [600, { agente: 'Hermes', tipo: 'story', titulo: 'Recuperar senha', story: 'PROJ-102' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+    [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 95, vagos: 0, total: 3 }],
+    [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T5 criado: Deve receber o e-mail de recuperação' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T6 criado: O link expira em 30 minutos' }],
+    [0, { agente: 'Hermes', tipo: 'casos', novos: 2, reaproveitados: 1 }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
+    [4000, { agente: 'Hefesto', tipo: 'build', job: 'karate-api-tests', numero: 13, resultado: 'SUCCESS', pass: 3, fail: 0 }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
+    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T5 → Pass no ciclo PROJ-C1' }],
+    [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-102', titulo: 'Recuperar senha', totais: { pass: 3, fail: 0, skip: 0 }, pontos: 95, build: 'karate-api-tests #13' }],
+    [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-104', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-104' }],
-    [1200, { agente: 'Hermes', tipo: 'story', titulo: 'Cadastro de produtos' }],
-    [0, { agente: 'Hermes', tipo: 'log', msg: 'Story PROJ-104: Cadastro de produtos' }],
-    [800, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
-    [1800, { agente: 'Atena', tipo: 'avaliacao', pontos: 25, vagos: 3 }],
-    [0, { agente: 'Atena', tipo: 'log', msg: 'Critérios: 25/100 · 1 ok · 0 atenção · 3 vago(s)' }],
-    [700, { agente: 'Atena', tipo: 'log', msg: '  1. vago: termo vago: "rápido"' }],
-    [700, { agente: 'Atena', tipo: 'log', msg: 'Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story' }],
+    [600, { agente: 'Hermes', tipo: 'story', titulo: 'Cadastro de produtos', story: 'PROJ-104' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+    [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 25, vagos: 3, total: 4 }],
+    [0, { agente: 'Atena', tipo: 'log', msg: 'Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-104', titulo: 'Cadastro de produtos', bloqueado: true, totais: { pass: 0, fail: 0, skip: 0 }, pontos: 25, build: 'não executado' }],
-    [7000, null],
+    [9000, null],
   ];
-  let i = 0;
-  const passo = () => {
-    const [espera, ev] = roteiro[i];
-    setTimeout(() => {
-      if (ev) aplicar({ ...ev, ts: new Date().toISOString() }, true);
-      i = (i + 1) % roteiro.length;
-      passo();
-    }, espera);
-  };
-  passo();
+  // com mais de 10 agentes, uma story passa pelos agentes do andar de cima (eles descem de elevador)
+  const [A, B] = [ORDEM[10], ORDEM[11] || ORDEM[10]];
+  if (A) {
+    const fim101 = roteiroDemo.findIndex(([, e]) => e && e.tipo === 'fluxo_fim' && e.story === 'PROJ-101');
+    roteiroDemo.splice(fim101 + 1, 0,
+      [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-201', job: 'karate-api-tests' }],
+      [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: A, story: 'PROJ-201' }],
+      [600, { agente: A, tipo: 'story', titulo: 'Carrinho de compras', story: 'PROJ-201' }],
+      [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+      [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 82, vagos: 0, total: 3 }],
+      [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
+      [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
+      [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T7 criado: Deve somar os itens do carrinho' }],
+      [0, { agente: 'Hermes', tipo: 'casos', novos: 3, reaproveitados: 0 }],
+      [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: B }],
+      [3500, { agente: B, tipo: 'build', job: 'karate-api-tests', numero: 14, resultado: 'SUCCESS', pass: 3, fail: 0 }],
+      [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
+      [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T7 → Pass no ciclo PROJ-C1' }],
+      [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-201', titulo: 'Carrinho de compras', totais: { pass: 3, fail: 0, skip: 0 }, pontos: 82, build: 'karate-api-tests #14' }],
+    );
+  }
+  for (let i = 0; ; i = (i + 1) % roteiroDemo.length) {
+    const [espera, ev] = roteiroDemo[i];
+    await dormir(espera);
+    while (fila.length || processando) await dormir(150);   // na demonstração, cada cena termina antes da próxima
+    if (ev) receber({ ...ev, ts: new Date().toISOString() });
+  }
 }
 </script>
 </body>

@@ -1,35 +1,66 @@
-# Guia do painel: o escritório dos agentes
+# Guia do painel: o coworking dos agentes
 
-Um escritório em pixel art que mostra, em tempo real, o que cada agente está fazendo.
+Um coworking em pixel art que mostra, em tempo real, os agentes trabalhando e passando o trabalho de um para o outro.
 
 ```powershell
 npm run painel        # http://localhost:4848
 ```
 
-Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ-101`, `npm run atena -- avaliar PROJ-104`…). Cada passo aparece na hora.
+Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ-101`, `npm run atena -- avaliar PROJ-104`…). Cada evento vira uma cena.
 
-**Demonstração** (dados de exemplo, sem rodar nada, bom para apresentar): `http://localhost:4848/?demo=1`.
+**Demonstração** (dados de exemplo, sem rodar nada): `http://localhost:4848/?demo=1`. Com mais agentes, para ver os andares: `?demo=1&agentes=14`.
 
-## O que aparece
+![Coworking dos agentes](../img/painel.png)
 
-| Onde | O que mostra |
+## O ambiente
+
+| Onde | O que é |
 | --- | --- |
-| **Laboratório** (Atena) | Nota dos critérios (com barra), quantidade de cenários |
-| **Correio do Jira** (Hermes) | Casos novos e reaproveitados (a prateleira enche de pacotes) |
-| **Forja Jenkins** (Hefesto) | Build atual, aprovados e reprovados; a fornalha acende durante o build |
-| **Sala de comando** (Zeus) | Story atual e as 5 etapas no telão |
-| **Placar** | Story, etapa, critérios, cenários, casos, build, aprovados, reprovados |
-| **Atividade** | Cada passo de cada agente, com hora |
-| **Histórico de stories** | Stories rodadas, com resultado, nota e build |
+| **Mesas** | Uma por agente, com nome e papel. A tela do monitor mostra se ele está trabalhando, concluiu ou deu erro |
+| **Quadro do fluxo** (parede) | Story atual, as 5 etapas e o resumo (critérios, cenários, build) |
+| **Quiosque do Jira** | Onde o Hermes busca a story |
+| **Arquivo do Zephyr** | Onde os casos são guardados; a gaveta acende a cada caso criado |
+| **Rack do Jenkins** | Os LEDs piscam durante o build; a luz de baixo fica verde ou vermelha no fim |
+| **Elevador** | Leva agentes e papéis entre os andares |
+| **Café, sofá e mesa de reunião** | Sem fluxo rodando, de vez em quando alguém vai tomar um café |
+| **Placar, Atividade e Histórico** | Abaixo do coworking |
 
-Cada personagem tem quatro estados:
+## Cada evento vira uma cena
 
-| Estado | Como aparece | Luz da sala |
-| --- | --- | --- |
-| Trabalhando | Digitando, código rolando na tela | Amarela |
-| Ocioso | Dormindo, "zZ" | Cinza |
-| Concluído | Balão com ✓ | Verde |
-| Erro ou falha | Balão com "!", camisa piscando, tela vermelha | Vermelha |
+| Evento | Cena |
+| --- | --- |
+| `fluxo_inicio` | Todos levantam a cabeça; o Zeus vai ao quadro e anuncia a story |
+| `etapa` | O Zeus fala a ordem e joga um bilhete para o agente da vez, que responde e vai para a estação (Jira, Zephyr ou Jenkins) |
+| `story` | O Hermes pega o envelope no Jira e leva à Atena |
+| `avaliacao` | A Atena fala a nota; com critério vago, vai até o Zeus avisar |
+| `cenarios` | Os cartões dos cenários voam da Atena para o Hermes |
+| log `Caso … criado` | O cartão entra no arquivo do Zephyr |
+| `casos` | O Hermes leva a caixa de casos ao Hefesto |
+| `build` | O Hefesto fala o resultado e leva o relatório ao Hermes |
+| log `… → Pass/Fail` | O Hermes fala cada resultado (verde ou vermelho) |
+| `fluxo_fim` | O Hermes entrega o relatório ao Zeus, que anuncia o resultado; sem falhas, todos comemoram |
+| `erro` | Balão vermelho no agente, camisa piscando |
+
+Os eventos chegam mais rápido que as cenas (o mock termina em segundos). Por isso as cenas ficam numa fila, que acelera quando acumula: o placar e o histórico mostram sempre o estado da cena em andamento.
+
+## Mais agentes: andares
+
+- Cada sala comporta **10 agentes**. Do 11º em diante, o agente vai para o **1º andar · Laboratório**; do 21º, para o **2º andar · Terraço** (limite de 30).
+- Jira, Zephyr, Jenkins e o quadro ficam no térreo: quem está em cima desce de elevador quando é chamado e volta para a mesa no fim. Bilhetes e relatórios entre andares também vão pelo elevador.
+- **Seguir a ação** (ligado por padrão) mostra o andar onde a cena está acontecendo. Clicar num andar fixa a visão nele; um ponto amarelo no botão indica atividade em outro andar.
+- Um agente novo aparece sozinho: basta que os eventos tragam o nome dele (até 20 letras).
+
+![Laboratório no 1º andar](../img/painel-andares.png)
+
+## Estados de cada agente
+
+| Estado | Como aparece |
+| --- | --- |
+| Trabalhando | Código rolando no monitor; na estação, digitando em pé |
+| Parado durante um fluxo | Sentado, acordado |
+| Ocioso (sem fluxo há 20 s) | Dormindo, "zZ" |
+| Concluído | Ícone ✓ e tela verde |
+| Erro ou falha | Ícone "!", camisa piscando, tela vermelha |
 
 ## Como funciona
 
@@ -51,4 +82,4 @@ O painel é **somente leitura** (ADR 0008):
 - escuta só em `127.0.0.1` e recusa pedidos que não venham de `localhost` (proteção contra *DNS rebinding*);
 - envia cabeçalhos de segurança (Content-Security-Policy, nosniff, no-referrer).
 
-Diferente de painéis que aprovam permissões ou mandam mensagens aos agentes, aqui não existe nenhum caminho do navegador para os agentes.
+Diferente de painéis que aprovam permissões ou mandam mensagens aos agentes, aqui não existe nenhum caminho do navegador para os agentes. Os botões de andar só mudam a visão. Um teste garante que a página não tem `fetch`, formulário nem WebSocket (ADR 0009).

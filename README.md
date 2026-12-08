@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.6.0](https://img.shields.io/badge/vers%C3%A3o-0.6.0-4C9A2A)
+![Versão 0.7.0](https://img.shields.io/badge/vers%C3%A3o-0.7.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -43,15 +43,15 @@ Outras demonstrações do mock:
 | `PROJ-104` | Story mal escrita: `npm run atena -- avaliar PROJ-104` dá nota 25/100 |
 | `PROJ-105` | Critérios num campo próprio do Jira (`JIRA_CAMPO_CRITERIOS=customfield_10500`) |
 
-## Escritório dos agentes
+## Coworking dos agentes
 
 ```powershell
 npm run painel        # http://localhost:4848 — ou ?demo=1 para a demonstração
 ```
 
-Um escritório em pixel art mostra cada agente trabalhando em tempo real: a Atena no laboratório com a nota dos critérios, o Hermes no correio do Jira empilhando casos, o Hefesto na forja acompanhando o build e o Zeus no telão com as 5 etapas. Placar, feed de atividade e histórico de stories ficam ao lado. É **somente leitura**: só observa, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
+Um coworking em pixel art onde cada evento vira uma cena entre os agentes: o Zeus passa o bilhete da etapa, o Hermes busca a story no quiosque do Jira e entrega à Atena, a Atena manda os cenários, o Hefesto roda o build no rack do Jenkins e leva o relatório. Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço) e descem de elevador quando são chamados. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
 
-![Escritório dos agentes](docs/img/painel.png)
+![Coworking dos agentes](docs/img/painel.png)
 
 ## Na empresa: gerar → revisar → executar
 
@@ -98,7 +98,7 @@ agentes-qa-hub/
 ├── src/            cli → agentes → integracoes → core
 ├── mock/           Jira, Zephyr, Jenkins e IA falsos + dados/stories.json
 ├── test/           unit · integracao · projeto
-├── src/painel/     escritório em pixel art (somente leitura)
+├── src/painel/     coworking em pixel art (somente leitura)
 ├── docs/           arquitetura · configuração · operação · segurança · guias/ · adr/
 ├── .agents/        skills e rules do Antigravity
 └── Dockerfile · Jenkinsfile · .github/ (CI, templates)
@@ -118,8 +118,8 @@ agentes-qa-hub/
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (58 testes no projeto) |
-| Painel dos agentes | ✅ ao vivo e modo demonstração |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (59 testes no projeto) |
+| Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
 | Hermes ↔ Jira/Zephyr | ✅ no mock · ⏳ validação no Jira corporativo |
 | Pacote do Antigravity | ✅ 5 skills e 2 rules |

@@ -14,7 +14,7 @@
 | `npm run hefesto -- [JOB] [--param K=V]` | Roda um job e mostra os resultados | Sim (dispara build) |
 | `npm run zeus -- <STORY> [--param K=V]` | Fluxo completo, gerando os cenários | Sim, exceto com `DRY_RUN=true` |
 | `npm run zeus -- <STORY> --feature <arquivo>` | Fluxo completo com o `.feature` revisado | Sim, exceto com `DRY_RUN=true` |
-| `npm run painel` | Escritório dos agentes em `localhost:4848` (somente leitura) | Não |
+| `npm run painel` | Coworking dos agentes em `localhost:4848` (somente leitura) | Não |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
 | `npm run check` | Sintaxe + varredura de segredos | Não |
 

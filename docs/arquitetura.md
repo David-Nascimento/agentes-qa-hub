@@ -25,7 +25,7 @@ src/
 │   ├── hermes.js   casos e resultados
 │   ├── hefesto.js  execução e leitura dos testes
 │   └── zeus.js     orquestração e relatórios
-├── painel/       Escritório em pixel art (somente leitura, lê saida/eventos.jsonl)
+├── painel/       Coworking em pixel art, com andares (somente leitura, lê saida/eventos.jsonl)
 ├── integracoes/  Só chamadas HTTP aos sistemas externos
 │   ├── jira-zephyr.js
 │   ├── jenkins.js

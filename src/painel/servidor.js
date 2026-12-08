@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Painel dos agentes: escritório em pixel art que mostra, em tempo real, o que cada agente está fazendo.
+// Painel dos agentes: coworking em pixel art que mostra, em tempo real, o que cada agente está fazendo.
 // SOMENTE LEITURA: só lê saida/eventos.jsonl. Não chama Jira nem Jenkins, não conhece tokens e só aceita GET.
 //
 //   npm run painel                → http://localhost:4848

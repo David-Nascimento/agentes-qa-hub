@@ -1,6 +1,6 @@
 {
   "name": "agentes-qa-hub",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins) e Zeus (orquestrador).",
   "type": "module",
   "private": true,
