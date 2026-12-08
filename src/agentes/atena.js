@@ -4,6 +4,7 @@
 //   - IA (IA_PROVIDER no .env): um modelo sugere cenários, incluindo negativos e de borda. A resposta é validada,
 //     cada critério precisa estar coberto, e qualquer falha volta para as regras. O cliente de IA é injetado.
 import { mascararDados } from '../lib/ia.js';
+import { avaliarCriterio } from './criterios.js';
 
 const TITULO_CRITERIOS = /crit[ée]rios?\s+de\s+aceit/i;
 const MARCADOR = /^\s*(?:[-*#•]+|\d+[.)])\s+/;
@@ -163,6 +164,11 @@ export function montarFeature({ story, titulo, cenarios, origem }, chaves = {}) 
   for (const c of cenarios) {
     const chave = chaves[c.id];
     if (c.revisar) out.push('  # REVISAR: critério fora do formato Dado/Quando/Então');
+    if (c.criterio && !c.criterio.startsWith('(')) {
+      const av = avaliarCriterio(c.criterio);
+      const graves = av.problemas.filter(p => p.gravidade === 'alta').map(p => p.detalhe);
+      if (graves.length) out.push(`  # ATENÇÃO: critério vago (${graves.join('; ')}). Ajuste a story antes de automatizar.`);
+    }
     const tipo = c.tipo && c.tipo !== 'positivo' ? ` @${c.tipo}` : '';
     out.push(`  ${chave ? `@${chave} ` : ''}@${c.id}${tipo}`);
     out.push(`  Cenário: ${chave ? `${chave} ` : ''}${c.nome}`);

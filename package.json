@@ -14,7 +14,7 @@
     "hermes": "node --env-file-if-exists=.env src/cli.js hermes",
     "hefesto": "node --env-file-if-exists=.env src/cli.js hefesto",
     "zeus": "node --env-file-if-exists=.env src/cli.js zeus",
-    "test": "node --test test/atena.test.js test/fluxo.test.js test/ia.test.js test/antigravity.test.js"
+    "test": "node --test test/atena.test.js test/fluxo.test.js test/ia.test.js test/antigravity.test.js test/criterios.test.js"
   },
   "repository": {
     "type": "git",

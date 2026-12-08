@@ -5,7 +5,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 Quatro agentes que levam uma story do Jira até o resultado no ciclo do Zephyr Scale, passando pelo Jenkins:
 
 ```
-Story (Jira) → Atena (cenários) → Hermes (casos no Zephyr) → Hefesto (build no Jenkins) → Hermes (resultados no ciclo)
+Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zephyr) → Hefesto (build no Jenkins) → Hermes (resultados no ciclo)
                                          Zeus orquestra tudo
 ```
 
@@ -24,7 +24,7 @@ Sem dependências: só Node.js **22.9+**. Nenhum segredo fica no código: tudo v
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 32 testes: fluxo ponta a ponta, IA e pacote do Antigravity
+npm test                      # 42 testes: fluxo ponta a ponta, IA, qualidade dos critérios e pacote do Antigravity
 
 # terminal 1
 npm run mock                  # Jira + Zephyr + Jenkins falsos em http://localhost:8089
@@ -48,6 +48,24 @@ npm run hefesto -- jobs                       # lista os jobs do Jenkins
 npm run hefesto -- karate-api-tests --param AMBIENTE=des
 $env:MOCK_FALHAR=""; npm run mock             # mock com tudo passando
 ```
+
+## Qualidade dos critérios de aceite
+
+Critério vago gera cenário vago. Antes de gerar qualquer cenário, a Atena avalia cada critério, localmente e sem IA, e aponta:
+
+| Problema | Exemplo | Sugestão da Atena |
+| --- | --- | --- |
+| Termo vago | "deve ser **rápido**", "mensagem **adequada**", "**etc.**" | Troque por algo medível: "em até 2 segundos", a mensagem exata |
+| Sem resultado esperado | "Cliente cria carrinho" | Complete com "então <o que o usuário vê>" |
+| Limite sem número | "limite **máximo** de itens" | Informe o valor: "até 10 itens" |
+| Várias ações | dois "quando" no mesmo critério | Um critério por ação |
+| Fora do formato | texto livre | "Dado <contexto>, quando <ação>, então <resultado>" |
+
+```powershell
+npm run atena -- avaliar PROJ-104     # story mal escrita do mock, nota 25/100
+```
+
+O resultado fica em `saida/<STORY>/avaliacao-criterios.md`, pronto para levar ao refinamento. No `.feature`, cada cenário que veio de um critério vago ganha o comentário `# ATENÇÃO`. O Zeus sempre mostra a nota; com `ATENA_BLOQUEAR_VAGOS=true`, ele **para antes de criar casos** quando há critério vago.
 
 ## Atena com IA (opcional)
 

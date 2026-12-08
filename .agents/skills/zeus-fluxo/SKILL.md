@@ -6,7 +6,7 @@ description: Executa o fluxo completo de QA de uma story do Jira - gera os cená
 # Zeus: fluxo completo
 
 ```
-Story (Jira) → Atena (cenários) → Hermes (casos no Zephyr) → Hefesto (Jenkins) → Hermes (resultados no ciclo)
+Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zephyr) → Hefesto (Jenkins) → Hermes (resultados no ciclo)
 ```
 
 ## Antes de rodar
@@ -17,6 +17,7 @@ Story (Jira) → Atena (cenários) → Hermes (casos no Zephyr) → Hefesto (Jen
    - **Jenkins real + Jira mock:** testa a execução de verdade sem escrever no Jira.
    - **Jira real:** rode primeiro com `DRY_RUN=true` e só desligue depois que o usuário aprovar o que viu.
 3. Confirme que `npm test` passa.
+4. Para não criar casos a partir de critérios vagos, use `ATENA_BLOQUEAR_VAGOS=true`. O Zeus para e deixa a avaliação em `saida/<CHAVE>/avaliacao-criterios.md`.
 
 ## Rodar
 
@@ -28,7 +29,7 @@ Com parâmetros do job: `npm run zeus -- <CHAVE> --param AMBIENTE=des`.
 
 ## Depois de rodar
 
-1. Leia `saida/<CHAVE>/resumo.md` e apresente a tabela ao usuário.
+1. Leia `saida/<CHAVE>/resumo.md` e apresente a tabela ao usuário, com a nota de qualidade dos critérios.
 2. Para cada falha, use a explicação do motivo (como na skill `hefesto-jenkins`).
 3. Para cada cenário **sem resultado**: o nome no Jenkins não casou com o caso. O cenário no Karate precisa ter a chave do caso no nome (`PROJ-T12 ...`) ou o mesmo nome gerado pela Atena.
 4. Se a Atena usou IA, lembre o usuário de revisar os cenários `@negativo` e `@borda`.

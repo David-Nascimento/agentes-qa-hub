@@ -3,8 +3,9 @@
 // Grava em saida/<STORY>/ o .feature, o relatório em JSON e um resumo em Markdown.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { gerarCenarios, gerarCenariosComIA, montarFeature } from './atena.js';
+import { extrairCriterios, gerarCenarios, gerarCenariosComIA, montarFeature } from './atena.js';
 import { criarIA } from '../lib/ia.js';
+import { avaliarCriterios, relatorioAvaliacao } from './criterios.js';
 import { criarHermes } from './hermes.js';
 import { criarHefesto } from './hefesto.js';
 import { logger } from '../lib/log.js';
@@ -44,6 +45,9 @@ export function resumoMarkdown(r) {
     `- Build: ${r.build ? `${r.build.job} #${r.build.numero} (${r.build.resultado})` : 'não executado'}`,
     `- Ciclo Zephyr: ${r.ciclo || '—'}`,
     `- Cenários gerados por: ${r.cenariosPor || 'regras'}`,
+    ...(r.qualidadeCriterios
+      ? [`- Qualidade dos critérios: ${r.qualidadeCriterios.pontos}/100 (${r.qualidadeCriterios.vagos} vago(s); veja avaliacao-criterios.md)`]
+      : []),
     `- Resultado: ${r.totais.pass} ok · ${r.totais.fail} falha · ${r.totais.skip} sem resultado`,
     '',
     '| Caso | Cenário | Tipo | Status | Tempo |',
@@ -65,9 +69,21 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
   log(`1/5 Lendo a story ${storyKey}`);
   const story = await hermes.lerStory(storyKey);
 
-  log('2/5 Atena gerando cenários');
-  const ia = criarIA(cfg);
+  log('2/5 Atena avaliando os critérios e gerando cenários');
   const atena = logger('Atena', cfg);
+  const avaliacao = avaliarCriterios(extrairCriterios(story.descricao));
+  await writeFile(join(pasta, 'avaliacao-criterios.md'), relatorioAvaliacao(story, avaliacao));
+  if (!avaliacao.semCriterios) {
+    atena(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.ok} ok · ${avaliacao.atencao} atenção · ${avaliacao.vagos} vago(s)`);
+    avaliacao.itens.forEach((it, i) => {
+      if (it.nota === 'vago') atena(`  ${i + 1}. vago: ${it.problemas.filter(p => p.gravidade === 'alta').map(p => p.detalhe).join('; ')}`);
+    });
+  }
+  if (cfg.bloquearVagos && avaliacao.vagos > 0) {
+    atena(`Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story. Detalhes em ${join(pasta, 'avaliacao-criterios.md')}`);
+    return { story: story.key, titulo: story.titulo, bloqueado: true, avaliacao, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [] };
+  }
+  const ia = criarIA(cfg);
   const gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
   if (!gerado.cenarios.length) throw new Error(`Zeus: a story ${storyKey} não tem "Critérios de aceite" para virar cenário`);
   atena(`${gerado.cenarios.length} cenário(s) por ${gerado.origem}; ${gerado.cenarios.filter(c => c.revisar).length} para revisar`);
@@ -97,6 +113,7 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
     titulo: story.titulo,
     ciclo: cfg.zephyr.cycle,
     cenariosPor: gerado.origem,
+    qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
     build: build.simulado ? null : { job: build.job, numero: build.numero, resultado: build.resultado, url: build.url },
     totais,
     resultados,

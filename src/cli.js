@@ -3,7 +3,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { carregarConfig } from './lib/config.js';
-import { gerarCenarios, gerarCenariosComIA, montarFeature } from './agentes/atena.js';
+import { extrairCriterios, gerarCenarios, gerarCenariosComIA, montarFeature } from './agentes/atena.js';
+import { avaliarCriterios, relatorioAvaliacao } from './agentes/criterios.js';
 import { criarIA } from './lib/ia.js';
 import { logger } from './lib/log.js';
 import { criarHermes } from './agentes/hermes.js';
@@ -13,6 +14,7 @@ import { executarFluxo } from './agentes/zeus.js';
 const AJUDA = `
 Uso:
   npm run atena   -- <STORY>                 gera os cenários da story (não cria nada no Jira)
+  npm run atena   -- avaliar <STORY>         avalia a qualidade dos critérios de aceite
   npm run hermes  -- story <STORY>           lê a story no Jira
   npm run hermes  -- resultado <CASO> <pass|fail|blocked> [ciclo]
   npm run hefesto -- [JOB] [--param CHAVE=VALOR ...]
@@ -42,8 +44,21 @@ async function main() {
 
   switch (agente) {
     case 'atena': {
-      if (!resto[0]) throw new Error('Informe a story. Ex.: npm run atena -- PROJ-101');
-      const story = await criarHermes(cfg).lerStory(resto[0]);
+      const avaliarSo = resto[0] === 'avaliar';
+      const chave = avaliarSo ? resto[1] : resto[0];
+      if (!chave) throw new Error('Informe a story. Ex.: npm run atena -- PROJ-101');
+      const story = await criarHermes(cfg).lerStory(chave);
+      const avaliacao = avaliarCriterios(extrairCriterios(story.descricao));
+      const relatorio = relatorioAvaliacao(story, avaliacao);
+      await mkdir(join('saida', story.key), { recursive: true });
+      await writeFile(join('saida', story.key, 'avaliacao-criterios.md'), relatorio);
+      if (avaliarSo) {
+        console.log('\n' + relatorio);
+        console.log(`Salvo em ${join('saida', story.key, 'avaliacao-criterios.md')}`);
+        if (avaliacao.vagos || avaliacao.semCriterios) process.exitCode = 1;
+        break;
+      }
+      console.log(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.vagos} vago(s) (detalhes em saida/${story.key}/avaliacao-criterios.md)`);
       const ia = criarIA(cfg);
       const gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: logger('Atena', cfg) }) : gerarCenarios(story);
       const feature = montarFeature(gerado);
@@ -82,7 +97,7 @@ async function main() {
     case 'zeus': {
       if (!resto[0]) throw new Error('Informe a story. Ex.: npm run zeus -- PROJ-101');
       const r = await executarFluxo(cfg, resto[0], { params });
-      if (r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
+      if (r.bloqueado || r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
       break;
     }
     default:

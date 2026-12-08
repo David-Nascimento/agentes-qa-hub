@@ -33,6 +33,8 @@ export function carregarConfig(e = env) {
       url: url(e.IA_URL),
       max: num(e.IA_MAX_CENARIOS, 12),
     },
+    // true = o Zeus para antes de criar casos se algum critério de aceite estiver vago
+    bloquearVagos: e.ATENA_BLOQUEAR_VAGOS === 'true',
     dryRun: e.DRY_RUN === 'true',
     buildTimeoutMs: num(e.BUILD_TIMEOUT_S, 900) * 1000,
     pollMs: num(e.POLL_MS, 2000),

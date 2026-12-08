@@ -43,6 +43,20 @@ const STORIES = {
       '* Cadastrar usuário com dados válidos',
     ].join('\n'),
   },
+  'PROJ-104': {
+    summary: 'Cadastro de produtos (story mal escrita, para demonstração)',
+    issuetype: { name: 'Story' },
+    status: { name: 'Refinamento' },
+    description: [
+      'Como administrador, quero cadastrar produtos.',
+      '',
+      'h3. Critérios de aceite',
+      '* O cadastro deve ser rápido',
+      '* Exibir mensagem adequada quando houver erro',
+      '* Permitir cadastrar vários produtos, etc.',
+      '* Dado um administrador, quando cadastrar um produto com nome repetido, então deve ver a mensagem "Já existe produto com esse nome"',
+    ].join('\n'),
+  },
   'PROJ-102': {
     summary: 'Exportar extrato em PDF',
     issuetype: { name: 'Story' },
