@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+saida/
+node_modules/
+.git/
+.github/
+docs/
+test/
+*.md
+!README.md

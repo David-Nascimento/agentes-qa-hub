@@ -2,14 +2,20 @@
 // Ponto de entrada: npm run <agente> -- <argumentos>
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { carregarConfig } from './lib/config.js';
-import { extrairCriterios, gerarCenarios, gerarCenariosComIA, montarFeature } from './agentes/atena.js';
-import { avaliarCriterios, relatorioAvaliacao } from './agentes/criterios.js';
-import { criarIA } from './lib/ia.js';
-import { logger } from './lib/log.js';
-import { criarHermes } from './agentes/hermes.js';
-import { criarHefesto } from './agentes/hefesto.js';
-import { executarFluxo } from './agentes/zeus.js';
+import { carregarConfig } from '../core/config.js';
+import {
+  avaliarCriterios,
+  extrairCriterios,
+  gerarCenarios,
+  gerarCenariosComIA,
+  montarFeature,
+  relatorioAvaliacao,
+} from '../agentes/atena/index.js';
+import { criarIA } from '../integracoes/ia.js';
+import { logger } from '../core/log.js';
+import { criarHermes } from '../agentes/hermes.js';
+import { criarHefesto } from '../agentes/hefesto.js';
+import { executarFluxo } from '../agentes/zeus.js';
 
 const AJUDA = `
 Uso:

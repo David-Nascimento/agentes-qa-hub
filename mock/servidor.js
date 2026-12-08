@@ -9,61 +9,16 @@
 //
 // GET  /__estado  mostra tudo o que os agentes criaram · POST /__reset limpa.
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const STORIES = {
-  'PROJ-101': {
-    summary: 'Login com e-mail e senha',
-    issuetype: { name: 'Story' },
-    status: { name: 'Em desenvolvimento' },
-    description: [
-      'Como cliente, quero entrar com e-mail e senha para acessar minha conta.',
-      '',
-      'h3. Critérios de aceite',
-      '* Dado um usuário cadastrado, quando informar e-mail e senha válidos, então deve acessar a página inicial',
-      '* Dado um usuário cadastrado, quando informar a senha errada, então deve ver a mensagem "E-mail ou senha inválidos"',
-      '* Dado um usuário que errou a senha 3 vezes, quando tentar de novo, então a conta deve ficar bloqueada por 15 minutos e deve receber um e-mail de aviso',
-      '* Dado um e-mail em formato inválido, quando tentar entrar, então o botão Entrar fica desabilitado',
-      '',
-      'h3. Fora do escopo',
-      'Login social.',
-    ].join('\n'),
-  },
-  'PROJ-103': {
-    summary: 'Smoke da API ServeRest',
-    issuetype: { name: 'Story' },
-    status: { name: 'Em teste' },
-    description: [
-      'Fluxos principais da API ServeRest, já automatizados no karate-api-framework (tag @smoke).',
-      '',
-      'h3. Critérios de aceite',
-      '* Login com credenciais válidas retorna token Bearer',
-      '* Cliente cria carrinho com produto em estoque',
-      '* Cadastrar produto como administrador',
-      '* Cadastrar usuário com dados válidos',
-    ].join('\n'),
-  },
-  'PROJ-104': {
-    summary: 'Cadastro de produtos (story mal escrita, para demonstração)',
-    issuetype: { name: 'Story' },
-    status: { name: 'Refinamento' },
-    description: [
-      'Como administrador, quero cadastrar produtos.',
-      '',
-      'h3. Critérios de aceite',
-      '* O cadastro deve ser rápido',
-      '* Exibir mensagem adequada quando houver erro',
-      '* Permitir cadastrar vários produtos, etc.',
-      '* Dado um administrador, quando cadastrar um produto com nome repetido, então deve ver a mensagem "Já existe produto com esse nome"',
-    ].join('\n'),
-  },
-  'PROJ-102': {
-    summary: 'Exportar extrato em PDF',
-    issuetype: { name: 'Story' },
-    status: { name: 'A fazer' },
-    description: 'Critérios de aceite:\n- O extrato do mês atual pode ser baixado em PDF\n- O PDF mostra o saldo final',
-  },
-};
+// Stories de exemplo em mock/dados/stories.json (description em linhas, para facilitar a leitura e a edição)
+const STORIES = Object.fromEntries(
+  Object.entries(JSON.parse(readFileSync(new URL('./dados/stories.json', import.meta.url), 'utf8'))).map(([k, v]) => [
+    k,
+    { ...v, description: Array.isArray(v.description) ? v.description.join('\n') : v.description },
+  ])
+);
 
 // Resposta de IA previsível: um cenário positivo por critério do pedido + um negativo extra.
 function respostaIA(pedido, modo) {

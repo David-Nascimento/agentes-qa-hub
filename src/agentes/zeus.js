@@ -3,12 +3,18 @@
 // Grava em saida/<STORY>/ o .feature, o relatório em JSON e um resumo em Markdown.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { extrairCriterios, gerarCenarios, gerarCenariosComIA, montarFeature } from './atena.js';
-import { criarIA } from '../lib/ia.js';
-import { avaliarCriterios, relatorioAvaliacao } from './criterios.js';
+import {
+  avaliarCriterios,
+  extrairCriterios,
+  gerarCenarios,
+  gerarCenariosComIA,
+  montarFeature,
+  relatorioAvaliacao,
+} from './atena/index.js';
+import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from './hermes.js';
 import { criarHefesto } from './hefesto.js';
-import { logger } from '../lib/log.js';
+import { logger } from '../core/log.js';
 
 // Casa cada caso do relatório do Jenkins com a chave do Zephyr: pela chave no nome (PROJ-T12) ou pelo nome do cenário.
 const normalizar = s =>

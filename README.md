@@ -1,8 +1,11 @@
 # agentes-qa-hub
 
-Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
+[![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
+![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
+![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
+![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
 
-Quatro agentes que levam uma story do Jira até o resultado no ciclo do Zephyr Scale, passando pelo Jenkins:
+Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins. Quatro agentes, cada um com uma responsabilidade:
 
 ```
 Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zephyr) → Hefesto (build no Jenkins) → Hermes (resultados no ciclo)
@@ -11,12 +14,39 @@ Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zeph
 
 | Agente | Arquivo | O que faz |
 | --- | --- | --- |
-| **Atena** | `src/agentes/atena.js` | Lê os **Critérios de aceite** da story e gera cenários BDD (Gherkin pt-BR). Por **regras** (padrão) ou com **IA** (Gemini ou Claude), que sugere também cenários negativos e de borda. |
+| **Atena** | `src/agentes/atena/` | Avalia a **qualidade dos critérios de aceite** e gera cenários BDD (Gherkin pt-BR). Por **regras** (padrão) ou com **IA** (Gemini ou Claude), que sugere também cenários negativos e de borda. |
 | **Hermes** | `src/agentes/hermes.js` | Jira + Zephyr Scale **Server/DC** (API ATM `/rest/atm/1.0`): lê a story, cria os casos (`PROJ-T…`) ligados a ela e grava o resultado de cada caso no ciclo. |
 | **Hefesto** | `src/agentes/hefesto.js` | Jenkins: dispara o job (com ou sem parâmetros), espera a fila e o build e lê o relatório JUnit (`testReport`). |
 | **Zeus** | `src/agentes/zeus.js` | Orquestra o fluxo, casa cada resultado do Jenkins com o caso do Zephyr e grava `saida/<STORY>/`. |
 
 Sem dependências: só Node.js **22.9+**. Nenhum segredo fica no código: tudo vem do `.env`.
+
+## Estrutura
+
+```
+agentes-qa-hub/
+├── src/
+│   ├── cli/            comandos npm run …
+│   ├── agentes/        regras de QA: atena/, hermes, hefesto, zeus
+│   ├── integracoes/    chamadas HTTP: jira-zephyr, jenkins, ia
+│   └── core/           config (.env), HTTP com retry, log
+├── mock/               Jira, Zephyr, Jenkins e IA falsos + dados/stories.json
+├── test/               unit/ · integracao/ · projeto/
+├── docs/               arquitetura, configuração, operação, segurança, adr/
+├── .agents/            skills e rules do Antigravity
+├── scripts/            varredura de segredos
+├── .github/            CI, templates de PR e issues, CODEOWNERS
+├── Dockerfile · Jenkinsfile
+└── CHANGELOG · CONTRIBUTING · SECURITY · LICENSE
+```
+
+| Documento | Para quê |
+| --- | --- |
+| [Arquitetura](docs/arquitetura.md) | Camadas, fluxo do Zeus e como o resultado volta para o caso certo |
+| [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
+| [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
+| [Segurança](docs/seguranca.md) | Segredos, HTTPS, DRY_RUN e privacidade com IA |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é |
 
 ## 1. Rodar contra o mock (sem tocar em nada real)
 
@@ -24,7 +54,8 @@ Sem dependências: só Node.js **22.9+**. Nenhum segredo fica no código: tudo v
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 42 testes: fluxo ponta a ponta, IA, qualidade dos critérios e pacote do Antigravity
+npm test                      # 42 testes: unidade, integração com o mock e pacote do Antigravity
+npm run check                 # sintaxe + varredura de segredos
 
 # terminal 1
 npm run mock                  # Jira + Zephyr + Jenkins falsos em http://localhost:8089
@@ -127,12 +158,27 @@ Teste local com o **Jenkins real** (job `karate-api-tests` do [karate-api-framew
 
 Quando um cenário falha, o Hefesto mostra o motivo tirado do stack trace do JUnit (a exceção, não só a linha da feature).
 
+## Na esteira
+
+**Docker:**
+
+```bash
+docker build -t agentes-qa-hub .
+docker run --rm --env-file .env -v "$(pwd)/saida:/app/saida" agentes-qa-hub zeus PROJ-101
+```
+
+A imagem roda sem root e nunca leva o `.env`.
+
+**Jenkins:** o `Jenkinsfile` roda os testes do projeto e, com o parâmetro `STORY`, o fluxo do Zeus. Ele começa com `DRY_RUN` ligado, pega os tokens das credenciais do Jenkins (`agentes-jira-token`, `agentes-jenkins` e, com IA, `agentes-ia-key`) e arquiva `saida/**` no build.
+
+**CI (GitHub Actions):** em todo push e PR, roda os testes em Linux e Windows (Node 22 e 24), a varredura de segredos, o Gitleaks no histórico completo e o build da imagem Docker.
+
 ## Segurança
 
-- `.env` e `saida/` estão no `.gitignore`.
+- `.env` e `saida/` estão no `.gitignore`. `npm run check` e o CI procuram segredos em todo arquivo versionado.
 - Fora de `localhost`, o token só trafega por **HTTPS** (o agente recusa `http://`).
 - Tokens são mascarados (`***`) em logs, erros e relatórios.
-- Recomendado: tokens com permissão mínima e um projeto/ciclo de testes no Jira.
+- Detalhes em [docs/seguranca.md](docs/seguranca.md). Para reportar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 
 ## No Antigravity
 
@@ -155,3 +201,9 @@ As skills chamam os comandos `npm run …` do projeto: o Antigravity orquestra e
 - Validar a Atena com uma chave real do Gemini ou do Claude.
 - Conectar ao Jira/Zephyr real (primeiro com `DRY_RUN=true`).
 - Abrir bug no Jira para cada falha (o QA HUB IA já faz isso: `reportBug` em `qa-ai-agent/server/jira.js`).
+
+## Contribuição e licença
+
+Veja [CONTRIBUTING.md](CONTRIBUTING.md) e o histórico em [CHANGELOG.md](CHANGELOG.md).
+
+Código publicado **apenas para consulta**, sob [licença proprietária](LICENSE): uso, cópia ou adaptação dependem de autorização do autor.

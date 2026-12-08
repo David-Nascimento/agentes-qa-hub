@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extrairCriterios, criterioParaPassos, gerarCenarios, montarFeature } from '../src/agentes/atena.js';
+import { extrairCriterios, criterioParaPassos, gerarCenarios, montarFeature } from '../../src/agentes/atena/index.js';
 
 const desc = `Como cliente quero entrar.
 

@@ -1,0 +1,70 @@
+# Arquitetura
+
+## Visão geral
+
+O agentes-qa-hub leva uma story do Jira até o resultado no ciclo do Zephyr Scale, passando pelo Jenkins. Cada etapa é um agente com uma responsabilidade só, e o Zeus orquestra o fluxo.
+
+```mermaid
+flowchart LR
+    S[Story no Jira] --> H1[Hermes<br/>lê a story]
+    H1 --> A[Atena<br/>avalia critérios<br/>gera cenários]
+    A --> H2[Hermes<br/>cria casos no Zephyr]
+    H2 --> F[Hefesto<br/>roda o job no Jenkins]
+    F --> H3[Hermes<br/>grava resultados no ciclo]
+    H3 --> R[saida/STORY<br/>.feature · resumo · relatório]
+    Z{{Zeus}} -. orquestra .-> H1 & A & H2 & F & H3
+```
+
+## Camadas
+
+```
+src/
+├── cli/          Entrada: interpreta os comandos `npm run …`
+├── agentes/      Regras do negócio de QA (o que fazer, quando parar, DRY_RUN)
+│   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade dos critérios)
+│   ├── hermes.js   casos e resultados
+│   ├── hefesto.js  execução e leitura dos testes
+│   └── zeus.js     orquestração e relatórios
+├── integracoes/  Só chamadas HTTP aos sistemas externos
+│   ├── jira-zephyr.js
+│   ├── jenkins.js
+│   └── ia.js       Gemini/Claude + mascaramento de dados
+└── core/         Infraestrutura comum: config (.env), cliente HTTP, log
+```
+
+Dependências entre camadas: `cli → agentes → integracoes → core`. Nenhuma camada importa a de cima.
+
+| Camada | Pode | Não pode |
+| --- | --- | --- |
+| `agentes/` | Decidir, validar, aplicar `DRY_RUN`, escrever em `saida/` | Montar URL ou cabeçalho HTTP |
+| `integracoes/` | Conhecer endpoints, formatos e autenticação de cada sistema | Ler `DRY_RUN`, decidir o fluxo |
+| `core/` | Ler o ambiente, fazer HTTP com retry, mascarar segredos | Conhecer Jira, Jenkins ou IA |
+
+Trocar o Zephyr por outro gerenciador de testes, por exemplo, significa escrever outra `integracoes/<sistema>.js` com as mesmas funções. Os agentes não mudam.
+
+## Fluxo do Zeus
+
+| # | Etapa | Agente | Escreve em sistema externo? |
+| --- | --- | --- | --- |
+| 1 | Ler a story | Hermes | Não |
+| 2 | Avaliar os critérios de aceite | Atena | Não (local) |
+| 3 | Gerar cenários (regras ou IA) | Atena | Só envia à IA, se ligada, com dados mascarados |
+| 4 | Criar os casos de teste | Hermes | Sim (Zephyr), exceto com `DRY_RUN` |
+| 5 | Executar a suíte | Hefesto | Sim (dispara build), exceto com `DRY_RUN` |
+| 6 | Gravar os resultados | Hermes | Sim (Zephyr), exceto com `DRY_RUN` |
+| 7 | Relatórios | Zeus | Não (`saida/`) |
+
+Com `ATENA_BLOQUEAR_VAGOS=true`, o fluxo para entre as etapas 2 e 4 se houver critério vago.
+
+## Como o resultado volta para o caso certo
+
+O Zeus casa cada teste do relatório JUnit do Jenkins com um caso do Zephyr:
+
+1. pela **chave do caso no nome** do cenário (`PROJ-T12 Login com senha válida`), que é como o `.feature` gerado sai;
+2. ou pelo **nome igual**, ignorando acentos, caixa e espaços, para cenários que já existiam.
+
+Teste sem correspondência é ignorado. Caso sem resultado aparece como "sem resultado" no resumo.
+
+## Decisões
+
+As decisões técnicas e seus motivos estão em [`docs/adr/`](adr/).

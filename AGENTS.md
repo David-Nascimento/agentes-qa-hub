@@ -1,20 +1,26 @@
 # Instruções para agentes de IA (Antigravity, Claude Code, Gemini CLI)
 
-Projeto: laboratório de agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`).
+Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). Arquitetura em `docs/arquitetura.md`; decisões em `docs/adr/`.
 
-## Papéis
+## Camadas (dependência sempre para baixo: cli → agentes → integracoes → core)
 
-- **Atena** (`src/agentes/atena.js`): critérios de aceite → cenários Gherkin pt-BR. Modo regras: funções puras, sem rede. Modo IA (`gerarCenariosComIA`): recebe o cliente de `src/lib/ia.js` injetado, valida a resposta e volta para as regras em qualquer falha.
-- **Atena · critérios** (`src/agentes/criterios.js`): avalia a qualidade dos critérios de aceite (termos vagos, sem resultado, limite sem número). Local, sem IA, funções puras.
-- **Hermes** (`src/agentes/hermes.js`): Jira + Zephyr Scale Server/DC (API ATM). Lê story, cria casos, grava resultados.
-- **Hefesto** (`src/agentes/hefesto.js`): Jenkins. Dispara job, acompanha fila e build, lê o `testReport`.
-- **Zeus** (`src/agentes/zeus.js`): orquestra e grava `saida/<STORY>/`.
+- `src/cli/index.js`: comandos `npm run …`.
+- `src/agentes/`: regras de QA, `DRY_RUN`, quando parar.
+  - **Atena** (`atena/cenarios.js`): critérios de aceite → cenários Gherkin pt-BR. Modo regras: funções puras, sem rede. Modo IA (`gerarCenariosComIA`): recebe o cliente de IA injetado, valida a resposta e volta para as regras em qualquer falha.
+  - **Atena · critérios** (`atena/criterios.js`): qualidade dos critérios de aceite (termos vagos, sem resultado, limite sem número). Local, sem IA, funções puras.
+  - **Hermes** (`hermes.js`): story, casos e resultados no Jira/Zephyr.
+  - **Hefesto** (`hefesto.js`): execução no Jenkins e resultado de cada teste.
+  - **Zeus** (`zeus.js`): orquestra e grava `saida/<STORY>/`.
+- `src/integracoes/`: só HTTP. `jira-zephyr.js`, `jenkins.js`, `ia.js` (Gemini/Claude + `mascararDados`).
+- `src/core/`: `config.js` (.env, HTTPS obrigatório), `http.js` (retry, erros sem segredo), `log.js`.
 
 ## Regras
 
-- Nunca escreva tokens em código, skills, rules ou logs: só no `.env` (fora do Git).
+- Nunca escreva tokens em código, testes, skills, rules ou logs: só no `.env` (fora do Git). Valores de teste são fictícios.
 - Contra Jira/Jenkins reais, rode primeiro com `DRY_RUN=true`.
 - Nada da story vai para a IA sem passar por `mascararDados`. A IA fica desligada por padrão (`IA_PROVIDER` vazio).
-- Toda mudança passa em `npm test` (usa o mock em `mock/servidor.js`, sem rede externa).
-- Nova rota do Jira/Jenkins usada por um agente → a mesma rota no mock e um teste em `test/fluxo.test.js`.
-- Mantenha o `README.md` atualizado a cada ajuste.
+- Toda mudança passa em `npm test` e `npm run check`.
+- Rota nova do Jira, Jenkins ou IA → a mesma rota no mock (`mock/servidor.js`) e um teste em `test/integracao/`.
+- Função pura nova → teste em `test/unit/`.
+- Decisão técnica relevante → novo ADR em `docs/adr/`.
+- Mantenha `README.md`, `docs/` e `CHANGELOG.md` atualizados a cada ajuste.

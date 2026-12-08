@@ -1,6 +1,6 @@
 // Cliente mínimo de modelos de IA (Gemini ou Claude), sem dependências.
 // Desligado por padrão: só liga com IA_PROVIDER=gemini|anthropic e IA_API_KEY no .env.
-import { criarCliente } from './http.js';
+import { criarCliente } from '../core/http.js';
 
 const PADRAO = {
   gemini: { url: 'https://generativelanguage.googleapis.com', modelo: 'gemini-3.6-flash' },

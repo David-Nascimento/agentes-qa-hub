@@ -3,7 +3,7 @@
 //   - regras (padrão): determinístico, mesma story → mesmos cenários. Funções puras, sem rede.
 //   - IA (IA_PROVIDER no .env): um modelo sugere cenários, incluindo negativos e de borda. A resposta é validada,
 //     cada critério precisa estar coberto, e qualquer falha volta para as regras. O cliente de IA é injetado.
-import { mascararDados } from '../lib/ia.js';
+import { mascararDados } from '../../integracoes/ia.js';
 import { avaliarCriterio } from './criterios.js';
 
 const TITULO_CRITERIOS = /crit[ée]rios?\s+de\s+aceit/i;

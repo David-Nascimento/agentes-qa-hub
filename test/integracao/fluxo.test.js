@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { criarMock } from '../mock/servidor.js';
-import { carregarConfig, exigirHttps } from '../src/lib/config.js';
-import { executarFluxo, casarResultados } from '../src/agentes/zeus.js';
-import { criarHefesto, caminhoJob, motivo } from '../src/agentes/hefesto.js';
+import { criarMock } from '../../mock/servidor.js';
+import { carregarConfig, exigirHttps } from '../../src/core/config.js';
+import { executarFluxo, casarResultados } from '../../src/agentes/zeus.js';
+import { criarHefesto, caminhoJob, motivo } from '../../src/agentes/hefesto.js';
 
 let mock, porta, pasta;
 const cfgPara = extra =>

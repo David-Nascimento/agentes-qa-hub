@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { criarMock } from '../mock/servidor.js';
-import { carregarConfig } from '../src/lib/config.js';
-import { criarIA, mascararDados, extrairJSON } from '../src/lib/ia.js';
-import { gerarCenariosComIA, validarRespostaIA, montarFeature } from '../src/agentes/atena.js';
-import { executarFluxo } from '../src/agentes/zeus.js';
+import { criarMock } from '../../mock/servidor.js';
+import { carregarConfig } from '../../src/core/config.js';
+import { criarIA, mascararDados, extrairJSON } from '../../src/integracoes/ia.js';
+import { gerarCenariosComIA, validarRespostaIA, montarFeature } from '../../src/agentes/atena/index.js';
+import { executarFluxo } from '../../src/agentes/zeus.js';
 
 const servidores = [];
 async function subir(opcoes) {

@@ -1,0 +1,61 @@
+# Configuração
+
+Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `.env` nunca vai para o Git.
+
+## Jira e Zephyr Scale
+
+| Variável | Obrigatória | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `JIRA_URL` | sim | `http://localhost:8089` | URL do Jira. Fora de `localhost`, precisa ser `https://` |
+| `JIRA_AUTH` | não | `bearer` | `bearer` (PAT do Data Center) ou `basic` (usuário + token) |
+| `JIRA_USER` | com `basic` | — | Usuário do Jira |
+| `JIRA_TOKEN` | sim | — | PAT ou token de API |
+| `JIRA_PROJECT` | sim | `PROJ` | Chave do projeto onde os casos são criados |
+| `ZEPHYR_CYCLE` | para gravar | — | Ciclo (testrun) que recebe os resultados |
+| `ZEPHYR_API_PATH` | não | `/rest/atm/1.0` | Caminho da API ATM do Zephyr Scale Server/DC |
+
+## Jenkins
+
+| Variável | Obrigatória | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `JENKINS_URL` | sim | `http://localhost:8089` | URL do Jenkins |
+| `JENKINS_USER` | sim | — | Usuário |
+| `JENKINS_TOKEN` | sim | — | API token (recomendado) ou senha. Com senha, o crumb CSRF é obtido sozinho |
+| `JENKINS_JOB` | sim | — | Nome do job; em pasta, `pasta/job`. Descubra com `npm run hefesto -- jobs` |
+| `JENKINS_PARAMS` | não | — | Parâmetros padrão do job, separados por `;`. Ex.: `AMBIENTE=des;TAGS=@smoke` |
+| `BUILD_TIMEOUT_S` | não | `900` | Tempo máximo esperando fila e build |
+| `POLL_MS` | não | `2000` | Intervalo entre consultas ao Jenkins |
+
+## Atena
+
+| Variável | Obrigatória | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `ATENA_BLOQUEAR_VAGOS` | não | `false` | `true` faz o Zeus parar antes de criar casos se houver critério vago |
+| `IA_PROVIDER` | não | vazio | `gemini` ou `anthropic`. Vazio = cenários por regras, nada sai da máquina |
+| `IA_API_KEY` | com IA | — | Chave do provedor |
+| `IA_MODELO` | não | `gemini-3.6-flash` / `claude-sonnet-5-5` | Modelo |
+| `IA_MAX_CENARIOS` | não | `12` | Limite de cenários pedidos à IA |
+| `IA_URL` | não | URL oficial | Para apontar ao mock: `http://localhost:8089` |
+
+## Geral
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
+
+## Perfis prontos
+
+**Tudo no mock** (desenvolvimento, demonstração):
+```
+JIRA_URL=http://localhost:8089
+JIRA_TOKEN=token-do-mock
+JENKINS_URL=http://localhost:8089
+JENKINS_USER=admin
+JENKINS_TOKEN=token-do-mock
+JENKINS_JOB=karate-api-framework
+ZEPHYR_CYCLE=PROJ-C1
+```
+
+**Jenkins real + Jira mock** (valida a execução sem escrever no Jira): troque só as variáveis `JENKINS_*`.
+
+**Jira real** (primeira vez): todas as variáveis reais e `DRY_RUN=true`. Desligue o `DRY_RUN` só depois de conferir o que seria criado.

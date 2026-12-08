@@ -1,0 +1,12 @@
+# Registros de decisão (ADR)
+
+Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi decidido e as consequências. Uma decisão nova que mude uma antiga cria um ADR novo e marca o antigo como "Substituído".
+
+| ADR | Decisão | Status |
+| --- | --- | --- |
+| [0001](0001-zero-dependencias.md) | Node.js puro, sem dependências | Aceito |
+| [0002](0002-integracao-via-api-rest.md) | Integração por API REST, sem webhooks | Aceito |
+| [0003](0003-mock-local-como-base-dos-testes.md) | Mock local como base dos testes | Aceito |
+| [0004](0004-ia-desligada-por-padrao.md) | IA opcional, desligada por padrão e com plano B | Aceito |
+| [0005](0005-avaliar-criterios-antes-dos-cenarios.md) | Avaliar os critérios de aceite antes de gerar cenários | Aceito |
+| [0006](0006-camadas-agentes-integracoes-core.md) | Camadas agentes / integrações / core | Aceito |
