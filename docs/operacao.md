@@ -14,6 +14,7 @@
 | `npm run hefesto -- [JOB] [--param K=V]` | Roda um job e mostra os resultados | Sim (dispara build) |
 | `npm run zeus -- <STORY> [--param K=V]` | Fluxo completo, gerando os cenários | Sim, exceto com `DRY_RUN=true` |
 | `npm run zeus -- <STORY> --feature <arquivo>` | Fluxo completo com o `.feature` revisado | Sim, exceto com `DRY_RUN=true` |
+| `npm run painel` | Escritório dos agentes em `localhost:4848` (somente leitura) | Não |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
 | `npm run check` | Sintaxe + varredura de segredos | Não |
 
@@ -29,6 +30,7 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `<STORY>.feature` | Cenários com as chaves dos casos, tags de tipo e avisos de revisão |
 | `resumo.md` | Tabela de resultados para colar no Jira ou no PR |
 | `relatorio.json` | Mesmo resultado em JSON, para outras ferramentas |
+| `saida/eventos.jsonl` | Todos os passos de todos os agentes, para o painel (sem segredos) |
 | `<STORY>.dry-run.feature` | Com `--feature` e `DRY_RUN=true`: como o arquivo revisado ficaria, sem tocar nele |
 
 ## Problemas comuns

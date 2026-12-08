@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentes-qa-hub · escritório</title>
+<style>
+  :root {
+    --folha: #4C9A2A;
+    --folha-escuro: #2E6B16;
+    --folha-claro: #E8F4E0;
+    --texto: #1C3312;
+    --suave: #5D7651;
+    --borda: #D6E6CB;
+    --erro: #C0392B;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; color: var(--texto); background: #fff; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 20px; border-bottom: 3px solid var(--folha); }
+  header h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+  header h1 .logo { width: 14px; height: 14px; background: var(--folha); border-radius: 0 60% 0 60%; }
+  #status { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--folha-claro); color: var(--folha-escuro); font-weight: 600; }
+  #status.off { background: #FBE9E7; color: var(--erro); }
+  #status.demo { background: #FFF4D6; color: #8A6100; }
+  .somente-leitura { font-size: 12px; color: var(--suave); margin-left: auto; }
+  #placar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; background: var(--folha-claro); }
+  .chip { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 6px 12px; min-width: 92px; }
+  .chip small { display: block; font-size: 11px; color: var(--suave); text-transform: uppercase; letter-spacing: .5px; }
+  .chip b { font-size: 17px; font-family: ui-monospace, Consolas, monospace; }
+  .chip.ok b { color: var(--folha-escuro); }
+  .chip.falha b { color: var(--erro); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px 24px; }
+  #escritorio { width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 3px solid var(--folha-escuro); background: #6DB33F; display: block; }
+  aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  section.caixa { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; }
+  section.caixa h2 { margin: 0; font-size: 14px; padding: 10px 14px; background: var(--folha); color: #fff; letter-spacing: .3px; }
+  #feed, #historico { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; font-size: 13px; }
+  #feed li { padding: 7px 14px; border-bottom: 1px solid #F0F5EC; display: grid; grid-template-columns: 62px 64px 1fr; gap: 6px; }
+  #feed li time { color: var(--suave); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  #feed li .ag { font-weight: 700; }
+  #feed li.erro { background: #FDF1EF; }
+  #historico li { padding: 10px 14px; border-bottom: 1px solid #F0F5EC; }
+  #historico li .linha1 { display: flex; justify-content: space-between; font-weight: 700; }
+  #historico li .linha2 { color: var(--suave); font-size: 12px; margin-top: 3px; }
+  .vazio { padding: 14px; color: var(--suave); font-size: 13px; }
+  .pill { font-size: 12px; padding: 1px 8px; border-radius: 99px; }
+  .pill.ok { background: var(--folha-claro); color: var(--folha-escuro); }
+  .pill.falha { background: #FBE9E7; color: var(--erro); }
+  .pill.bloq { background: #FFF4D6; color: #8A6100; }
+  footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo"></span>agentes-qa-hub · escritório</h1>
+  <span id="status">conectando…</span>
+  <span class="somente-leitura">Somente leitura: o painel só observa os agentes.</span>
+</header>
+
+<div id="placar">
+  <div class="chip"><small>Story</small><b id="p-story">—</b></div>
+  <div class="chip"><small>Etapa</small><b id="p-etapa">—</b></div>
+  <div class="chip"><small>Critérios</small><b id="p-criterios">—</b></div>
+  <div class="chip"><small>Cenários</small><b id="p-cenarios">—</b></div>
+  <div class="chip"><small>Casos</small><b id="p-casos">—</b></div>
+  <div class="chip"><small>Build</small><b id="p-build">—</b></div>
+  <div class="chip ok"><small>Aprovados</small><b id="p-ok">—</b></div>
+  <div class="chip falha"><small>Reprovados</small><b id="p-falha">—</b></div>
+</div>
+
+<main>
+  <canvas id="escritorio" width="960" height="600" aria-label="Escritório dos agentes em pixel art"></canvas>
+  <aside>
+    <section class="caixa">
+      <h2>Atividade</h2>
+      <ul id="feed"><li class="vazio">Esperando os agentes…</li></ul>
+    </section>
+    <section class="caixa">
+      <h2>Histórico de stories</h2>
+      <ul id="historico"><li class="vazio">Nenhuma story rodada ainda.</li></ul>
+    </section>
+  </aside>
+</main>
+<footer>Os agentes gravam cada passo em <code>saida/eventos.jsonl</code>; este painel só lê esse arquivo. Demonstração: <a href="?demo=1">?demo=1</a></footer>
+
+<script>
+'use strict';
+// ------------------------------------------------------------------ estado
+const AGENTES = {
+  Atena:   { cor: '#4C9A2A', sala: 'LABORATÓRIO',      papel: 'cenários',        cabelo: '#5B3A1E', pele: '#F2C9A0' },
+  Hermes:  { cor: '#2E86AB', sala: 'CORREIO DO JIRA',  papel: 'Jira + Zephyr',   cabelo: '#2B2B2B', pele: '#C98F63' },
+  Hefesto: { cor: '#D9731A', sala: 'FORJA JENKINS',    papel: 'execução',        cabelo: '#7A2E12', pele: '#E0AC7E' },
+  Zeus:    { cor: '#2E6B16', sala: 'SALA DE COMANDO',  papel: 'orquestração',    cabelo: '#E8E8E8', pele: '#EDC29A' },
+};
+const estado = {};
+for (const nome of Object.keys(AGENTES)) estado[nome] = { situacao: 'ocioso', ultimo: 0, msg: '', badgeAte: 0 };
+let fluxo = null;
+const feed = [];
+const historico = [];
+let aoVivo = false;
+
+const agora = () => Date.now();
+const hora = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function marcar(nome, situacao, ts = agora(), duracao = 0) {
+  const s = estado[nome];
+  if (!s) return;
+  s.situacao = situacao;
+  s.ultimo = ts;
+  if (duracao) s.badgeAte = ts + duracao;
+}
+
+function aplicar(e, recente) {
+  const ts = e.ts ? Date.parse(e.ts) : agora();
+  const t = recente ? agora() : ts;
+  switch (e.tipo) {
+    case 'fluxo_inicio':
+      fluxo = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, fim: false };
+      for (const n of Object.keys(estado)) marcar(n, 'ocioso', t);
+      marcar('Zeus', 'trabalhando', t);
+      break;
+    case 'etapa':
+      if (!fluxo) fluxo = { story: e.story, etapa: 0 };
+      fluxo.etapa = e.etapa;
+      fluxo.ativo = e.ativo;
+      for (const n of ['Atena', 'Hermes', 'Hefesto']) if (n !== e.ativo && estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
+      marcar(e.ativo, 'trabalhando', t);
+      marcar('Zeus', 'trabalhando', t);
+      break;
+    case 'story': if (fluxo) fluxo.titulo = e.titulo; break;
+    case 'avaliacao': if (fluxo) { fluxo.pontos = e.pontos; fluxo.vagos = e.vagos; } break;
+    case 'cenarios': if (fluxo) { fluxo.cenarios = e.total; fluxo.origem = e.origem; } break;
+    case 'casos': if (fluxo) { fluxo.casosNovos = e.novos; fluxo.casosReuso = e.reaproveitados; } break;
+    case 'build':
+      if (fluxo) fluxo.build = { job: e.job, numero: e.numero, resultado: e.resultado, pass: e.pass, fail: e.fail };
+      marcar('Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 6000);
+      break;
+    case 'fluxo_fim':
+      if (fluxo) { fluxo.fim = true; fluxo.totais = e.totais; fluxo.etapa = e.bloqueado ? fluxo.etapa : 5; fluxo.ativo = null; fluxo.bloqueado = !!e.bloqueado; }
+      historico.unshift({ story: e.story, titulo: e.titulo || fluxo?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? fluxo?.pontos, build: e.build, bloqueado: !!e.bloqueado, ts });
+      historico.splice(30);
+      for (const n of ['Atena', 'Hermes', 'Hefesto']) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
+      marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) ? 'erro' : 'ok', t, 7000);
+      break;
+    case 'erro':
+      marcar(e.agente || 'Zeus', 'erro', t, 8000);
+      if (fluxo) fluxo.fim = true;
+      break;
+    case 'log':
+      if (estado[e.agente] && (!fluxo || fluxo.fim || e.agente === fluxo.ativo || e.agente === 'Zeus')) {
+        if (estado[e.agente].situacao !== 'erro') marcar(e.agente, 'trabalhando', t);
+      }
+      break;
+  }
+  if (e.tipo === 'log' || e.tipo === 'erro') {
+    feed.unshift({ ts, agente: e.agente, msg: e.msg, erro: e.tipo === 'erro' || /falh|erro|FAILURE/i.test(e.msg || '') });
+    feed.splice(80);
+  }
+}
+
+// estados expiram: trabalhando → ocioso depois de alguns segundos sem notícia (exceto o agente da etapa atual)
+function envelhecer() {
+  const t = agora();
+  for (const [n, s] of Object.entries(estado)) {
+    const emEtapa = fluxo && !fluxo.fim && (fluxo.ativo === n || n === 'Zeus');
+    if (s.situacao === 'trabalhando' && !emEtapa && t - s.ultimo > 8000) s.situacao = 'ocioso';
+    if ((s.situacao === 'ok' || s.situacao === 'erro') && s.badgeAte && t > s.badgeAte) { s.situacao = 'ocioso'; s.badgeAte = 0; }
+  }
+}
+
+// ------------------------------------------------------------------ painéis HTML
+const $ = id => document.getElementById(id);
+function texto(el, v) { if (el.textContent !== String(v)) el.textContent = v; }
+function atualizarPainel() {
+  const f = fluxo || {};
+  texto($('p-story'), f.story || '—');
+  texto($('p-etapa'), f.etapa ? `${f.etapa}/5` : '—');
+  texto($('p-criterios'), f.pontos != null ? `${f.pontos}/100` : '—');
+  texto($('p-cenarios'), f.cenarios ?? '—');
+  texto($('p-casos'), f.casosNovos != null ? `${f.casosNovos} novos${f.casosReuso ? ` · ${f.casosReuso} reuso` : ''}` : '—');
+  texto($('p-build'), f.build ? (f.build.numero ? `#${f.build.numero} ${f.build.resultado}` : f.build.resultado) : '—');
+  texto($('p-ok'), f.totais ? f.totais.pass : (f.build ? f.build.pass : '—'));
+  texto($('p-falha'), f.totais ? f.totais.fail : (f.build ? f.build.fail : '—'));
+
+  const ulFeed = $('feed');
+  ulFeed.innerHTML = feed.length ? '' : '<li class="vazio">Esperando os agentes…</li>';
+  for (const i of feed.slice(0, 60)) {
+    const li = document.createElement('li');
+    if (i.erro) li.className = 'erro';
+    const tm = document.createElement('time'); tm.textContent = hora(i.ts);
+    const ag = document.createElement('span'); ag.className = 'ag'; ag.textContent = i.agente; ag.style.color = AGENTES[i.agente]?.cor || '#333';
+    const msg = document.createElement('span'); msg.textContent = i.msg;
+    li.append(tm, ag, msg); ulFeed.append(li);
+  }
+  const ulHist = $('historico');
+  ulHist.innerHTML = historico.length ? '' : '<li class="vazio">Nenhuma story rodada ainda.</li>';
+  for (const h of historico) {
+    const li = document.createElement('li');
+    const l1 = document.createElement('div'); l1.className = 'linha1';
+    const nome = document.createElement('span'); nome.textContent = h.story;
+    const pill = document.createElement('span');
+    if (h.bloqueado) { pill.className = 'pill bloq'; pill.textContent = 'bloqueada'; }
+    else if (h.totais.fail > 0) { pill.className = 'pill falha'; pill.textContent = `${h.totais.pass} ok · ${h.totais.fail} falha`; }
+    else { pill.className = 'pill ok'; pill.textContent = `${h.totais.pass ?? 0} ok`; }
+    l1.append(nome, pill);
+    const l2 = document.createElement('div'); l2.className = 'linha2';
+    l2.textContent = `${h.titulo ? h.titulo + ' · ' : ''}critérios ${h.pontos ?? '—'}/100 · ${h.build || ''} · ${hora(h.ts)}`;
+    li.append(l1, l2); ulHist.append(li);
+  }
+}
+
+// ------------------------------------------------------------------ pixel art
+const cv = $('escritorio');
+const g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+const U = 3; // 1 "pixel" da arte = 3 px do canvas (320 x 200 unidades)
+const px = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(Math.round(x * U), Math.round(y * U), Math.round(w * U), Math.round(h * U)); };
+const txt = (s, x, y, cor, tam = 11, peso = 'bold', alin = 'left') => {
+  g.fillStyle = cor; g.font = `${peso} ${tam}px ui-monospace, Consolas, monospace`; g.textAlign = alin; g.textBaseline = 'top';
+  g.fillText(s, x * U, y * U);
+};
+
+// salas (em unidades)
+const SALAS = {
+  Atena:   { x: 8,   y: 8 },
+  Hermes:  { x: 164, y: 8 },
+  Hefesto: { x: 8,   y: 110 },
+  Zeus:    { x: 164, y: 110 },
+};
+const LARG = 148, ALT = 84;
+
+// personagem 10 x 14: H cabelo, S pele, E olho, C camisa, A braço (camisa), P calça, F sapato
+const SPRITE = {
+  normal: [
+    '..HHHHHH..', '.HHHHHHHH.', '.HSSSSSSH.', '.SSESSESS.', '.SSSSSSSS.', '..SSSSSS..',
+    '.CCCCCCCC.', 'ACCCCCCCCA', 'ACCCCCCCCA', 'S.CCCCCC.S', '..PPPPPP..', '..PP..PP..', '..PP..PP..', '.FFF..FFF.',
+  ],
+  digitando: [
+    '..HHHHHH..', '.HHHHHHHH.', '.HSSSSSSH.', '.SSESSESS.', '.SSSSSSSS.', '..SSSSSS..',
+    '.CCCCCCCC.', 'CCCCCCCCCC', 'ACCCCCCCCA', '.SCCCCCCS.', '..PPPPPP..', '..PP..PP..', '..PP..PP..', '.FFF..FFF.',
+  ],
+  dormindo: [
+    '..........', '..HHHHHH..', '.HHHHHHHH.', '.HSSSSSSH.', '.SS-SS-SS.', '.SSSSSSSS.',
+    '.CCCCCCCC.', 'ACCCCCCCCA', 'ACCCCCCCCA', 'S.CCCCCC.S', '..PPPPPP..', '..PP..PP..', '..PP..PP..', '.FFF..FFF.',
+  ],
+};
+function personagem(nome, x, y, quadro, corCamisa) {
+  const a = AGENTES[nome];
+  const pal = { H: a.cabelo, S: a.pele, E: '#1B1B1B', '-': '#1B1B1B', C: corCamisa || a.cor, A: corCamisa || a.cor, P: '#33415C', F: '#222' };
+  SPRITE[quadro].forEach((linha, j) => [...linha].forEach((ch, i) => { if (pal[ch]) px(x + i, y + j, 1, 1, pal[ch]); }));
+}
+
+function arvore(x, y) {
+  px(x + 3, y + 8, 2, 4, '#6B4423');
+  px(x, y + 2, 8, 6, '#2E6B16'); px(x + 1, y, 6, 2, '#3E8A22'); px(x + 1, y + 2, 3, 3, '#4C9A2A');
+}
+
+function cenario(t) {
+  // grama e caminho
+  px(0, 0, 320, 200, '#6DB33F');
+  for (let i = 0; i < 70; i++) px((i * 53) % 320, (i * 37) % 200, 1, 1, '#5FA233');
+  px(0, 95, 320, 12, '#8A8F98'); px(0, 95, 320, 1, '#B9BDC4'); px(0, 106, 320, 1, '#6E737B');
+  for (let x = 4; x < 320; x += 16) px(x, 100, 8, 1, '#F2F2F2');
+  px(156, 0, 8, 200, '#8A8F98'); px(156, 95, 8, 12, '#8A8F98');
+  for (let y = 4; y < 200; y += 14) if (y < 94 || y > 107) px(159, y, 1, 6, '#F2F2F2');
+  // pacote do Hermes passando pela rua quando há casos sendo criados
+  if (fluxo && !fluxo.fim && fluxo.etapa === 3) {
+    const xc = (t / 18) % 340 - 20;
+    px(xc, 97, 14, 7, '#2E86AB'); px(xc + 10, 98, 4, 3, '#BFE3F2'); px(xc + 2, 104, 3, 2, '#222'); px(xc + 10, 104, 3, 2, '#222');
+  }
+}
+
+function sala(nome, t) {
+  const { x, y } = SALAS[nome];
+  const a = AGENTES[nome];
+  const s = estado[nome];
+  // sombra, paredes, piso
+  px(x + 2, y + 2, LARG, ALT, 'rgba(0,0,0,.18)');
+  px(x, y, LARG, ALT, '#FFFFFF');
+  px(x, y, LARG, 12, a.cor);
+  txt(a.sala, x + 5, y + 3, '#FFFFFF', 12);
+  // luz de situação no telhado
+  const luz = s.situacao === 'erro' ? '#E74C3C' : s.situacao === 'ok' ? '#9BE15D' : s.situacao === 'trabalhando' ? '#FFD54A' : '#DADADA';
+  px(x + LARG - 10, y + 3, 6, 6, '#FFFFFF'); px(x + LARG - 9, y + 4, 4, 4, luz);
+  px(x + 3, y + 46, LARG - 6, ALT - 49, '#F3EFE6');
+  for (let i = x + 3; i < x + LARG - 3; i += 12) px(i, y + 46, 1, ALT - 49, '#E6DFD0');
+
+  // mesa, monitor e personagem
+  const mx = x + 14, my = y + 50;
+  const quadro = s.situacao === 'trabalhando' ? (Math.floor(t / 220) % 2 ? 'digitando' : 'normal') : s.situacao === 'ocioso' ? 'dormindo' : 'normal';
+  const corCamisa = s.situacao === 'erro' && Math.floor(t / 300) % 2 ? '#E74C3C' : null;
+  // janela na parede
+  px(x + 10, y + 17, 30, 20, '#D6E6CB'); px(x + 11, y + 18, 28, 18, '#BFE3F2'); px(x + 25, y + 18, 1, 18, '#D6E6CB'); px(x + 11, y + 27, 28, 1, '#D6E6CB');
+  px(x + 13, y + 30, 6, 5, '#6DB33F'); px(x + 30, y + 28, 7, 7, '#5FA233');
+  // cadeira, personagem sentado (a mesa cobre as pernas), mesa e monitor de lado
+  px(mx + 20, my - 6, 12, 7, '#55606E');
+  personagem(nome, mx + 21, my - 13 + (quadro === 'dormindo' ? 2 : 0), quadro, corCamisa);
+  px(mx, my, 36, 4, '#9C6B3C'); px(mx + 2, my + 4, 3, 10, '#7A512B'); px(mx + 31, my + 4, 3, 10, '#7A512B');
+  px(mx + 1, my - 11, 18, 11, '#2B2F36');
+  const tela = s.situacao === 'erro' ? '#5B1D17' : s.situacao === 'trabalhando' ? '#13311A' : '#1B1F25';
+  px(mx + 2, my - 10, 16, 8, tela);
+  if (s.situacao === 'trabalhando') {
+    for (let k = 0; k < 4; k++) {
+      const w = 3 + ((Math.floor(t / 160) + k * 3) % 11);
+      px(mx + 3, my - 9 + k * 2, w, 1, '#7BD36B');
+    }
+  }
+  px(mx + 8, my - 2, 4, 2, '#2B2F36');
+  // teclado
+  px(mx + 20, my - 1, 10, 1, '#DADADA');
+  // balões
+  if (s.situacao === 'ocioso') {
+    const sub = (t / 600) % 3;
+    txt('z', mx + 33, my - 16 - sub * 2, '#7A8CA0', 11);
+    txt('Z', mx + 36, my - 21 - sub * 2, '#7A8CA0', 13);
+  } else if (s.situacao === 'erro') {
+    px(mx + 31, my - 27, 9, 10, '#E74C3C'); px(mx + 32, my - 26, 7, 8, '#FFFFFF');
+    px(mx + 35, my - 25, 1, 4, '#E74C3C'); px(mx + 35, my - 20, 1, 1, '#E74C3C');
+  } else if (s.situacao === 'ok') {
+    px(mx + 31, my - 27, 9, 10, '#4C9A2A'); px(mx + 32, my - 26, 7, 8, '#FFFFFF');
+    px(mx + 33, my - 22, 1, 1, '#2E6B16'); px(mx + 34, my - 21, 1, 1, '#2E6B16'); px(mx + 35, my - 22, 1, 1, '#2E6B16'); px(mx + 36, my - 23, 1, 1, '#2E6B16'); px(mx + 37, my - 24, 1, 1, '#2E6B16');
+  }
+
+  // quadro na parede com os números do agente
+  const qx = x + 62, qy = y + 16;
+  px(qx, qy, 80, 26, '#F7FAF4'); px(qx, qy, 80, 1, a.cor); px(qx, qy + 25, 80, 1, '#D6E6CB');
+  const linhas = painelSala(nome);
+  linhas.forEach((l, i) => txt(l, qx + 3, qy + 3 + i * 7, i === 0 ? a.cor : '#1C3312', i === 0 ? 11 : 12, i === 0 ? 'bold' : 'bold'));
+  decoracao(nome, x, y, t);
+  // nome e papel
+  txt(nome, mx + 18, y + ALT - 7, '#1C3312', 12, 'bold', 'center');
+  txt(a.papel, x + 98, y + ALT - 7, '#5D7651', 11, 'normal', 'center');
+}
+
+function painelSala(nome) {
+  const f = fluxo || {};
+  switch (nome) {
+    case 'Atena': return ['CRITÉRIOS', f.pontos != null ? `nota ${f.pontos}/100` : 'nota —', f.cenarios != null ? `${f.cenarios} cenários` : 'cenários —'];
+    case 'Hermes': return ['ZEPHYR', f.casosNovos != null ? `${f.casosNovos} casos novos` : 'casos —', f.casosReuso ? `${f.casosReuso} reaproveitados` : (f.story ? f.story : '')];
+    case 'Hefesto': return ['JENKINS', f.build ? (f.build.numero ? `build #${f.build.numero}` : 'simulado') : 'build —', f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : ''];
+    case 'Zeus': return ['FLUXO', f.story || 'aguardando', f.etapa ? `etapa ${f.etapa}/5${f.fim ? ' · fim' : ''}` : ''];
+  }
+  return [];
+}
+
+function decoracao(nome, x, y, t) {
+  const s = estado[nome];
+  const f = fluxo || {};
+  if (nome === 'Atena') {
+    // estante de livros + medidor da nota
+    px(x + 120, y + 48, 22, 26, '#8B5A2B');
+    ['#4C9A2A', '#E8C547', '#2E86AB', '#C0392B', '#8E44AD', '#4C9A2A'].forEach((c, i) => px(x + 122 + (i % 3) * 6, y + 50 + Math.floor(i / 3) * 12, 4, 9, c));
+    const nota = f.pontos ?? 0;
+    px(x + 62, y + 44, 50, 3, '#E2E8DC'); px(x + 62, y + 44, Math.round(50 * nota / 100), 3, nota >= 70 ? '#4C9A2A' : nota >= 40 ? '#E8A33D' : '#E74C3C');
+  }
+  if (nome === 'Hermes') {
+    // prateleira de pacotes = casos criados
+    const n = Math.min(12, (f.casosNovos || 0) + (f.casosReuso || 0));
+    for (let i = 0; i < 12; i++) {
+      const cx = x + 100 + (i % 4) * 11, cy = y + 52 + Math.floor(i / 4) * 9;
+      px(cx, cy, 9, 7, i < n ? '#C99A5B' : '#EFE8DA');
+      if (i < n) px(cx + 4, cy, 1, 7, '#8B5A2B');
+    }
+  }
+  if (nome === 'Hefesto') {
+    // fornalha que acende durante o build
+    const ativo = s.situacao === 'trabalhando';
+    px(x + 104, y + 50, 34, 26, '#5A5A5A'); px(x + 108, y + 56, 26, 14, '#2B2B2B');
+    if (ativo) {
+      const chama = Math.floor(t / 120) % 3;
+      px(x + 110, y + 62 - chama, 22, 8 + chama, '#E86A17'); px(x + 114, y + 64 - chama, 14, 6, '#FFD54A');
+    } else if (f.build) {
+      px(x + 110, y + 66, 22, 4, f.build.fail > 0 ? '#C0392B' : '#4C9A2A');
+    }
+  }
+  if (nome === 'Zeus') {
+    // telão com as 5 etapas
+    px(x + 100, y + 50, 40, 22, '#1B1F25');
+    const nomes = ['story', 'crit', 'casos', 'build', 'grava'];
+    for (let i = 0; i < 5; i++) {
+      const feito = f.etapa > i + 1 || (f.fim && !f.bloqueado);
+      const atual = f.etapa === i + 1 && !f.fim;
+      const cor = feito ? '#4C9A2A' : atual ? (Math.floor(t / 400) % 2 ? '#FFD54A' : '#B8A23A') : '#3A3F47';
+      px(x + 103 + i * 7, y + 54, 5, 5, cor);
+    }
+    txt(f.fim ? (f.bloqueado ? 'BLOQUEADO' : (f.totais && f.totais.fail ? 'COM FALHAS' : 'CONCLUÍDO')) : (f.etapa ? 'EM ANDAMENTO' : 'AGUARDANDO'), x + 120, y + 62, '#E8F4E0', 10, 'bold', 'center');
+  }
+}
+
+let ultimoPainel = 0;
+function quadro(t) {
+  envelhecer();
+  cenario(t);
+  for (const nome of Object.keys(SALAS)) sala(nome, t);
+  if (t - ultimoPainel > 250) { atualizarPainel(); ultimoPainel = t; }
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+
+// ------------------------------------------------------------------ dados: ao vivo ou demonstração
+const status = $('status');
+function setStatus(txt, classe) { status.textContent = txt; status.className = classe || ''; }
+
+if (new URLSearchParams(location.search).has('demo')) {
+  setStatus('demonstração', 'demo');
+  demo();
+} else {
+  const fonte = new EventSource('/eventos');
+  fonte.addEventListener('historico', m => {
+    const lista = JSON.parse(m.data);
+    for (const e of lista) aplicar(e, false);
+    aoVivo = true;
+    setStatus('ao vivo');
+  });
+  fonte.onmessage = m => aplicar(JSON.parse(m.data), true);
+  fonte.onerror = () => setStatus('sem conexão · tentando de novo', 'off');
+  fonte.onopen = () => setStatus('ao vivo');
+}
+
+function demo() {
+  const roteiro = [
+    [600, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-101' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-101' }],
+    [0, { agente: 'Zeus', tipo: 'log', msg: '1/5 Lendo a story PROJ-101' }],
+    [1500, { agente: 'Hermes', tipo: 'log', msg: 'Story PROJ-101: Login com e-mail e senha' }],
+    [0, { agente: 'Hermes', tipo: 'story', titulo: 'Login com e-mail e senha' }],
+    [900, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+    [0, { agente: 'Zeus', tipo: 'log', msg: '2/5 Atena avaliando os critérios e gerando cenários' }],
+    [1800, { agente: 'Atena', tipo: 'avaliacao', pontos: 88, vagos: 0 }],
+    [0, { agente: 'Atena', tipo: 'log', msg: 'Critérios: 88/100 · 3 ok · 1 atenção · 0 vago(s)' }],
+    [1600, { agente: 'Atena', tipo: 'cenarios', total: 4, origem: 'regras' }],
+    [0, { agente: 'Atena', tipo: 'log', msg: '4 cenário(s) por regras; 0 para revisar' }],
+    [900, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
+    [0, { agente: 'Zeus', tipo: 'log', msg: '3/5 Hermes criando os casos no Zephyr (4 novo(s), 0 reaproveitado(s))' }],
+    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T1 criado: Deve acessar a página inicial' }],
+    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T2 criado: Deve ver a mensagem "E-mail ou senha inválidos"' }],
+    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T3 criado: A conta deve ficar bloqueada por 15 minutos' }],
+    [900, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T4 criado: O botão Entrar fica desabilitado' }],
+    [0, { agente: 'Hermes', tipo: 'casos', novos: 4, reaproveitados: 0 }],
+    [800, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
+    [0, { agente: 'Zeus', tipo: 'log', msg: '4/5 Hefesto executando karate-api-tests' }],
+    [1200, { agente: 'Hefesto', tipo: 'log', msg: 'Build de karate-api-tests na fila' }],
+    [1500, { agente: 'Hefesto', tipo: 'log', msg: 'Acompanhando karate-api-tests #12' }],
+    [5200, { agente: 'Hefesto', tipo: 'log', msg: 'karate-api-tests #12 terminou: UNSTABLE' }],
+    [0, { agente: 'Hefesto', tipo: 'build', job: 'karate-api-tests', numero: 12, resultado: 'UNSTABLE', pass: 3, fail: 1 }],
+    [900, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
+    [0, { agente: 'Zeus', tipo: 'log', msg: '5/5 Hermes gravando os resultados no ciclo' }],
+    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T1 → Pass no ciclo PROJ-C1' }],
+    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T2 → Pass no ciclo PROJ-C1' }],
+    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T3 → Fail no ciclo PROJ-C1' }],
+    [700, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T4 → Pass no ciclo PROJ-C1' }],
+    [600, { agente: 'Zeus', tipo: 'log', msg: 'Pronto: 3 ok, 1 falha, 0 sem resultado → saida/PROJ-101' }],
+    [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-101', titulo: 'Login com e-mail e senha', totais: { pass: 3, fail: 1, skip: 0 }, pontos: 88, build: 'karate-api-tests #12' }],
+    [6000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-104' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-104' }],
+    [1200, { agente: 'Hermes', tipo: 'story', titulo: 'Cadastro de produtos' }],
+    [0, { agente: 'Hermes', tipo: 'log', msg: 'Story PROJ-104: Cadastro de produtos' }],
+    [800, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+    [1800, { agente: 'Atena', tipo: 'avaliacao', pontos: 25, vagos: 3 }],
+    [0, { agente: 'Atena', tipo: 'log', msg: 'Critérios: 25/100 · 1 ok · 0 atenção · 3 vago(s)' }],
+    [700, { agente: 'Atena', tipo: 'log', msg: '  1. vago: termo vago: "rápido"' }],
+    [700, { agente: 'Atena', tipo: 'log', msg: 'Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story' }],
+    [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-104', titulo: 'Cadastro de produtos', bloqueado: true, totais: { pass: 0, fail: 0, skip: 0 }, pontos: 25, build: 'não executado' }],
+    [7000, null],
+  ];
+  let i = 0;
+  const passo = () => {
+    const [espera, ev] = roteiro[i];
+    setTimeout(() => {
+      if (ev) aplicar({ ...ev, ts: new Date().toISOString() }, true);
+      i = (i + 1) % roteiro.length;
+      passo();
+    }, espera);
+  };
+  passo();
+}
+</script>
+</body>
+</html>

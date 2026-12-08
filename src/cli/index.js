@@ -3,6 +3,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { carregarConfig } from '../core/config.js';
+import { emitir } from '../core/eventos.js';
 import {
   avaliarCriterios,
   criteriosDaStory,
@@ -52,6 +53,8 @@ async function main() {
   const { params, resto, feature } = separar(args);
   if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
   const cfg = carregarConfig();
+  if (process.env.EVENTOS !== 'off' && !cfg.eventos.arquivo) cfg.eventos.arquivo = join('saida', 'eventos.jsonl');
+  cfgAtual = cfg;
 
   switch (agente) {
     case 'atena': {
@@ -121,7 +124,10 @@ async function main() {
   }
 }
 
+let cfgAtual = null;
+
 main().catch(e => {
   console.error('Erro:', e.message);
+  if (cfgAtual) emitir(cfgAtual, { agente: 'Zeus', tipo: 'erro', msg: e.message });
   process.exitCode = 1;
 });

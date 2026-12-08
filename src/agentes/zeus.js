@@ -17,6 +17,7 @@ import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from './hermes.js';
 import { criarHefesto } from './hefesto.js';
 import { logger } from '../core/log.js';
+import { emitir } from '../core/eventos.js';
 
 // Casa cada caso do relatório do Jenkins com a chave do Zephyr: pela chave no nome (PROJ-T12) ou pelo nome do cenário.
 const normalizar = s =>
@@ -74,13 +75,21 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
   const pasta = join(saida, storyKey);
   await mkdir(pasta, { recursive: true });
 
-  log(`1/5 Lendo a story ${storyKey}`);
+  // etapa: diz ao painel qual agente está trabalhando agora
+  const etapa = (n, agente, texto) => {
+    log(`${n}/5 ${texto}`);
+    emitir(cfg, { agente: 'Zeus', tipo: 'etapa', story: storyKey, etapa: n, ativo: agente, msg: texto });
+  };
+  emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_inicio', story: storyKey, dryRun: cfg.dryRun, job: cfg.jenkins.job, feature: feature || null });
+  etapa(1, 'Hermes', `Lendo a story ${storyKey}`);
   const story = await hermes.lerStory(storyKey);
 
-  log('2/5 Atena avaliando os critérios e gerando cenários');
+  emitir(cfg, { agente: 'Hermes', tipo: 'story', story: storyKey, titulo: story.titulo });
+  etapa(2, 'Atena', 'Atena avaliando os critérios e gerando cenários');
   const atena = logger('Atena', cfg);
   const avaliacao = avaliarCriterios(criteriosDaStory(story));
   await writeFile(join(pasta, 'avaliacao-criterios.md'), relatorioAvaliacao(story, avaliacao));
+  emitir(cfg, { agente: 'Atena', tipo: 'avaliacao', story: storyKey, pontos: avaliacao.pontos, vagos: avaliacao.vagos, total: avaliacao.total });
   if (!avaliacao.semCriterios) {
     atena(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.ok} ok · ${avaliacao.atencao} atenção · ${avaliacao.vagos} vago(s)`);
     avaliacao.itens.forEach((it, i) => {
@@ -103,6 +112,7 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
   } else {
     if (cfg.bloquearVagos && avaliacao.vagos > 0) {
       atena(`Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story. Detalhes em ${join(pasta, 'avaliacao-criterios.md')}`);
+    emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_fim', story: storyKey, bloqueado: true, totais: { pass: 0, fail: 0, skip: 0 } });
       return { story: story.key, titulo: story.titulo, bloqueado: true, avaliacao, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [] };
     }
     const ia = criarIA(cfg);
@@ -114,9 +124,11 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
   // cenário que já tem caso (tag @PROJ-T12) reaproveita o caso: nada de duplicado no Zephyr
   const existentes = Object.fromEntries(gerado.cenarios.filter(c => c.chave).map(c => [c.id, c.chave]));
   const novos = gerado.cenarios.filter(c => !c.chave);
-  log(`3/5 Hermes criando os casos no Zephyr (${novos.length} novo(s), ${Object.keys(existentes).length} reaproveitado(s))`);
+  emitir(cfg, { agente: 'Atena', tipo: 'cenarios', story: storyKey, total: gerado.cenarios.length, origem: textoRevisado !== null ? 'revisado' : gerado.origem });
+  etapa(3, 'Hermes', `Hermes criando os casos no Zephyr (${novos.length} novo(s), ${Object.keys(existentes).length} reaproveitado(s))`);
   const criadas = novos.length ? await hermes.criarCasos(novos, story.key) : {};
   const chaves = { ...existentes, ...criadas };
+  emitir(cfg, { agente: 'Hermes', tipo: 'casos', story: storyKey, novos: Object.keys(criadas).length, reaproveitados: Object.keys(existentes).length });
   if (textoRevisado !== null) {
     const anotado = anotarFeature(textoRevisado, gerado.cenarios, criadas);
     if (cfg.dryRun) {
@@ -131,10 +143,20 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
     await writeFile(join(pasta, `${storyKey}.feature`), montarFeature(gerado, chaves));
   }
 
-  log(`4/5 Hefesto executando ${cfg.jenkins.job}`);
+  etapa(4, 'Hefesto', `Hefesto executando ${cfg.jenkins.job}`);
   const build = await hefesto.executar(cfg.jenkins.job, params);
+  emitir(cfg, {
+    agente: 'Hefesto',
+    tipo: 'build',
+    story: storyKey,
+    job: build.job,
+    numero: build.numero ?? null,
+    resultado: build.simulado ? 'SIMULADO' : build.resultado,
+    pass: build.casos.filter(c => c.status === 'pass').length,
+    fail: build.casos.filter(c => c.status === 'fail').length,
+  });
 
-  log('5/5 Hermes gravando os resultados no ciclo');
+  etapa(5, 'Hermes', 'Hermes gravando os resultados no ciclo');
   const resultados = casarResultados(gerado.cenarios, chaves, build.casos);
   if (!build.simulado) {
     for (const r of resultados) {
@@ -160,5 +182,14 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
   await writeFile(join(pasta, 'relatorio.json'), JSON.stringify(relatorio, null, 2));
   await writeFile(join(pasta, 'resumo.md'), resumoMarkdown(relatorio));
   log(`Pronto: ${totais.pass} ok, ${totais.fail} falha, ${totais.skip} sem resultado → ${pasta}`);
+  emitir(cfg, {
+    agente: 'Zeus',
+    tipo: 'fluxo_fim',
+    story: storyKey,
+    titulo: story.titulo,
+    totais,
+    pontos: avaliacao.pontos,
+    build: relatorio.build ? `${relatorio.build.job} #${relatorio.build.numero}` : 'simulado',
+  });
   return relatorio;
 }

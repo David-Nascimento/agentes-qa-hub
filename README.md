@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.5.0](https://img.shields.io/badge/vers%C3%A3o-0.5.0-4C9A2A)
+![Versão 0.6.0](https://img.shields.io/badge/vers%C3%A3o-0.6.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -28,7 +28,7 @@ Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zeph
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 54 testes
+npm test                      # 58 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -42,6 +42,16 @@ Outras demonstrações do mock:
 | `PROJ-103` | Os 4 cenários `@smoke` do Karate; com o Jenkins real, 4/4 aprovados |
 | `PROJ-104` | Story mal escrita: `npm run atena -- avaliar PROJ-104` dá nota 25/100 |
 | `PROJ-105` | Critérios num campo próprio do Jira (`JIRA_CAMPO_CRITERIOS=customfield_10500`) |
+
+## Escritório dos agentes
+
+```powershell
+npm run painel        # http://localhost:4848 — ou ?demo=1 para a demonstração
+```
+
+Um escritório em pixel art mostra cada agente trabalhando em tempo real: a Atena no laboratório com a nota dos critérios, o Hermes no correio do Jira empilhando casos, o Hefesto na forja acompanhando o build e o Zeus no telão com as 5 etapas. Placar, feed de atividade e histórico de stories ficam ao lado. É **somente leitura**: só observa, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
+
+![Escritório dos agentes](docs/img/painel.png)
 
 ## Na empresa: gerar → revisar → executar
 
@@ -88,6 +98,7 @@ agentes-qa-hub/
 ├── src/            cli → agentes → integracoes → core
 ├── mock/           Jira, Zephyr, Jenkins e IA falsos + dados/stories.json
 ├── test/           unit · integracao · projeto
+├── src/painel/     escritório em pixel art (somente leitura)
 ├── docs/           arquitetura · configuração · operação · segurança · guias/ · adr/
 ├── .agents/        skills e rules do Antigravity
 └── Dockerfile · Jenkinsfile · .github/ (CI, templates)
@@ -99,15 +110,16 @@ agentes-qa-hub/
 | [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
-| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (7 decisões) |
+| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena, painel |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (8 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (54 testes) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (58 testes no projeto) |
+| Painel dos agentes | ✅ ao vivo e modo demonstração |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
 | Hermes ↔ Jira/Zephyr | ✅ no mock · ⏳ validação no Jira corporativo |
 | Pacote do Antigravity | ✅ 5 skills e 2 rules |

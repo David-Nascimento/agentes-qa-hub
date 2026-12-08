@@ -13,7 +13,8 @@ Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). A
   - **Hefesto** (`hefesto.js`): execução no Jenkins e resultado de cada teste.
   - **Zeus** (`zeus.js`): orquestra e grava `saida/<STORY>/`.
 - `src/integracoes/`: só HTTP. `jira-zephyr.js`, `jenkins.js`, `ia.js` (Gemini/Claude + `mascararDados`).
-- `src/core/`: `config.js` (.env, HTTPS obrigatório), `http.js` (retry, erros sem segredo), `log.js`.
+- `src/core/`: `config.js` (.env, HTTPS obrigatório), `http.js` (retry, erros sem segredo), `log.js`, `eventos.js` (saida/eventos.jsonl para o painel).
+- `src/painel/`: escritório em pixel art, **somente leitura** (ADR 0008). Nunca adicionar rota que escreva ou que fale com Jira/Jenkins.
 
 ## Regras
 

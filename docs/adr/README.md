@@ -11,3 +11,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0005](0005-avaliar-criterios-antes-dos-cenarios.md) | Avaliar os critérios de aceite antes de gerar cenários | Aceito |
 | [0006](0006-camadas-agentes-integracoes-core.md) | Camadas agentes / integrações / core | Aceito |
 | [0007](0007-feature-revisado-como-fonte-da-verdade.md) | O `.feature` revisado é a fonte da verdade | Aceito |
+| [0008](0008-painel-somente-leitura.md) | Painel somente leitura, alimentado por arquivo de eventos | Aceito |

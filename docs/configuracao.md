@@ -44,6 +44,14 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | --- | --- | --- |
 | `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
 
+## Painel
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `EVENTOS` | ligado | `off` (no terminal) para os agentes não gravarem eventos |
+| `EVENTOS_ARQUIVO` | `saida/eventos.jsonl` | Arquivo de eventos lido pelo painel |
+| `PAINEL_PORTA` | `4848` | Porta do painel (sempre em `127.0.0.1`) |
+
 ## Rede corporativa (no terminal, não no `.env`)
 
 Lidas quando o Node inicia, por isso vão no terminal ou nas variáveis de ambiente do Windows:

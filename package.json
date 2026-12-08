@@ -1,6 +1,6 @@
 {
   "name": "agentes-qa-hub",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins) e Zeus (orquestrador).",
   "type": "module",
   "private": true,
@@ -17,7 +17,8 @@
     "test": "node --test \"test/**/*.test.js\"",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:integracao": "node --test \"test/integracao/*.test.js\"",
-    "check": "node --check src/cli/index.js && node scripts/verificar-segredos.mjs"
+    "check": "node --check src/cli/index.js && node --check src/painel/servidor.js && node scripts/verificar-segredos.mjs",
+    "painel": "node src/painel/servidor.js"
   },
   "repository": {
     "type": "git",

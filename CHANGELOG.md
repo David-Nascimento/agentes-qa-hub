@@ -2,7 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [0.6.0] - 2026-12-08
+
+### Adicionado
+- Painel dos agentes (`npm run painel`): escritório em pixel art com as salas da Atena, do Hermes, do Hefesto e do Zeus, placar, feed de atividade e histórico de stories, em tempo real (ADR 0008).
+- Modo demonstração do painel (`?demo=1`).
+- Eventos dos agentes em `saida/eventos.jsonl`, com segredos mascarados (`EVENTOS=off` desliga).
+- Guia do painel em `docs/guias/painel.md`.
 
 ### Alterado
 - README enxuto como porta de entrada; detalhes em `docs/guias/` (Jira e Zephyr, Jenkins, Atena).

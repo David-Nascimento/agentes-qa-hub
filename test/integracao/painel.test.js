@@ -1,0 +1,106 @@
+// Painel dos agentes: eventos sem segredo, servidor somente leitura e preso ao localhost.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, appendFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { emitir } from '../../src/core/eventos.js';
+import { carregarConfig } from '../../src/core/config.js';
+import { criarMock } from '../../mock/servidor.js';
+import { executarFluxo } from '../../src/agentes/zeus.js';
+import { criarPainel, lerNovos } from '../../src/painel/servidor.js';
+
+let pasta;
+before(async () => (pasta = await mkdtemp(join(tmpdir(), 'agentes-painel-'))));
+after(async () => rm(pasta, { recursive: true, force: true }));
+
+const ler = async arq => (await readFile(arq, 'utf8')).trim().split('\n').map(l => JSON.parse(l));
+
+test('emitir: desligado sem arquivo; ligado grava JSON por linha e mascara segredos', async () => {
+  const arquivo = join(pasta, 'e1.jsonl');
+  emitir(carregarConfig({}), { agente: 'Zeus', tipo: 'log', msg: 'nada' }); // sem arquivo: não grava nada nem quebra
+  const cfg = carregarConfig({ EVENTOS_ARQUIVO: arquivo, JIRA_TOKEN: 'segredo-super-123' });
+  emitir(cfg, { agente: 'Hermes', tipo: 'log', msg: 'token segredo-super-123 vazou?', dados: { x: 'segredo-super-123' } });
+  const [e] = await ler(arquivo);
+  assert.equal(e.agente, 'Hermes');
+  assert.ok(e.ts);
+  assert.ok(!JSON.stringify(e).includes('segredo-super-123'));
+});
+
+test('Zeus emite a sequência de eventos que o painel usa', async () => {
+  const mock = criarMock({ falhar: 'bloque' });
+  await new Promise(ok => mock.servidor.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${mock.servidor.address().port}`;
+  const arquivo = join(pasta, 'e2.jsonl');
+  try {
+    await executarFluxo(
+      carregarConfig({ JIRA_URL: base, JIRA_TOKEN: 't-123456', ZEPHYR_CYCLE: 'C1', JENKINS_URL: base, JENKINS_USER: 'a', JENKINS_TOKEN: 't-654321', JENKINS_JOB: 'k', POLL_MS: '10', EVENTOS_ARQUIVO: arquivo }),
+      'PROJ-101',
+      { saida: pasta }
+    );
+  } finally {
+    mock.servidor.close();
+  }
+  const eventos = await ler(arquivo);
+  const tipos = eventos.filter(e => e.tipo !== 'log').map(e => e.tipo);
+  assert.deepEqual(tipos, ['fluxo_inicio', 'etapa', 'story', 'etapa', 'avaliacao', 'cenarios', 'etapa', 'casos', 'etapa', 'build', 'etapa', 'fluxo_fim']);
+  assert.deepEqual(eventos.filter(e => e.tipo === 'etapa').map(e => e.ativo), ['Hermes', 'Atena', 'Hermes', 'Hefesto', 'Hermes']);
+  const fim = eventos.find(e => e.tipo === 'fluxo_fim');
+  assert.deepEqual([fim.totais.pass, fim.totais.fail], [3, 1]);
+  assert.ok(eventos.some(e => e.tipo === 'log' && e.agente === 'Hermes' && /Caso PROJ-T1 criado/.test(e.msg)));
+  assert.ok(!JSON.stringify(eventos).includes('t-123456'));
+});
+
+test('lerNovos: só linhas completas e válidas, a partir da posição', async () => {
+  const arquivo = join(pasta, 'e3.jsonl');
+  await appendFile(arquivo, '{"a":1}\nlixo\n{"b":2}\n{"c":');
+  const r1 = lerNovos(arquivo, 0);
+  assert.deepEqual(r1.linhas, ['{"a":1}', '{"b":2}']);
+  await appendFile(arquivo, '3}\n');
+  assert.deepEqual(lerNovos(arquivo, r1.posicao).linhas, ['{"c":3}']);
+  assert.deepEqual(lerNovos(join(pasta, 'nao-existe.jsonl'), 0).linhas, []);
+});
+
+// ---- servidor
+function http(porta, { metodo = 'GET', caminho = '/', host } = {}) {
+  return new Promise((ok, falha) => {
+    const req = request({ host: '127.0.0.1', port: porta, method: metodo, path: caminho, headers: host ? { Host: host } : {} }, res => {
+      let corpo = '';
+      res.on('data', d => {
+        corpo += d;
+        if (caminho === '/eventos' && corpo.includes('\n\n')) {
+          req.destroy();
+          ok({ status: res.statusCode, corpo, headers: res.headers });
+        }
+      });
+      res.on('end', () => ok({ status: res.statusCode, corpo, headers: res.headers }));
+    });
+    req.on('error', e => (e.code === 'ECONNRESET' ? null : falha(e)));
+    req.end();
+  });
+}
+
+test('servidor: página, eventos via SSE, só GET e só localhost', async () => {
+  const arquivo = join(pasta, 'e4.jsonl');
+  await appendFile(arquivo, JSON.stringify({ agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-1' }) + '\n');
+  const painel = criarPainel({ arquivo, porta: 0, intervaloMs: 50 });
+  const porta = await painel.iniciar();
+  try {
+    const pagina = await http(porta);
+    assert.equal(pagina.status, 200);
+    assert.match(pagina.corpo, /agentes-qa-hub · escritório/);
+    assert.match(pagina.headers['content-security-policy'], /connect-src 'self'/);
+
+    const sse = await http(porta, { caminho: '/eventos' });
+    assert.equal(sse.status, 200);
+    assert.match(sse.corpo, /event: historico\ndata: \[\{"agente":"Zeus","tipo":"fluxo_inicio","story":"PROJ-1"\}\]/);
+
+    assert.equal((await http(porta, { metodo: 'POST' })).status, 405);
+    assert.equal((await http(porta, { metodo: 'DELETE', caminho: '/eventos' })).status, 405);
+    assert.equal((await http(porta, { host: 'site-malicioso.com' })).status, 403);
+    assert.equal((await http(porta, { caminho: '/../.env' })).status, 404);
+  } finally {
+    await painel.parar();
+  }
+});
