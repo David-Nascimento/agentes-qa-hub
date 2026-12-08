@@ -44,6 +44,20 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | --- | --- | --- |
 | `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
 
+## Argos (monitoramento)
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `ARGOS_JENKINS_JOBS` | `JENKINS_JOB` | Jobs do Jenkins a vigiar, separados por vírgula (pasta/job) |
+| `ARGOS_GITHUB_REPOS` | — | Repositórios do GitHub (`dono/repo`), separados por vírgula |
+| `ARGOS_CICLOS` | `ZEPHYR_CYCLE` | Ciclos do Zephyr cujos resultados entram no histórico de tempos |
+| `ARGOS_INTERVALO_MIN` | `5` | Minutos entre as consultas (mínimo 1) |
+| `ARGOS_BUILDS` | `10` | Quantos builds recentes entram na média (3 a 50) |
+| `ARGOS_FATOR_LENTO` | `1.5` | Lento = acima da média × este fator |
+| `ARGOS_PASTA` | `saida/argos` | Onde ficam `estado.json` e `resumo.md` |
+| `GITHUB_TOKEN` | — | Token fine-grained com *Actions: Read-only* (obrigatório para repositório privado) |
+| `GITHUB_API` | `https://api.github.com` | Outra URL (GitHub Enterprise ou o mock) |
+
 ## Painel
 
 | Variável | Padrão | Descrição |

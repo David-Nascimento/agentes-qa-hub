@@ -1,0 +1,85 @@
+# Guia do Argos: o agente fixo que vigia as pipelines
+
+O Argos fica rodando e, sozinho, consulta de tempos em tempos:
+
+| Fonte | O que ele lê | De onde |
+| --- | --- | --- |
+| **Jenkins** | Últimos builds de cada job (resultado, duração, se está rodando) e o tempo de cada cenário do último build | `/job/<job>/api/json` e `testReport` |
+| **GitHub Actions** | Últimas execuções de cada workflow de cada repositório | `/repos/<dono>/<repo>/actions/runs` |
+| **Zephyr Scale** | Resultados lançados nos ciclos, com o tempo de execução de cada caso | `/rest/atm/1.0/testrun/<ciclo>/testresults` |
+
+Ele **só lê** (só `GET`, ADR 0010). Não dispara build, não grava no Jira e não usa IA: a análise é regra simples, feita na sua máquina.
+
+## O que ele avisa
+
+| Alerta | Quando |
+| --- | --- |
+| Pipeline falhou | O último build (ou execução do workflow) terminou `FAILURE`, `UNSTABLE`, `ABORTED` ou `failure` |
+| Pipeline voltou | Passou de novo depois de uma falha |
+| Pipeline lenta | Levou mais que a média × `ARGOS_FATOR_LENTO` (padrão 1,5) e pelo menos 10 s a mais |
+| Cenário lento | Um cenário levou mais que a média dele × o fator e pelo menos 1 s a mais |
+| Cenário instável | Nos últimos 6 resultados, alternou entre passar e falhar 2 vezes ou mais (*flaky*) |
+| Fonte sem resposta | Não conseguiu ler um job, repositório ou ciclo (token vencido, VPN, URL errada); avisa quando volta |
+
+Cada alerta aparece **uma vez**: o Argos lembra o que já viu (`saida/argos/estado.json`). Na primeira rodada ele registra todo o histórico e só avisa do que está quebrado agora.
+
+## Configurar
+
+No `.env` (os tokens do Jira e do Jenkins são os mesmos dos outros agentes):
+
+```ini
+# o que vigiar (listas separadas por vírgula)
+ARGOS_JENKINS_JOBS=karate-api-tests,qa/ruby-e2e     # vazio = usa o JENKINS_JOB
+ARGOS_GITHUB_REPOS=David-Nascimento/agentes-qa-hub,David-Nascimento/karate-api-framework
+ARGOS_CICLOS=PROJ-C1                                 # vazio = usa o ZEPHYR_CYCLE
+ARGOS_INTERVALO_MIN=5
+
+# GitHub: opcional para repositório público, obrigatório para privado
+GITHUB_TOKEN=
+```
+
+**Token do GitHub:** em *Settings → Developer settings → Fine-grained tokens*, crie um token com acesso só aos repositórios que o Argos vai olhar e a permissão **Actions: Read-only** (e *Metadata: Read-only*, que vem junto). Coloque uma validade. Sem token, o GitHub permite 60 consultas por hora: dá para poucos repositórios a cada 5 minutos.
+
+## Rodar
+
+```powershell
+npm run argos              # fica rodando: uma rodada a cada ARGOS_INTERVALO_MIN minutos (Ctrl+C para parar)
+npm run argos -- uma       # uma rodada só e sai (para agendador do sistema ou CI)
+```
+
+Em cada rodada o Argos grava:
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `saida/argos/resumo.md` | Pipelines (último build, resultado, duração, média, % de sucesso), cenários mais lentos e alertas da rodada |
+| `saida/argos/estado.json` | Histórico interno (últimos 20 tempos de cada cenário, último build visto de cada pipeline) |
+| `saida/eventos.jsonl` | Eventos para o painel |
+
+No **coworking** (`npm run painel`), o Argos tem mesa própria, um telão na parede do térreo com a luz de cada pipeline e a caixa **Monitoramento · Argos** abaixo do coworking. Quando um alerta chega, ele vai até quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus.
+
+## Deixar ligado sem você precisar lembrar (Windows)
+
+Para o Argos começar sozinho quando você entra no Windows, crie uma tarefa agendada (uma vez, no PowerShell):
+
+```powershell
+$acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument '/c cd /d E:\Projetos\qa\agentes && npm run argos >> saida\argos\argos.log 2>&1'
+$gatilho = New-ScheduledTaskTrigger -AtLogOn
+Register-ScheduledTask -TaskName "agentes-qa-argos" -Action $acao -Trigger $gatilho -Description "Argos: monitor das pipelines (só leitura)"
+```
+
+- Parar: `Stop-ScheduledTask agentes-qa-argos`. Remover: `Unregister-ScheduledTask agentes-qa-argos`.
+- Na rede da empresa, as variáveis de CA e proxy (`NODE_EXTRA_CA_CERTS`, `NODE_USE_ENV_PROXY`) precisam estar definidas para o seu usuário (variáveis de ambiente do Windows), não só no terminal.
+- Alternativa sem processo ligado: agende `npm run argos -- uma` a cada 15 minutos (`New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15)`).
+
+## No Antigravity
+
+A skill `argos-monitor` responde perguntas como "como estão as pipelines?" ou "quais cenários estão instáveis?" lendo o `resumo.md`, sem disparar nada.
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+| --- | --- |
+| `Não consegui ler github:…: HTTP 404` | Repositório privado sem `GITHUB_TOKEN`, ou token sem acesso a ele |
+| `HTTP 403 … rate limit` no GitHub | Sem token e muitos repositórios: configure o `GITHUB_TOKEN` ou aumente o intervalo |
+| `Não consegui ler zephyr:…: HTTP 404` | Ciclo inexistente ou versão do Zephyr com outra rota: confira `ZEPHYR_API_PATH` |
+| Nenhum cenário do Jenkins no resumo | O job não publica JUnit (`testReport`) |

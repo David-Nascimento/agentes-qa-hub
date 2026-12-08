@@ -6,6 +6,7 @@
 //   MOCK_PORTA=9000 npm run mock
 //   MOCK_FALHAR=bloque npm run mock    → cenários cujo nome contém o texto falham no "Jenkins" (padrão: bloque)
 //   MOCK_FALHAR= npm run mock          → todos passam
+//   MOCK_HISTORICO=false npm run mock  → sem builds, execuções e resultados de exemplo (o Argos começa vazio)
 //
 // GET  /__estado  mostra tudo o que os agentes criaram · POST /__reset limpa.
 import { createServer } from 'node:http';
@@ -48,10 +49,13 @@ export function criarMock({
   falhar = process.env.MOCK_FALHAR ?? 'bloque',
   exigirCrumb = process.env.MOCK_CRUMB === 'true', // imita o Jenkins com login por senha (CSRF ligado)
   ia = process.env.MOCK_IA || 'ok', // ok | parcial (deixa o critério 2 sem cenário) | quebrado (resposta sem JSON)
+  historico = false, // true = builds, execuções do GitHub e resultados do Zephyr de exemplo (para o Argos ter o que mostrar)
 } = {}) {
   let estado;
-  const reset = () =>
-    (estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], seq: { caso: 0, fila: 0, build: 0, resultado: 0 } });
+  const reset = () => {
+    estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], escritas: 0, seq: { caso: 0, fila: 0, build: 0, resultado: 0 } };
+    if (historico) semearHistorico(estado);
+  };
   reset();
 
   const json = (res, status, corpo, headers = {}) => {
@@ -89,6 +93,14 @@ export function criarMock({
 
     if (p === '/__estado') return json(res, 200, estado);
     if (p === '/__reset' && req.method === 'POST') return reset(), json(res, 204);
+    if (req.method !== 'GET') estado.escritas++; // o Argos é só leitura: os testes conferem que isto não muda
+
+    // ---------------- GitHub Actions (público: token opcional) ----------------
+    let gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/runs$/);
+    if (gh && req.method === 'GET') {
+      const n = Math.min(100, +(url.searchParams.get('per_page') || 30));
+      return json(res, 200, { total_count: estado.github?.length || 0, workflow_runs: (estado.github || []).slice(0, n).map(r => ({ ...r, html_url: `https://github.com/${gh[1]}/${gh[2]}/actions/runs/${r.id}` })) });
+    }
     // ---------------- IA (Gemini e Claude) ----------------
     const rotaGemini = /^\/v1beta\/models\/[^/]+:generateContent$/.test(p);
     if ((rotaGemini || p === '/v1/messages') && req.method === 'POST') {
@@ -135,13 +147,18 @@ export function criarMock({
       const itens = estado.resultados.filter(r => r.ciclo === ciclo);
       return json(res, 200, { key: ciclo, name: 'Ciclo do mock', status: 'In Progress', items: itens });
     }
+    m = p.match(/^\/rest\/atm\/1\.0\/testrun\/([^/]+)\/testresults$/);
+    if (m && req.method === 'GET') {
+      const ciclo = decodeURIComponent(m[1]);
+      return json(res, 200, estado.resultados.filter(r => r.ciclo === ciclo).map(r => ({ actualEndDate: r.actualEndDate || r.quando, ...r })));
+    }
     m = p.match(/^\/rest\/atm\/1\.0\/testrun\/([^/]+)\/testcase\/([^/]+)\/testresult$/);
     if (m && req.method === 'POST') {
       const [ciclo, caso] = [decodeURIComponent(m[1]), decodeURIComponent(m[2])];
       if (!estado.casos.some(c => c.key === caso)) return json(res, 404, { message: `Caso ${caso} não existe` });
       const b = await lerCorpo(req);
       const id = ++estado.seq.resultado;
-      estado.resultados.push({ id, ciclo, testCaseKey: caso, ...b });
+      estado.resultados.push({ id, ciclo, testCaseKey: caso, actualEndDate: new Date().toISOString(), ...b });
       return json(res, 201, { id });
     }
 
@@ -190,6 +207,21 @@ export function criarMock({
         estado.builds.push({ job, numero, params: Object.fromEntries(url.searchParams), leituras: 0, casos });
         return json(res, 201, undefined, { Location: `${base}/queue/item/${fila}/` });
       }
+      // GET /job/X/api/json: últimos builds do job (o Argos usa)
+      if (resto[0] === 'api' && req.method === 'GET') {
+        const builds = estado.builds.filter(b => b.job === job).sort((a, b) => b.numero - a.numero);
+        return json(res, 200, {
+          name: job,
+          builds: builds.map(b => ({
+            number: b.numero,
+            building: !!b.rodando,
+            result: b.rodando ? null : b.resultado || (b.casos.some(c => c.status === 'FAILED') ? 'UNSTABLE' : 'SUCCESS'),
+            duration: b.duracao ?? 4200,
+            timestamp: b.timestamp ?? Date.now(),
+            url: `${base}/job/${job}/${b.numero}/`,
+          })),
+        });
+      }
       const build = estado.builds.find(b => b.job === job && b.numero === +resto[0]);
       if (!build) return json(res, 404, {});
       if (resto[1] === 'api') {
@@ -211,9 +243,42 @@ export function criarMock({
   return { servidor, estado: () => estado, reset };
 }
 
+// Histórico de exemplo: 6 builds do karate-api-tests (um instável e o último com falha), execuções de dois
+// workflows no GitHub e resultados no ciclo PROJ-C1 com tempos que variam (um cenário instável e um lento).
+function semearHistorico(estado) {
+  const agora = Date.now();
+  const nomes = ['PROJ-T901 Login com sucesso', 'PROJ-T902 Senha inválida', 'PROJ-T903 Conta bloqueada', 'PROJ-T904 Recuperar senha'];
+  const resultados = ['SUCCESS', 'SUCCESS', 'UNSTABLE', 'SUCCESS', 'SUCCESS', 'FAILURE'];
+  resultados.forEach((resultado, i) => {
+    const numero = i + 1;
+    const casos = nomes.map((name, k) => {
+      const falha = (k === 2 && numero % 2 === 1) || (resultado === 'FAILURE' && k === 1);
+      return { name, className: 'karate-api-tests', status: falha ? 'FAILED' : 'PASSED', duration: +(0.8 + k * 0.4 + (k === 3 && numero === 6 ? 3.1 : 0) + (numero % 3) * 0.1).toFixed(2), errorDetails: falha ? 'status code was: 500, expected: 200' : null };
+    });
+    estado.builds.push({ job: 'karate-api-tests', numero, casos, resultado, leituras: 9, duracao: 180000 + numero * 4000 + (numero === 6 ? 160000 : 0), timestamp: agora - (7 - numero) * 3600000 });
+  });
+  estado.seq.build = resultados.length;
+  estado.github = [];
+  let id = 9000;
+  for (let i = 0; i < 8; i++) {
+    const inicio = agora - (8 - i) * 2700000;
+    const conclusao = i === 5 ? 'failure' : 'success';
+    estado.github.unshift({ id: ++id, name: 'CI', run_number: 40 + i, head_branch: 'main', event: 'push', status: 'completed', conclusion: conclusao, run_started_at: new Date(inicio).toISOString(), created_at: new Date(inicio).toISOString(), updated_at: new Date(inicio + 95000 + i * 3000).toISOString() });
+    if (i % 3 === 0) estado.github.unshift({ id: ++id, name: 'Gitleaks', run_number: 20 + i, head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success', run_started_at: new Date(inicio).toISOString(), created_at: new Date(inicio).toISOString(), updated_at: new Date(inicio + 30000).toISOString() });
+  }
+  estado.github.sort((a, b) => b.id - a.id);
+  for (let rodada = 0; rodada < 5; rodada++) {
+    nomes.forEach((nome, k) => {
+      const caso = nome.split(' ')[0];
+      const status = k === 2 ? (rodada % 2 ? 'Fail' : 'Pass') : 'Pass';
+      estado.resultados.push({ id: ++estado.seq.resultado, ciclo: 'PROJ-C1', testCaseKey: caso, status, executionTime: Math.round((0.9 + k * 0.5 + (rodada % 2) * 0.1) * 1000), actualEndDate: new Date(agora - (5 - rodada) * 3600000 + k * 1000).toISOString() });
+    });
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const porta = +(process.env.MOCK_PORTA || 8089);
-  criarMock().servidor.listen(porta, '127.0.0.1', () => {
+  criarMock({ historico: process.env.MOCK_HISTORICO !== 'false' }).servidor.listen(porta, '127.0.0.1', () => {
     console.log(`Mock Jira + Zephyr + Jenkins em http://localhost:${porta}`);
     console.log(`Stories: ${Object.keys(STORIES).join(', ')} · estado: http://localhost:${porta}/__estado`);
   });

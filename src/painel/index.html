@@ -38,7 +38,12 @@
   #andares button .ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #F2B705; margin-left: 6px; vertical-align: middle; }
   #andares .seguir { margin-left: auto; }
   #andares .seguir.ligado { background: var(--folha-claro); color: var(--folha-escuro); border-color: var(--folha); }
-  .paineis { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .paineis { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; margin-top: 16px; }
+  #monitor { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-size: 13px; }
+  #monitor li { padding: 7px 14px; border-bottom: 1px solid #F0F5EC; display: flex; justify-content: space-between; gap: 8px; }
+  #monitor li.titulo { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--suave); background: #F7FAF4; }
+  #monitor li .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #monitor li .dir { white-space: nowrap; color: var(--suave); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
   section.caixa { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; min-width: 0; }
   section.caixa h2 { margin: 0; font-size: 14px; padding: 10px 14px; background: var(--folha); color: #fff; letter-spacing: .3px; }
   #feed, #historico { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-size: 13px; }
@@ -56,6 +61,7 @@
   .pill.falha { background: #FBE9E7; color: var(--erro); }
   .pill.bloq { background: #FFF4D6; color: #8A6100; }
   footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 1200px) { .paineis { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) { .paineis { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
 </style>
 </head>
@@ -86,6 +92,10 @@
       <ul id="feed"><li class="vazio">Esperando os agentes…</li></ul>
     </section>
     <section class="caixa">
+      <h2>Monitoramento · Argos</h2>
+      <ul id="monitor"><li class="vazio">O Argos ainda não fez nenhuma consulta. Rode <code>npm run argos</code>.</li></ul>
+    </section>
+    <section class="caixa">
       <h2>Histórico de stories</h2>
       <ul id="historico"><li class="vazio">Nenhuma story rodada ainda.</li></ul>
     </section>
@@ -109,11 +119,13 @@ const CONHECIDOS = {
   Atena:   { cor: '#4C9A2A', papel: 'critérios + cenários', cabelo: '#5B3A1E', pele: '#F2C9A0', calca: '#33415C', extra: 'atena' },
   Hermes:  { cor: '#2E86AB', papel: 'Jira + Zephyr',        cabelo: '#2B2B2B', pele: '#C98F63', calca: '#33415C', extra: 'hermes' },
   Hefesto: { cor: '#D9731A', papel: 'Jenkins',              cabelo: '#7A2E12', pele: '#E0AC7E', calca: '#3B3B3B', extra: 'hefesto' },
+  Argos:   { cor: '#6D4C9F', papel: 'monitoramento',        cabelo: '#1F1F2E', pele: '#D9A77E', calca: '#2B3A55', extra: 'argos' },
 };
 const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
 const MAX_AGENTES = 30;
 const AGENTES = {}, ORDEM = [], estado = {}, atores = {}, MESAS = {};
 let fluxo = null;
+let monitor = null; // último resumo do Argos
 const feed = [], historico = [];
 
 function garantirAgente(nome) {
@@ -181,12 +193,22 @@ function aplicar(e, recente) {
       marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);
       if (fluxo) fluxo.fim = true;
       break;
+    case 'monitor_inicio':
+      marcar('Argos', 'trabalhando', t);
+      break;
+    case 'monitor':
+      monitor = { ...e, ts };
+      marcar('Argos', (e.pipelines || []).some(p => /FAILURE|UNSTABLE|failure|timed_out/.test(p.resultado || '')) || (e.fora || []).length ? 'erro' : 'ok', t, 6000);
+      break;
+    case 'alerta':
+      marcar('Argos', e.nivel === 'erro' ? 'erro' : 'trabalhando', t, e.nivel === 'erro' ? 6000 : 0);
+      break;
     case 'log':
       if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!fluxo || fluxo.fim || e.agente === fluxo.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
       break;
   }
-  if (e.tipo === 'log' || e.tipo === 'erro') {
-    feed.unshift({ ts, agente: e.agente, msg: e.msg, erro: e.tipo === 'erro' || /falh|erro|FAILURE/i.test(e.msg || '') });
+  if (e.tipo === 'log' || e.tipo === 'erro' || e.tipo === 'alerta') {
+    feed.unshift({ ts, agente: e.agente, msg: e.msg, erro: e.tipo === 'erro' || e.nivel === 'erro' || (e.tipo !== 'alerta' && /falh|erro|FAILURE/i.test(e.msg || '')) });
     feed.splice(80);
   }
 }
@@ -200,11 +222,13 @@ function envelhecer() {
   }
 }
 const dormindo = (nome) => {
+  if (nome === 'Argos') return false; // o gigante de cem olhos nunca dorme
   const s = estado[nome], a = atores[nome];
   return a.pose === 'sentado' && s.situacao === 'ocioso' && (!fluxo || fluxo.fim) && agora() - s.ultimo > 20000;
 };
 
 // ================================================================== placar, feed e histórico (HTML)
+const formatarS = s => !Number.isFinite(s) ? '—' : s < 90 ? `${s.toFixed(1).replace('.', ',')} s` : `${(s / 60).toFixed(1).replace('.', ',')} min`;
 function texto(el, v) { if (el.textContent !== String(v)) el.textContent = v; }
 let assinaturaListas = '';
 function atualizarPainel() {
@@ -218,7 +242,7 @@ function atualizarPainel() {
   texto($('p-ok'), f.totais ? f.totais.pass : (f.build ? f.build.pass : '—'));
   texto($('p-falha'), f.totais ? f.totais.fail : (f.build ? f.build.fail : '—'));
 
-  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}`;
+  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}|${monitor?.ts}`;
   if (assinatura === assinaturaListas) return;
   assinaturaListas = assinatura;
   const ulFeed = $('feed');
@@ -230,6 +254,32 @@ function atualizarPainel() {
     const ag = document.createElement('span'); ag.className = 'ag'; ag.textContent = i.agente; ag.style.color = AGENTES[i.agente]?.cor || '#333';
     const msg = document.createElement('span'); msg.textContent = i.msg;
     li.append(tm, ag, msg); ulFeed.append(li);
+  }
+  if (monitor) {
+    const ul = $('monitor');
+    ul.replaceChildren();
+    const linhaMon = (nome, direita, classe) => {
+      const li = document.createElement('li');
+      if (classe) li.className = classe;
+      const a = document.createElement('span'); a.className = 'nome'; a.textContent = nome; a.title = nome;
+      const b = document.createElement('span'); b.className = 'dir';
+      if (direita instanceof Node) b.append(direita); else b.textContent = direita || '';
+      li.append(a, b); ul.append(li);
+    };
+    const quando = `${hora(monitor.ts)}${monitor.proxima ? ` · próxima ${hora(Date.parse(monitor.proxima))}` : ''}`;
+    linhaMon('Pipelines', quando, 'titulo');
+    for (const p of monitor.pipelines || []) {
+      const pill = document.createElement('span');
+      const falhou = /FAILURE|UNSTABLE|ABORTED|failure|cancelled|timed_out/.test(p.resultado || '');
+      pill.className = `pill ${p.rodando ? 'bloq' : falhou ? 'falha' : 'ok'}`;
+      pill.textContent = p.rodando ? `#${p.rodando} rodando` : p.numero ? `#${p.numero} ${p.resultado} · ${formatarS(p.duracaoS)}` : 'sem builds';
+      linhaMon(p.nome.replace(/^GitHub [^/\s]+\//, 'GitHub '), pill);
+    }
+    if ((monitor.lentos || []).length) {
+      linhaMon('Cenários mais lentos', '', 'titulo');
+      for (const c of monitor.lentos) linhaMon(`${c.instavel ? '⚠ ' : ''}${c.nome}`, `${formatarS(c.duracaoS)} (média ${formatarS(c.mediaS)})`);
+    }
+    for (const f of monitor.fora || []) linhaMon(`Sem resposta: ${f}`, '', 'titulo');
   }
   const ulHist = $('historico');
   ulHist.innerHTML = historico.length ? '' : '<li class="vazio">Nenhuma story rodada ainda.</li>';
@@ -400,6 +450,7 @@ function lancar(de, para, item, ms = 700) {
 function falar(nome, frase, tipo = 'fala', ms = 1600) {
   const a = atores[nome];
   if (!a) return Promise.resolve();
+  if (estado[nome]) estado[nome].ultimo = Math.max(estado[nome].ultimo, agora()); // quem fala (ou é chamado) acorda
   focar(a.piso);
   a.bolha = { texto: curto(frase, 40), tipo, ate: performance.now() + ms / vel };
   return pular ? Promise.resolve() : dormir(ms / vel);
@@ -543,6 +594,28 @@ async function cena(e, r) {
     case 'erro':
       await r.falar(quem, e.msg || 'Erro', 'erro', 2600);
       break;
+    case 'monitor_inicio':
+      await r.falar('Argos', 'Conferindo pipelines…', 'fala', 900);
+      break;
+    case 'monitor': {
+      const pipes = e.pipelines || [];
+      const ruins = pipes.filter(p => /FAILURE|UNSTABLE|failure|timed_out/.test(p.resultado || '')).length;
+      await r.falar('Argos', `${pipes.length - ruins}/${pipes.length} pipelines ok${(e.lentos || []).some(c => c.instavel) ? ' · cenário instável' : ''}`, ruins ? 'erro' : 'ok', 1400);
+      break;
+    }
+    case 'alerta': {
+      const tipoFala = e.nivel === 'erro' ? 'erro' : e.nivel === 'ok' ? 'ok' : 'alerta';
+      if (e.nivel === 'ok' || !tem('Argos')) { await r.falar('Argos', e.msg, tipoFala, 1500); break; }
+      // quem precisa saber: build do Jenkins → Hefesto; cenário → Atena; GitHub e fontes → Zeus
+      const para = /^Jenkins/.test(e.msg || '') && tem('Hefesto') ? 'Hefesto' : /^cenario/.test(e.categoria || '') && tem('Atena') ? 'Atena' : 'Zeus';
+      const resposta = { Hefesto: 'Vou investigar o build', Atena: 'Vou revisar esse cenário', Zeus: 'Anotado, aviso o time' }[para];
+      await r.falar('Argos', e.msg, tipoFala, 1500);
+      await r.andar('Argos', `visita:${para}`);
+      await r.falar('Argos', e.categoria === 'cenario_instavel' ? 'Esse cenário está instável' : e.categoria?.endsWith('lenta') || e.categoria?.endsWith('lento') ? 'Ficou mais lento que o normal' : 'Olha isso aqui', tipoFala, 1100);
+      await r.falar(para, resposta, 'fala', 1100);
+      await r.andar('Argos', 'mesa:Argos');
+      break;
+    }
     case 'log': {
       const m = e.msg || '';
       if (!tem(e.agente)) break;
@@ -698,6 +771,12 @@ const ACESSORIOS = {
     [4, 11, '#7A4E2A', 0], [11, 11, '#7A4E2A', 0],
     ...[12, 13, 14, 15, 16, 17, 18].flatMap(y => linha(y, 4, 11, '#7A4E2A', 0)),
   ],
+  argos: [ // fone de monitoramento e um olho no peito
+    ...linha(1, 4, 11, '#2B2F36'), [3, 2, '#2B2F36', 1], [12, 2, '#2B2F36', 1],
+    ...[[1, 4], [1, 5], [1, 6], [2, 4], [2, 5], [2, 6], [13, 4], [13, 5], [13, 6], [14, 4], [14, 5], [14, 6]].map(([x, y]) => [x, y, '#2B2F36', 1]),
+    [12, 7, '#2B2F36', 1], [11, 8, '#2B2F36', 1], [10, 8, '#E74C3C', 1],
+    [6, 13, '#FFFFFF', 0], [7, 13, '#1B1B1B', 0], [8, 13, '#1B1B1B', 0], [9, 13, '#FFFFFF', 0],
+  ],
   zeus: [
     ...linha(8, 3, 6, '#F4F4F4'), ...linha(8, 9, 12, '#F4F4F4'), ...linha(9, 3, 12, '#F4F4F4'), ...linha(10, 4, 11, '#F4F4F4'), ...linha(11, 6, 9, '#F4F4F4', 0),
     ...[[2, 2], [3, 1], [2, 3], [13, 2], [12, 1], [13, 3]].map(([x, y]) => [x, y, '#E8C547', 1]),
@@ -760,6 +839,21 @@ function janela(x, y, w, h, t) {
   px(x + 6, y + h - 20, 9, 8, '#3E8A22'); px(x + w - 16, y + h - 22, 10, 10, '#4C9A2A');
   px(x + w / 2 - 1, y, 2, h, '#FFFFFF'); px(x, y + h / 2 - 1, w, 2, '#FFFFFF');
   px(x - 2, y + h, w + 4, 3, '#E3DCCB');
+}
+function telaoArgos(t) {
+  const x = 80, y = 10, w = 58, h = 42;
+  px(x - 2, y - 2, w + 4, h + 4, '#6D4C9F'); px(x, y, w, h, '#0B1220');
+  txt('ARGOS', x + 3, y + 2, '#C9B6EC', 4.2);
+  const pipes = monitor?.pipelines || [];
+  if (!pipes.length) { txt('aguardando', x + 3, y + 12, '#64748B', 3.6, 'normal'); return; }
+  txt(hora(monitor.ts).slice(0, 5), x + w - 3, y + 2, '#64748B', 3.6, 'normal', 'right');
+  pipes.slice(0, 5).forEach((p, i) => {
+    const falhou = /FAILURE|UNSTABLE|ABORTED|failure|timed_out/.test(p.resultado || '');
+    const cor = p.rodando ? (Math.floor(t / 300) % 2 ? '#FFD54A' : '#8A6100') : falhou ? '#E74C3C' : p.numero ? '#7BD36B' : '#64748B';
+    const yy = y + 10 + i * 6.3;
+    px(x + 3, yy + 1, 3, 3, cor);
+    txt(curto(p.nome.replace(/^Jenkins /, '').replace(/^GitHub [^·]*· /, 'GH '), 17), x + 8, yy, '#E2E8F0', 3.6, 'normal');
+  });
 }
 function relogio(cx, cy) {
   g.fillStyle = '#2B2F36'; g.beginPath(); g.arc(cx * K, cy * K, 10 * K, 0, Math.PI * 2); g.fill();
@@ -851,6 +945,14 @@ function objetoDaMesa(extra, cx, y, t) {
       px(cx - 26, y - 8, 2, 13, '#2B2F36'); px(cx - 30, y - 12, 10, 5, '#E8C547');
       const brilho = Math.floor(t / 500) % 2 ? '#FFF2A8' : '#E8C547';
       px(cx - 27, y - 7, 2, 1, brilho); px(cx - 28, y - 6, 2, 1, brilho); px(cx - 29, y + 1, 7, 4, '#2B2F36'); break;
+    }
+    case 'argos': { // três telinhas com status
+      const cores = (monitor?.pipelines || []).slice(0, 3).map(p => /FAILURE|UNSTABLE|failure/.test(p.resultado || '') ? '#E74C3C' : p.rodando ? '#FFD54A' : '#7BD36B');
+      for (let i = 0; i < 3; i++) {
+        px(cx - 33 + i * 6, y - 7, 5, 5, '#2B2F36');
+        px(cx - 32 + i * 6, y - 6, 3, 3, cores[i] || (Math.floor(t / 700 + i) % 3 ? '#2E4A2A' : '#7BD36B'));
+      }
+      px(cx - 33, y - 2, 17, 2, '#3A3F47'); break;
     }
     default: // caneca e plantinha
       px(cx - 29, y + 1, 5, 5, '#FFFFFF'); px(cx - 24, y + 2, 2, 2, '#FFFFFF');
@@ -991,7 +1093,8 @@ function cenarioFixo(t, piso) {
     px(440, 326, 194, 72, '#EFDDB8');                                    // tapete do lounge
     px(0, 0, W, 64, '#F5F2EA'); px(0, 0, W, 3, '#E3DCCB');
     px(0, 60, W, 2, '#4C9A2A'); px(0, 62, W, 10, '#D9CFB8'); px(0, 62, W, 1, '#C9BFA8');
-    janela(14, 10, 58, 42, t); janela(80, 10, 58, 42, t);
+    janela(14, 10, 58, 42, t);
+    if (piso === 0 && tem('Argos')) telaoArgos(t); else janela(80, 10, 58, 42, t);
     piso === 0 ? quadroBranco(t) : painelDoAndar(piso, t);
     placa(piso);
     relogio(363, 44);
@@ -1206,7 +1309,7 @@ const EXEMPLOS = ['Apolo', 'Ártemis', 'Dionísio', 'Hera', 'Poseidon', 'Deméte
 if (parametros.has('demo')) {
   setStatus('demonstração', 'demo');
   const quantos = Math.max(4, Math.min(MAX_AGENTES, Number(parametros.get('agentes')) || 4));
-  EXEMPLOS.slice(0, quantos - 4).forEach(garantirAgente);
+  EXEMPLOS.slice(0, Math.max(0, quantos - ORDEM.length)).forEach(garantirAgente);
   demo();
 } else {
   const fonteEventos = new EventSource('/eventos');
@@ -1220,7 +1323,18 @@ if (parametros.has('demo')) {
 }
 
 async function demo() {
+  const pipesDemo = (ci, karate) => [
+    { fonte: 'jenkins', nome: 'Jenkins karate-api-tests', numero: karate.numero, resultado: karate.resultado, duracaoS: karate.duracaoS, mediaS: 186, sucesso: karate.sucesso },
+    { fonte: 'github', nome: 'GitHub David-Nascimento/agentes-qa-hub · CI', numero: ci.numero, resultado: ci.resultado, duracaoS: 104, mediaS: 98, sucesso: ci.sucesso },
+    { fonte: 'github', nome: 'GitHub David-Nascimento/agentes-qa-hub · Gitleaks', numero: 26, resultado: 'success', duracaoS: 30, mediaS: 30, sucesso: 100 },
+  ];
+  const lentosDemo = [
+    { nome: 'PROJ-T3 A conta deve ficar bloqueada', origem: 'Jenkins karate-api-tests', duracaoS: 4.2, mediaS: 1.8, instavel: true },
+    { nome: 'PROJ-T2 Senha inválida', origem: 'Zephyr PROJ-C1', duracaoS: 1.4, mediaS: 1.3, instavel: false },
+  ];
   const roteiroDemo = [
+    [600, { agente: 'Argos', tipo: 'monitor_inicio' }],
+    [900, { agente: 'Argos', tipo: 'monitor', rodada: 1, pipelines: pipesDemo({ numero: 47, resultado: 'success', sucesso: 88 }, { numero: 11, resultado: 'SUCCESS', duracaoS: 190, sucesso: 83 }), lentos: lentosDemo.slice(1), fora: [], alertas: 0 }],
     [800, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-101', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '1/5 Lendo a story PROJ-101' }],
@@ -1253,6 +1367,10 @@ async function demo() {
     [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T4 → Pass no ciclo PROJ-C1' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: 'Pronto: 3 ok, 1 falha, 0 sem resultado → saida/PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-101', titulo: 'Login com e-mail e senha', totais: { pass: 3, fail: 1, skip: 0 }, pontos: 88, build: 'karate-api-tests #12' }],
+    [2500, { agente: 'Argos', tipo: 'monitor_inicio' }],
+    [600, { agente: 'Argos', tipo: 'alerta', nivel: 'erro', categoria: 'pipeline_falhou', msg: 'Jenkins karate-api-tests #12 terminou UNSTABLE' }],
+    [0, { agente: 'Argos', tipo: 'alerta', nivel: 'aviso', categoria: 'cenario_instavel', msg: 'Cenário "PROJ-T3 A conta deve ficar bloqueada" está instável' }],
+    [0, { agente: 'Argos', tipo: 'monitor', rodada: 2, pipelines: pipesDemo({ numero: 48, resultado: 'success', sucesso: 88 }, { numero: 12, resultado: 'UNSTABLE', duracaoS: 4.2, sucesso: 71 }), lentos: lentosDemo, fora: [], alertas: 2 }],
     [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-102', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-102' }],
     [600, { agente: 'Hermes', tipo: 'story', titulo: 'Recuperar senha', story: 'PROJ-102' }],

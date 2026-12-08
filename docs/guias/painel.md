@@ -22,6 +22,8 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 | **Arquivo do Zephyr** | Onde os casos são guardados; a gaveta acende a cada caso criado |
 | **Rack do Jenkins** | Os LEDs piscam durante o build; a luz de baixo fica verde ou vermelha no fim |
 | **Elevador** | Leva agentes e papéis entre os andares |
+| **Telão do Argos** (parede, ao lado da janela) | Uma luz por pipeline: verde passou, vermelha falhou, amarela rodando |
+| **Monitoramento · Argos** (abaixo) | Pipelines do Jenkins e do GitHub e cenários mais lentos, da última consulta do Argos ([guia](argos.md)) |
 | **Café, sofá e mesa de reunião** | Sem fluxo rodando, de vez em quando alguém vai tomar um café |
 | **Placar, Atividade e Histórico** | Abaixo do coworking |
 
@@ -40,6 +42,8 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 | log `… → Pass/Fail` | O Hermes fala cada resultado (verde ou vermelho) |
 | `fluxo_fim` | O Hermes entrega o relatório ao Zeus, que anuncia o resultado; sem falhas, todos comemoram |
 | `erro` | Balão vermelho no agente, camisa piscando |
+| `monitor` (Argos) | O Argos resume a consulta: "3/3 pipelines ok" |
+| `alerta` (Argos) | O Argos fala o alerta e vai até quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus |
 
 Os eventos chegam mais rápido que as cenas (o mock termina em segundos). Por isso as cenas ficam numa fila, que acelera quando acumula: o placar e o histórico mostram sempre o estado da cena em andamento.
 

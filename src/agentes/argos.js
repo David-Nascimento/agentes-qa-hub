@@ -1,0 +1,252 @@
+// Argos: monitor contínuo e SOMENTE LEITURA (ADR 0010).
+// De tempos em tempos consulta, sem ninguém pedir:
+//   - Jenkins: últimos builds de cada job (resultado e duração) e o tempo de cada cenário (testReport);
+//   - GitHub Actions: últimas execuções de cada workflow;
+//   - Zephyr: resultados lançados nos ciclos, com o tempo de execução de cada caso.
+// Compara com a rodada anterior e avisa: pipeline que falhou ou voltou, pipeline ou cenário mais lento que o normal,
+// cenário instável (alterna entre passar e falhar), fonte fora do ar.
+// Grava saida/argos/estado.json e resumo.md e emite eventos para o painel. Nunca escreve no Jira, Jenkins ou GitHub.
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { logger } from '../core/log.js';
+import { emitir } from '../core/eventos.js';
+import { sleep } from '../core/http.js';
+import { criarClienteJenkins } from '../integracoes/jenkins.js';
+import { criarClienteGitHub } from '../integracoes/github.js';
+import { criarClienteJira } from '../integracoes/jira-zephyr.js';
+
+const HISTORICO = 20;
+const FALHAS = new Set(['FAILURE', 'UNSTABLE', 'ABORTED', 'failure', 'cancelled', 'timed_out', 'startup_failure']);
+const SUCESSOS = new Set(['SUCCESS', 'success']);
+
+// ------------------------------------------------------------------ funções puras (testadas em test/unit/argos.test.js)
+export const media = nums => (nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0);
+
+export function formatarDuracao(s) {
+  if (!Number.isFinite(s)) return '—';
+  const br = n => n.toFixed(1).replace('.', ',');
+  return s < 90 ? `${br(s)} s` : `${br(s / 60)} min`;
+}
+
+// Lento: acima de média × fator e pelo menos minDelta segundos a mais (evita alarme por milissegundos)
+export function avaliarDuracao(anteriores, atual, fator = 1.5, minDelta = 1) {
+  const validos = anteriores.filter(n => Number.isFinite(n) && n > 0);
+  if (validos.length < 2 || !(atual > 0)) return { lento: false, media: media(validos), razao: 0 };
+  const m = media(validos);
+  return { lento: atual > m * fator && atual - m >= minDelta, media: m, razao: atual / m };
+}
+
+export const normalizarStatus = s => {
+  const t = String(s || '').toLowerCase();
+  if (['pass', 'passed', 'success', 'fixed'].includes(t)) return 'pass';
+  if (['fail', 'failed', 'failure', 'regression'].includes(t)) return 'fail';
+  return 'outro';
+};
+
+// Instável: nos últimos 6 resultados conclusivos alternou entre passar e falhar pelo menos 2 vezes
+export function instavel(statuses, janela = 6) {
+  const s = statuses.map(normalizarStatus).filter(x => x !== 'outro').slice(-janela);
+  let trocas = 0;
+  for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) trocas++;
+  return trocas >= 2;
+}
+
+// Analisa as execuções de uma pipeline (mais nova primeiro) contra o que foi visto na rodada anterior
+export function analisarPipeline(chave, rotulo, execucoes, anterior, fator) {
+  const concluidas = execucoes.filter(e => !e.rodando);
+  const ultima = concluidas[0];
+  const rodando = execucoes.find(e => e.rodando);
+  const alertas = [];
+  const resumo = {
+    chave,
+    nome: rotulo,
+    numero: ultima?.numero ?? null,
+    resultado: ultima?.resultado ?? null,
+    duracaoS: ultima?.duracaoS ?? 0,
+    url: ultima?.url || '',
+    rodando: rodando ? rodando.numero : null,
+    sucesso: concluidas.length ? Math.round((concluidas.filter(e => SUCESSOS.has(e.resultado)).length / concluidas.length) * 100) : null,
+    mediaS: Math.round(media(concluidas.slice(1).map(e => e.duracaoS).filter(n => n > 0)) * 10) / 10,
+  };
+  if (!ultima || anterior?.numero === ultima.numero) return { resumo, alertas };
+  const falhou = FALHAS.has(ultima.resultado);
+  if (falhou) alertas.push({ nivel: 'erro', tipo: 'pipeline_falhou', chave, msg: `${rotulo} #${ultima.numero} terminou ${ultima.resultado}` });
+  else if (SUCESSOS.has(ultima.resultado) && anterior && FALHAS.has(anterior.resultado)) {
+    alertas.push({ nivel: 'ok', tipo: 'pipeline_voltou', chave, msg: `${rotulo} #${ultima.numero} voltou a passar` });
+  }
+  if (!falhou) {
+    const d = avaliarDuracao(concluidas.slice(1).map(e => e.duracaoS), ultima.duracaoS, fator, 10);
+    if (d.lento) alertas.push({ nivel: 'aviso', tipo: 'pipeline_lenta', chave, msg: `${rotulo} #${ultima.numero} levou ${formatarDuracao(ultima.duracaoS)} (média ${formatarDuracao(d.media)})` });
+  }
+  return { resumo, alertas };
+}
+
+// Junta execuções novas de cenários ao histórico e avisa sobre lentidão e instabilidade
+export function registrarCenarios(cenarios, novos, fator, avisar = true) {
+  const alertas = [];
+  for (const n of novos) {
+    const c = (cenarios[n.chave] ||= { nome: n.nome, origem: n.origem, historico: [], instavel: false });
+    if (c.historico.some(h => h.ref === n.ref)) continue;
+    const anteriores = c.historico.map(h => h.duracaoS);
+    c.historico.push({ ref: n.ref, status: normalizarStatus(n.status), duracaoS: n.duracaoS });
+    c.historico = c.historico.slice(-HISTORICO);
+    const d = avaliarDuracao(anteriores, n.duracaoS, fator, 1);
+    if (avisar && d.lento) alertas.push({ nivel: 'aviso', tipo: 'cenario_lento', chave: n.chave, msg: `Cenário "${n.nome}" levou ${formatarDuracao(n.duracaoS)} (média ${formatarDuracao(d.media)})` });
+    const agora = instavel(c.historico.map(h => h.status));
+    if (avisar && agora && !c.instavel) alertas.push({ nivel: 'aviso', tipo: 'cenario_instavel', chave: n.chave, msg: `Cenário "${n.nome}" está instável: alterna entre passar e falhar` });
+    c.instavel = agora;
+  }
+  return alertas;
+}
+
+export function maisLentos(cenarios, n = 5) {
+  return Object.values(cenarios)
+    .map(c => ({ nome: c.nome, origem: c.origem, duracaoS: c.historico.at(-1)?.duracaoS ?? 0, mediaS: Math.round(media(c.historico.map(h => h.duracaoS)) * 10) / 10, instavel: c.instavel }))
+    .sort((a, b) => b.duracaoS - a.duracaoS)
+    .slice(0, n);
+}
+
+export function resumoMarkdown(estado, alertas) {
+  const linhas = [`# Argos · monitoramento`, '', `Última rodada: ${estado.ultimaRodada} · rodada ${estado.rodadas}`, ''];
+  linhas.push('## Pipelines', '', '| Pipeline | Última | Resultado | Duração | Média | Sucesso | Rodando |', '| --- | --- | --- | --- | --- | --- | --- |');
+  for (const p of Object.values(estado.pipelines)) {
+    const semBuild = !p.numero;
+    linhas.push(`| ${p.nome} | ${semBuild ? '—' : `#${p.numero}`} | ${p.resultado ?? '—'} | ${semBuild ? '—' : formatarDuracao(p.duracaoS)} | ${p.mediaS ? formatarDuracao(p.mediaS) : '—'} | ${p.sucesso == null ? '—' : `${p.sucesso}%`} | ${p.rodando ? `#${p.rodando}` : ''} |`);
+  }
+  linhas.push('', '## Cenários mais lentos', '', '| Cenário | Origem | Último | Média | Instável |', '| --- | --- | --- | --- | --- |');
+  for (const c of maisLentos(estado.cenarios, 10)) linhas.push(`| ${c.nome} | ${c.origem} | ${formatarDuracao(c.duracaoS)} | ${formatarDuracao(c.mediaS)} | ${c.instavel ? 'sim' : ''} |`);
+  linhas.push('', '## Alertas desta rodada', '');
+  linhas.push(...(alertas.length ? alertas.map(a => `- **${a.nivel}** ${a.msg}`) : ['- nenhum']));
+  const fora = Object.entries(estado.fontes).filter(([, f]) => !f.ok);
+  if (fora.length) linhas.push('', '## Fontes com erro', '', ...fora.map(([k, f]) => `- ${k}: ${f.erro}`));
+  return linhas.join('\n') + '\n';
+}
+
+// ------------------------------------------------------------------ rodada e laço
+export function estadoVazio() {
+  return { versao: 1, rodadas: 0, ultimaRodada: null, fontes: {}, pipelines: {}, cenarios: {} };
+}
+
+export async function rodada(cfg, estado = estadoVazio(), clientes = {}) {
+  const log = clientes.log || logger('Argos', cfg);
+  const jenkins = clientes.jenkins || criarClienteJenkins(cfg);
+  const github = clientes.github || criarClienteGitHub(cfg);
+  const jira = clientes.jira || criarClienteJira(cfg);
+  const { fatorLento, builds } = cfg.argos;
+  const alertas = [];
+  // na primeira rodada o histórico inteiro entra de uma vez: só registra, sem avisar de cada cenário
+  const avisar = estado.rodadas > 0;
+
+  // Cada fonte é independente: uma fora do ar não impede as outras
+  async function fonte(chave, fn) {
+    try {
+      await fn();
+      if (estado.fontes[chave] && !estado.fontes[chave].ok) alertas.push({ nivel: 'ok', tipo: 'fonte_voltou', chave, msg: `${chave} voltou a responder` });
+      estado.fontes[chave] = { ok: true, erro: '' };
+    } catch (e) {
+      if (estado.fontes[chave]?.ok !== false) alertas.push({ nivel: 'aviso', tipo: 'fonte_erro', chave, msg: `Não consegui ler ${chave}: ${e.message}` });
+      estado.fontes[chave] = { ok: false, erro: e.message.slice(0, 200) };
+    }
+  }
+
+  for (const job of cfg.argos.jobs) {
+    await fonte(`jenkins:${job}`, async () => {
+      const lista = await jenkins.ultimosBuilds(job, builds);
+      const chave = `jenkins:${job}`;
+      const { resumo, alertas: a } = analisarPipeline(chave, `Jenkins ${job}`, lista, estado.pipelines[chave], fatorLento);
+      alertas.push(...a);
+      const ultima = lista.find(b => !b.rodando);
+      if (ultima && estado.pipelines[chave]?.numero !== ultima.numero) {
+        const casos = await jenkins.lerResultados(job, ultima.numero);
+        alertas.push(...registrarCenarios(estado.cenarios, casos.map(c => ({ chave: `jenkins:${job}:${c.nome}`, nome: c.nome, origem: `Jenkins ${job}`, ref: `#${ultima.numero}`, status: c.status, duracaoS: c.duracao })), fatorLento, avisar));
+      }
+      estado.pipelines[chave] = { fonte: 'jenkins', ...resumo };
+    });
+  }
+
+  for (const repo of cfg.argos.repos) {
+    await fonte(`github:${repo}`, async () => {
+      const execucoes = await github.execucoes(repo, Math.max(builds * 2, 20));
+      const porWorkflow = {};
+      for (const e of execucoes) (porWorkflow[e.workflow] ||= []).push(e);
+      for (const [wf, lista] of Object.entries(porWorkflow)) {
+        const chave = `github:${repo}:${wf}`;
+        const { resumo, alertas: a } = analisarPipeline(chave, `GitHub ${repo} · ${wf}`, lista, estado.pipelines[chave], fatorLento);
+        alertas.push(...a);
+        estado.pipelines[chave] = { fonte: 'github', ...resumo };
+      }
+    });
+  }
+
+  for (const ciclo of cfg.argos.ciclos) {
+    await fonte(`zephyr:${ciclo}`, async () => {
+      const resultados = await jira.resultadosDoCiclo(ciclo);
+      const ordenados = [...resultados].sort((a, b) => String(a.fim || '').localeCompare(String(b.fim || '')) || (a.id ?? 0) - (b.id ?? 0));
+      alertas.push(...registrarCenarios(estado.cenarios, ordenados.map(r => ({ chave: `zephyr:${ciclo}:${r.caso}`, nome: r.caso, origem: `Zephyr ${ciclo}`, ref: `r${r.id ?? r.fim}`, status: r.status, duracaoS: r.duracaoS })), fatorLento, avisar));
+    });
+  }
+
+  estado.rodadas++;
+  estado.ultimaRodada = new Date().toISOString();
+  for (const a of alertas) log(`${a.nivel === 'erro' ? '✗' : a.nivel === 'ok' ? '✓' : '!'} ${a.msg}`);
+  return { estado, alertas };
+}
+
+async function carregarEstado(pasta) {
+  try {
+    return { ...estadoVazio(), ...JSON.parse(await readFile(join(pasta, 'estado.json'), 'utf8')) };
+  } catch {
+    return estadoVazio();
+  }
+}
+
+async function salvar(pasta, estado, alertas) {
+  await mkdir(pasta, { recursive: true });
+  const tmp = join(pasta, 'estado.json.tmp');
+  await writeFile(tmp, JSON.stringify(estado, null, 2));
+  await rename(tmp, join(pasta, 'estado.json'));
+  await writeFile(join(pasta, 'resumo.md'), resumoMarkdown(estado, alertas));
+}
+
+function eventoResumo(estado, alertas, proxima) {
+  return {
+    agente: 'Argos',
+    tipo: 'monitor',
+    rodada: estado.rodadas,
+    proxima,
+    pipelines: Object.values(estado.pipelines).slice(0, 20).map(p => ({ fonte: p.fonte, nome: p.nome, numero: p.numero, resultado: p.resultado, duracaoS: p.duracaoS, mediaS: p.mediaS, rodando: p.rodando, sucesso: p.sucesso })),
+    lentos: maisLentos(estado.cenarios, 5),
+    instaveis: Object.values(estado.cenarios).filter(c => c.instavel).slice(0, 10).map(c => c.nome),
+    fora: Object.entries(estado.fontes).filter(([, f]) => !f.ok).map(([k]) => k),
+    alertas: alertas.length,
+  };
+}
+
+// Laço do agente fixo. uma=true faz uma rodada só (útil para agendador do sistema ou CI).
+export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => false } = {}) {
+  const log = clientes.log || logger('Argos', cfg);
+  const { pasta, intervaloMin, jobs, repos, ciclos } = cfg.argos;
+  if (!jobs.length && !repos.length && !ciclos.length) {
+    throw new Error('Argos: nada para vigiar. Defina ARGOS_JENKINS_JOBS (ou JENKINS_JOB), ARGOS_GITHUB_REPOS e/ou ARGOS_CICLOS (ou ZEPHYR_CYCLE).');
+  }
+  log(`Vigiando ${jobs.length} job(s) do Jenkins, ${repos.length} repositório(s) do GitHub e ${ciclos.length} ciclo(s) do Zephyr${uma ? '' : `, a cada ${intervaloMin} min`} (só leitura)`);
+  let estado = await carregarEstado(pasta);
+  let ultimo;
+  do {
+    emitir(cfg, { agente: 'Argos', tipo: 'monitor_inicio' });
+    const r = await rodada(cfg, estado, { ...clientes, log });
+    estado = r.estado;
+    await salvar(pasta, estado, r.alertas);
+    const proxima = uma ? null : new Date(Date.now() + intervaloMin * 60000).toISOString();
+    for (const a of r.alertas) emitir(cfg, { agente: 'Argos', tipo: 'alerta', nivel: a.nivel, categoria: a.tipo, msg: a.msg });
+    emitir(cfg, eventoResumo(estado, r.alertas, proxima));
+    const pipes = Object.values(estado.pipelines);
+    log(`Rodada ${estado.rodadas}: ${pipes.filter(p => SUCESSOS.has(p.resultado)).length}/${pipes.length} pipeline(s) ok, ${r.alertas.length} alerta(s) → ${join(pasta, 'resumo.md')}`);
+    ultimo = r;
+    if (uma) break;
+    // espera em passos curtos para Ctrl+C e parar() responderem rápido
+    const fim = Date.now() + intervaloMin * 60000;
+    while (Date.now() < fim && !parar()) await sleep(Math.min(1000, fim - Date.now()));
+  } while (!parar());
+  return ultimo;
+}

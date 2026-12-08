@@ -1,7 +1,7 @@
 {
   "name": "agentes-qa-hub",
-  "version": "0.7.0",
-  "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins) e Zeus (orquestrador).",
+  "version": "0.8.0",
+  "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins), Zeus (orquestrador) e Argos (monitor contínuo).",
   "type": "module",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
@@ -14,10 +14,11 @@
     "hermes": "node --env-file-if-exists=.env src/cli/index.js hermes",
     "hefesto": "node --env-file-if-exists=.env src/cli/index.js hefesto",
     "zeus": "node --env-file-if-exists=.env src/cli/index.js zeus",
+    "argos": "node --env-file-if-exists=.env src/cli/index.js argos",
     "test": "node --test \"test/**/*.test.js\"",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:integracao": "node --test \"test/integracao/*.test.js\"",
-    "check": "node --check src/cli/index.js && node --check src/painel/servidor.js && node scripts/verificar-segredos.mjs",
+    "check": "node --check src/cli/index.js && node --check src/painel/servidor.js && node --check src/agentes/argos.js && node scripts/verificar-segredos.mjs",
     "painel": "node src/painel/servidor.js"
   },
   "repository": {

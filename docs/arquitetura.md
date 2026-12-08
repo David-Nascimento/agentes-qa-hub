@@ -15,6 +15,8 @@ flowchart LR
     Z{{Zeus}} -. orquestra .-> H1 & A & H2 & F & H3
 ```
 
+Fora do fluxo, o **Argos** é um agente fixo e só de leitura: a cada poucos minutos consulta Jenkins, GitHub Actions e Zephyr, compara com a rodada anterior e avisa de falhas, lentidão e cenários instáveis ([guia](guias/argos.md), ADR 0010).
+
 ## Camadas
 
 ```

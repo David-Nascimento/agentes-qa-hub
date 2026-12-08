@@ -35,6 +35,10 @@
 - Para uso contínuo, peça uma **conta de serviço** com permissão mínima (ex.: `svc-agentes-qa`).
 - Nunca desligue a verificação de certificado (`NODE_TLS_REJECT_UNAUTHORIZED=0`). Com CA interna, use `NODE_EXTRA_CA_CERTS` ([guia](guias/jira-zephyr.md#rede-corporativa)).
 
+## Argos
+
+Só leitura (só `GET`), sem IA. O `GITHUB_TOKEN` deve ser fine-grained, limitado aos repositórios vigiados, com *Actions: Read-only* e validade. Ele é mascarado como os outros tokens.
+
 ## Painel
 
 Somente leitura: só `GET`, só `127.0.0.1`, verificação do `Host` e CSP. Lê apenas `saida/eventos.jsonl`, que já sai sem segredos. Detalhes no [guia do painel](guias/painel.md).

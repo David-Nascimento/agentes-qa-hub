@@ -126,5 +126,19 @@ export function criarClienteJenkins(cfg, log = () => {}) {
     return saida;
   }
 
-  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs };
+  // Últimos builds de um job, do mais novo para o mais antigo (só leitura, usado pelo Argos)
+  async function ultimosBuilds(job, n = 10) {
+    const arvore = `builds[number,result,building,duration,timestamp,url]{0,${n}}`;
+    const d = await jenkins(`${caminhoJob(job)}/api/json?tree=${encodeURIComponent(arvore)}`);
+    return (d.builds || []).map(b => ({
+      numero: b.number,
+      resultado: b.result || null,
+      rodando: !!b.building,
+      duracaoS: Math.round((b.duration || 0) / 100) / 10,
+      inicio: b.timestamp ? new Date(b.timestamp).toISOString() : null,
+      url: b.url || '',
+    }));
+  }
+
+  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs, ultimosBuilds };
 }

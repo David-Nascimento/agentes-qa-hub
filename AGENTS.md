@@ -12,7 +12,8 @@ Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). A
   - **Hermes** (`hermes.js`): story, casos e resultados no Jira/Zephyr.
   - **Hefesto** (`hefesto.js`): execução no Jenkins e resultado de cada teste.
   - **Zeus** (`zeus.js`): orquestra e grava `saida/<STORY>/`.
-- `src/integracoes/`: só HTTP. `jira-zephyr.js`, `jenkins.js`, `ia.js` (Gemini/Claude + `mascararDados`).
+  - **Argos** (`argos.js`): agente fixo e **somente leitura** (ADR 0010). Vigia Jenkins, GitHub Actions e Zephyr em laço; regras de alerta são funções puras. Nunca adicionar escrita aqui.
+- `src/integracoes/`: só HTTP. `jira-zephyr.js`, `jenkins.js`, `github.js` (Actions, leitura), `ia.js` (Gemini/Claude + `mascararDados`).
 - `src/core/`: `config.js` (.env, HTTPS obrigatório), `http.js` (retry, erros sem segredo), `log.js`, `eventos.js` (saida/eventos.jsonl para o painel).
 - `src/painel/`: coworking em pixel art, **somente leitura** (ADR 0008 e 0009). Nunca adicionar rota que escreva ou que fale com Jira/Jenkins; a página só usa `EventSource`. Até 10 agentes por andar (`POR_ANDAR`).
 

@@ -17,6 +17,7 @@ import { logger } from '../core/log.js';
 import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
 import { executarFluxo } from '../agentes/zeus.js';
+import { vigiar } from '../agentes/argos.js';
 
 const AJUDA = `
 Uso:
@@ -29,6 +30,8 @@ Uso:
   npm run hefesto -- jobs                    lista os jobs do Jenkins (nome para o JENKINS_JOB)
   npm run zeus    -- <STORY> [--param CHAVE=VALOR ...]   fluxo completo
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
+  npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
+  npm run argos   -- uma                     uma rodada só (para agendador do sistema ou CI)
 
 Exemplo com o mock:  npm run mock   (em outro terminal)  →  npm run zeus -- PROJ-101
 `;
@@ -118,6 +121,12 @@ async function main() {
       if (r.bloqueado || r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
       break;
     }
+    case 'argos': {
+      let parar = false;
+      process.once('SIGINT', () => { parar = true; console.log('\nArgos: encerrando depois desta espera…'); });
+      await vigiar(cfg, { uma: resto[0] === 'uma', parar: () => parar });
+      break;
+    }
     default:
       console.log(AJUDA);
       process.exitCode = 2;
@@ -128,6 +137,6 @@ let cfgAtual = null;
 
 main().catch(e => {
   console.error('Erro:', e.message);
-  if (cfgAtual) emitir(cfgAtual, { agente: 'Zeus', tipo: 'erro', msg: e.message });
+  if (cfgAtual) emitir(cfgAtual, { agente: process.argv[2] === 'argos' ? 'Argos' : 'Zeus', tipo: 'erro', msg: e.message });
   process.exitCode = 1;
 });

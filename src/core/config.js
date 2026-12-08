@@ -2,6 +2,7 @@
 const env = process.env;
 
 const url = v => (v || '').replace(/\/$/, '');
+const lista = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
 
 export function carregarConfig(e = env) {
@@ -27,6 +28,21 @@ export function carregarConfig(e = env) {
       // Parâmetros padrão do job, ex.: AMBIENTE=des;TAGS=@smoke;THREADS=2 (o --param da linha de comando vence)
       params: lerParams(e.JENKINS_PARAMS),
     },
+    // GitHub Actions (leitura): token opcional para repositório público, obrigatório para privado
+    github: {
+      api: url(e.GITHUB_API) || 'https://api.github.com',
+      token: e.GITHUB_TOKEN || '',
+    },
+    // Argos: monitor contínuo, só leitura. Listas separadas por vírgula.
+    argos: {
+      intervaloMin: Math.max(1, num(e.ARGOS_INTERVALO_MIN, 5)),
+      jobs: lista(e.ARGOS_JENKINS_JOBS).length ? lista(e.ARGOS_JENKINS_JOBS) : lista(e.JENKINS_JOB),
+      repos: lista(e.ARGOS_GITHUB_REPOS),
+      ciclos: lista(e.ARGOS_CICLOS).length ? lista(e.ARGOS_CICLOS) : lista(e.ZEPHYR_CYCLE),
+      builds: Math.min(50, Math.max(3, num(e.ARGOS_BUILDS, 10))),
+      fatorLento: Math.max(1.1, num(e.ARGOS_FATOR_LENTO, 1.5)),
+      pasta: e.ARGOS_PASTA || 'saida/argos',
+    },
     // IA da Atena: desligada por padrão (IA_PROVIDER vazio = cenários por regras)
     ia: {
       provider: (e.IA_PROVIDER || '').trim().toLowerCase(),
@@ -46,6 +62,7 @@ export function carregarConfig(e = env) {
   exigirHttps('JIRA_URL', cfg.jira.url);
   exigirHttps('JENKINS_URL', cfg.jenkins.url);
   if (cfg.ia.url) exigirHttps('IA_URL', cfg.ia.url);
+  exigirHttps('GITHUB_API', cfg.github.api);
   return cfg;
 }
 
@@ -69,7 +86,7 @@ export function exigirHttps(nome, valor) {
 }
 
 // Valores que nunca podem aparecer em log ou relatório.
-export const segredos = cfg => [cfg.jira?.token, cfg.jenkins?.token, cfg.ia?.key].filter(s => s && s.length >= 4);
+export const segredos = cfg => [cfg.jira?.token, cfg.jenkins?.token, cfg.ia?.key, cfg.github?.token].filter(s => s && s.length >= 4);
 
 export function mascarar(texto, cfg) {
   let t = String(texto);

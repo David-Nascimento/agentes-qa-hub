@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.7.0](https://img.shields.io/badge/vers%C3%A3o-0.7.0-4C9A2A)
+![Versão 0.8.0](https://img.shields.io/badge/vers%C3%A3o-0.8.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -19,6 +19,7 @@ Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zeph
 | **Hermes** | Jira + Zephyr Scale **Server/DC**: lê a story, cria os casos ligados a ela e grava o resultado de cada caso no ciclo. |
 | **Hefesto** | Jenkins: dispara o job, acompanha fila e build, lê o JUnit e explica o motivo de cada falha. |
 | **Zeus** | Orquestra o fluxo, casa cada resultado com o caso certo e gera `.feature`, resumo e relatório. |
+| **Argos** | Agente fixo, **só leitura**: a cada 5 minutos, sozinho, vigia as pipelines do Jenkins e do GitHub Actions e o tempo dos cenários no Zephyr. Avisa de falha, lentidão e cenário instável. [Guia](docs/guias/argos.md). |
 
 **Sem dependências** (só Node.js 22.9+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
 
@@ -42,6 +43,15 @@ Outras demonstrações do mock:
 | `PROJ-103` | Os 4 cenários `@smoke` do Karate; com o Jenkins real, 4/4 aprovados |
 | `PROJ-104` | Story mal escrita: `npm run atena -- avaliar PROJ-104` dá nota 25/100 |
 | `PROJ-105` | Critérios num campo próprio do Jira (`JIRA_CAMPO_CRITERIOS=customfield_10500`) |
+
+## Argos: monitoramento contínuo
+
+```powershell
+npm run argos              # fica rodando; uma consulta a cada ARGOS_INTERVALO_MIN minutos
+npm run argos -- uma       # uma consulta só
+```
+
+Configure no `.env` o que vigiar (`ARGOS_JENKINS_JOBS`, `ARGOS_GITHUB_REPOS`, `ARGOS_CICLOS`) e, para repositório privado, um `GITHUB_TOKEN` só de leitura. O resultado fica em `saida/argos/resumo.md` e no coworking. Para ligar junto com o Windows, veja o [guia do Argos](docs/guias/argos.md).
 
 ## Coworking dos agentes
 
@@ -79,6 +89,7 @@ Abra a pasta do projeto como workspace. O Antigravity carrega `AGENTS.md`, as sk
 | `atena-cenarios` | Avaliar a story e gerar cenários | "A PROJ-101 está pronta para testar?" |
 | `hermes-jira` | Ler story, achar campos, gravar resultado | "Em que campo ficam os critérios da PROJ-101?" |
 | `hefesto-jenkins` | Rodar job e explicar falhas | "Por que o karate-api-tests falhou?" |
+| `argos-monitor` | Situação das pipelines e cenários lentos ou instáveis | "Como estão as pipelines?" |
 | `zeus-fluxo` | Fluxo completo gerando os cenários | "Teste a PROJ-103 de ponta a ponta" |
 | rule `cenarios-gherkin` | Padrão dos `.feature` | Ao editar `*.feature` |
 | rule `jira-jenkins-reais` | Cuidados fora do mock | Ao usar Jira ou Jenkins reais |
@@ -110,19 +121,20 @@ agentes-qa-hub/
 | [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
-| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena, painel |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (8 decisões) |
+| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena, painel, Argos |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (10 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (59 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (68 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
+| Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
 | Hermes ↔ Jira/Zephyr | ✅ no mock · ⏳ validação no Jira corporativo |
-| Pacote do Antigravity | ✅ 5 skills e 2 rules |
+| Pacote do Antigravity | ✅ 6 skills e 2 rules |
 
 ## Próximos passos
 

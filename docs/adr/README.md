@@ -13,3 +13,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0007](0007-feature-revisado-como-fonte-da-verdade.md) | O `.feature` revisado é a fonte da verdade | Aceito |
 | [0008](0008-painel-somente-leitura.md) | Painel somente leitura, alimentado por arquivo de eventos | Aceito |
 | [0009](0009-coworking-com-andares.md) | Coworking em cenas, 10 agentes por andar | Aceito |
+| [0010](0010-argos-monitor-somente-leitura.md) | Argos: monitor contínuo, somente leitura e sem IA | Aceito |

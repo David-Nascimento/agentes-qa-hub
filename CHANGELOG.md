@@ -2,6 +2,18 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.8.0] - 2026-12-08
+
+### Adicionado
+- **Argos** (`npm run argos`): agente fixo e somente leitura que, a cada `ARGOS_INTERVALO_MIN` minutos, consulta os builds do Jenkins, as execuções do GitHub Actions e os resultados do Zephyr com o tempo de cada cenário (ADR 0010).
+- Alertas de pipeline que falhou ou voltou, pipeline ou cenário mais lento que a média, cenário instável e fonte sem resposta, sem repetir o mesmo alerta.
+- `saida/argos/resumo.md` e `estado.json`; `npm run argos -- uma` para uma rodada só.
+- Integração de leitura com o GitHub Actions (`GITHUB_TOKEN` opcional, fine-grained e só leitura).
+- No coworking: mesa do Argos, telão com a luz de cada pipeline e a caixa "Monitoramento · Argos"; nos alertas ele vai até o Hefesto, a Atena ou o Zeus.
+- Skill `argos-monitor` no Antigravity.
+- Mock com histórico de exemplo (builds, workflows e resultados); `MOCK_HISTORICO=false` desliga.
+- Guia do Argos com a tarefa agendada do Windows para ele iniciar sozinho.
+
 ## [0.7.0] - 2026-12-08
 
 ### Alterado

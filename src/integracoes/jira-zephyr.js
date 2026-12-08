@@ -4,6 +4,7 @@
 //   GET  /rest/api/2/issue/{key}
 //   POST {ZEPHYR_API}/testcase
 //   POST {ZEPHYR_API}/testrun/{ciclo}/testcase/{caso}/testresult
+//   GET  {ZEPHYR_API}/testrun/{ciclo}/testresults            (Argos: execuções do ciclo, com executionTime)
 import { criarCliente } from '../core/http.js';
 
 export const STATUS_ZEPHYR = { pass: 'Pass', fail: 'Fail', blocked: 'Blocked', skip: 'Not Executed' };
@@ -22,5 +23,16 @@ export function criarClienteJira(cfg) {
         method: 'POST',
         body: corpo,
       }),
+    // só leitura: resultados lançados no ciclo (caso, status, tempo de execução em ms, fim)
+    resultadosDoCiclo: async ciclo => {
+      const lista = await http(`${api}/testrun/${encodeURIComponent(ciclo)}/testresults`);
+      return (Array.isArray(lista) ? lista : lista?.values || []).map(r => ({
+        id: r.id,
+        caso: r.testCaseKey,
+        status: r.status,
+        duracaoS: Math.round((r.executionTime || 0) / 100) / 10,
+        fim: r.actualEndDate || r.executionDate || null,
+      }));
+    },
   };
 }
