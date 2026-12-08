@@ -28,6 +28,38 @@ export function extrairCriterios(descricao = '') {
   return itens.filter(Boolean);
 }
 
+// Critérios da story: do campo próprio do Jira, se configurado (story.criterios), ou da seção da descrição.
+export function criteriosDaStory(story) {
+  return Array.isArray(story?.criterios) && story.criterios.length ? story.criterios : extrairCriterios(story?.descricao);
+}
+
+// Valor de um campo do Jira (texto, lista, objeto ou documento ADF) → lista de critérios
+export function criteriosDoCampo(valor) {
+  if (valor == null) return [];
+  if (Array.isArray(valor)) return valor.flatMap(criteriosDoCampo);
+  if (typeof valor === 'object') {
+    if (valor.type === 'doc' || Array.isArray(valor.content)) {
+      // ADF (Jira Cloud): cada parágrafo ou item de lista vira uma linha
+      const linhas = [];
+      const andar = n => {
+        if (n.type === 'paragraph' || n.type === 'listItem') {
+          const txt = JSON.stringify(n).match(/"text":"((?:[^"\\]|\\.)*)"/g)?.map(x => JSON.parse(x.slice(7))).join('') || '';
+          if (txt.trim()) linhas.push(txt.trim());
+          return;
+        }
+        (n.content || []).forEach(andar);
+      };
+      andar(valor);
+      return linhas;
+    }
+    return criteriosDoCampo(valor.value ?? valor.name ?? valor.text ?? '');
+  }
+  return String(valor)
+    .split(/\r?\n/)
+    .map(l => l.replace(MARCADOR, '').trim())
+    .filter(l => l && !TITULO_CRITERIOS.test(l));
+}
+
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const limpar = s => s.replace(/[.;]+$/, '').trim();
 
@@ -57,7 +89,7 @@ export function criterioParaPassos(criterio) {
 const encurtar = (s, n = 70) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
 export function gerarCenarios(story) {
-  const criterios = extrairCriterios(story.descricao);
+  const criterios = criteriosDaStory(story);
   const cenarios = criterios.map((c, i) => {
     const { passos, resumo, formatado } = criterioParaPassos(c);
     return {
@@ -123,7 +155,7 @@ export function validarRespostaIA(resposta, criterios, max) {
 // Gera com IA. Nunca quebra o fluxo: sem critérios, resposta inválida ou erro de rede → cenários por regras.
 export async function gerarCenariosComIA(story, ia, { max = 12, log = () => {} } = {}) {
   const base = gerarCenarios(story);
-  const criterios = extrairCriterios(story.descricao);
+  const criterios = criteriosDaStory(story);
   if (!ia || !criterios.length) return base;
   let resposta;
   try {

@@ -54,7 +54,7 @@ agentes-qa-hub/
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 42 testes: unidade, integração com o mock e pacote do Antigravity
+npm test                      # 54 testes: unidade, integração com o mock e pacote do Antigravity
 npm run check                 # sintaxe + varredura de segredos
 
 # terminal 1
@@ -127,6 +127,22 @@ Para testar sem chave real, aponte para o mock: `IA_PROVIDER=gemini`, `IA_API_KE
 
 Para o Zeus casar o resultado com o caso, o nome do cenário no relatório precisa **conter a chave do caso** (`PROJ-T12 …`) ou ser **igual ao nome** gerado pela Atena. Por isso o `.feature` já sai com a chave no nome do cenário.
 
+## Na empresa: gerar → revisar → executar
+
+Sem chave de LLM, quem melhora os cenários é o QA com o agente da IDE (no Antigravity, a skill `story-revisada` conduz tudo). O `.feature` revisado vira a fonte da verdade:
+
+```powershell
+npm run hermes -- campos PROJ-101       # só se os critérios ficam num campo próprio → JIRA_CAMPO_CRITERIOS
+npm run atena -- avaliar PROJ-101       # nota dos critérios + sugestões para o refinamento
+npm run atena -- PROJ-101               # rascunho em saida/PROJ-101/PROJ-101.feature
+# QA + IDE revisam o .feature (passos concretos, negativos, bordas)
+npm run zeus -- PROJ-101 --feature saida/PROJ-101/PROJ-101.feature   # primeiro com DRY_RUN=true
+```
+
+- O Zeus **não gera nada de novo**: executa o que está no arquivo.
+- Cenário com `@PROJ-T…` reaproveita o caso; cenário novo vira caso novo, e a chave é gravada **no próprio arquivo**, preservando os comentários do revisor. Rodar de novo não duplica nada no Zephyr.
+- Com `DRY_RUN=true`, o arquivo revisado não é tocado: o resultado aparece em `PROJ-101.dry-run.feature`.
+
 ## 3. Jira / Zephyr de verdade
 
 1. Comece **sempre** com `DRY_RUN=true`: lê a story e simula o resto, sem criar nada.
@@ -191,6 +207,7 @@ Abra a pasta do projeto como workspace. O Antigravity carrega sozinho:
 | `.agents/skills/hermes-jira` | Lê story e grava resultado no Zephyr | Pedido sobre Jira, ou `/hermes-jira` |
 | `.agents/skills/hefesto-jenkins` | Roda job e explica falhas | Pedido sobre Jenkins, ou `/hefesto-jenkins` |
 | `.agents/skills/zeus-fluxo` | Fluxo completo da story | "Teste a story X de ponta a ponta", ou `/zeus-fluxo` |
+| `.agents/skills/story-revisada` | Gerar → revisar com o QA → executar (sem LLM) | "Prepare e rode os testes da story X", ou `/story-revisada` |
 | `.agents/rules/cenarios-gherkin.md` | Padrão dos `.feature` | Ao mexer em `*.feature` |
 | `.agents/rules/jira-jenkins-reais.md` | Cuidados fora do mock | Quando o agente vai usar Jira/Jenkins reais |
 

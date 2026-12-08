@@ -11,7 +11,12 @@ description: Lê stories do Jira e grava resultados de teste no Zephyr Scale (Se
    ```
    npm run hermes -- story <CHAVE>
    ```
-2. **Gravar o resultado de um caso** num ciclo (escreve no Zephyr):
+2. **Descobrir o campo dos critérios de aceite** (quando eles não ficam na descrição):
+   ```
+   npm run hermes -- campos <CHAVE>
+   ```
+   O campo provável aparece primeiro. O id (ex.: `customfield_10500`) vai em `JIRA_CAMPO_CRITERIOS` no `.env`.
+3. **Gravar o resultado de um caso** num ciclo (escreve no Zephyr):
    ```
    npm run hermes -- resultado <CASO> <pass|fail|blocked> [CICLO]
    ```

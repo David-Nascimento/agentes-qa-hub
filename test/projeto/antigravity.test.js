@@ -16,7 +16,7 @@ const scripts = JSON.parse(await readFile('package.json', 'utf8')).scripts;
 
 test('cada skill tem SKILL.md com name igual à pasta e description', async () => {
   const pastas = await readdir('.agents/skills');
-  assert.deepEqual(pastas.sort(), ['atena-cenarios', 'hefesto-jenkins', 'hermes-jira', 'zeus-fluxo']);
+  assert.deepEqual(pastas.sort(), ['atena-cenarios', 'hefesto-jenkins', 'hermes-jira', 'story-revisada', 'zeus-fluxo']);
   for (const p of pastas) {
     const texto = await readFile(join('.agents/skills', p, 'SKILL.md'), 'utf8');
     const fm = frontmatter(texto);
@@ -38,7 +38,7 @@ test('rules têm trigger válido e os campos que ele exige', async () => {
 });
 
 test('nenhum segredo no pacote', async () => {
-  for (const dir of ['.agents/skills/atena-cenarios', '.agents/skills/hermes-jira', '.agents/skills/hefesto-jenkins', '.agents/skills/zeus-fluxo', '.agents/rules']) {
+  for (const dir of [...(await readdir('.agents/skills')).map(s => join('.agents/skills', s)), '.agents/rules']) {
     for (const f of await readdir(dir)) {
       const t = await readFile(join(dir, f), 'utf8');
       assert.ok(!/(TOKEN|KEY)=\S{6,}/.test(t), `${dir}/${f}: parece conter um segredo`);

@@ -12,6 +12,8 @@ export function carregarConfig(e = env) {
       user: e.JIRA_USER || '',
       token: e.JIRA_TOKEN || '',
       project: e.JIRA_PROJECT || 'PROJ',
+      // campo próprio com os critérios de aceite (ex.: customfield_10500). Vazio = seção "Critérios de aceite" da descrição
+      campoCriterios: (e.JIRA_CAMPO_CRITERIOS || '').trim(),
     },
     zephyr: {
       api: e.ZEPHYR_API_PATH || '/rest/atm/1.0',

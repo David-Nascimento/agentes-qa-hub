@@ -2,6 +2,16 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] - 2026-12-08
+
+### Adicionado
+- `npm run zeus -- <STORY> --feature <arquivo>`: executa o `.feature` revisado pelo QA ou pela IDE, sem gerar de novo (ADR 0007).
+- Reaproveitamento de casos: cenário com `@PROJ-T…` não cria caso novo; as chaves novas são gravadas no próprio arquivo.
+- `JIRA_CAMPO_CRITERIOS`: critérios de aceite em campo próprio do Jira (texto, lista ou ADF).
+- `npm run hermes -- campos <STORY>`: lista os campos da story para achar o campo dos critérios.
+- Skill `story-revisada` no Antigravity: avaliar → gerar → revisar com o QA → simular → executar.
+- Story `PROJ-105` no mock, com critérios em campo próprio.
+
 ## [0.4.0] - 2026-12-08
 
 ### Adicionado

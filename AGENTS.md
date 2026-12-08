@@ -7,6 +7,7 @@ Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). A
 - `src/cli/index.js`: comandos `npm run …`.
 - `src/agentes/`: regras de QA, `DRY_RUN`, quando parar.
   - **Atena** (`atena/cenarios.js`): critérios de aceite → cenários Gherkin pt-BR. Modo regras: funções puras, sem rede. Modo IA (`gerarCenariosComIA`): recebe o cliente de IA injetado, valida a resposta e volta para as regras em qualquer falha.
+  - **Atena · feature** (`atena/feature.js`): lê o `.feature` revisado (fonte da verdade, ADR 0007) e grava nele as chaves dos casos novos, sem mexer no resto. Funções puras.
   - **Atena · critérios** (`atena/criterios.js`): qualidade dos critérios de aceite (termos vagos, sem resultado, limite sem número). Local, sem IA, funções puras.
   - **Hermes** (`hermes.js`): story, casos e resultados no Jira/Zephyr.
   - **Hefesto** (`hefesto.js`): execução no Jenkins e resultado de cada teste.

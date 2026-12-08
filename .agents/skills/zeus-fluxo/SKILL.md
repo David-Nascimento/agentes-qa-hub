@@ -19,6 +19,10 @@ Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zeph
 3. Confirme que `npm test` passa.
 4. Para não criar casos a partir de critérios vagos, use `ATENA_BLOQUEAR_VAGOS=true`. O Zeus para e deixa a avaliação em `saida/<CHAVE>/avaliacao-criterios.md`.
 
+## Com Jira real, prefira a skill `story-revisada`
+
+Ela gera, revisa o `.feature` com o QA e só então executa com `--feature`, sem criar casos a partir de cenários não revisados.
+
 ## Rodar
 
 ```
@@ -26,6 +30,8 @@ npm run zeus -- <CHAVE>
 ```
 
 Com parâmetros do job: `npm run zeus -- <CHAVE> --param AMBIENTE=des`.
+
+Com um `.feature` revisado: `npm run zeus -- <CHAVE> --feature saida/<CHAVE>/<CHAVE>.feature`. Cenário com tag `@PROJ-T…` reaproveita o caso; os outros viram casos novos.
 
 ## Depois de rodar
 

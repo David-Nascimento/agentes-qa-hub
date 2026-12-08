@@ -1,6 +1,7 @@
 // Hermes: agente do Jira e do Zephyr Scale. Lê a story, cria os casos de teste e grava o resultado de cada caso.
 // Decide o conteúdo dos casos e o DRY_RUN; as chamadas à API ficam em src/integracoes/jira-zephyr.js.
 import { criarClienteJira, STATUS_ZEPHYR as STATUS } from '../integracoes/jira-zephyr.js';
+import { criteriosDoCampo } from './atena/index.js';
 import { logger } from '../core/log.js';
 
 export function criarHermes(cfg) {
@@ -8,10 +9,31 @@ export function criarHermes(cfg) {
   const jira = criarClienteJira(cfg);
 
   async function lerStory(key) {
-    const d = await jira.lerIssue(key);
+    const campo = cfg.jira.campoCriterios;
+    const d = await jira.lerIssue(key, campo ? [campo] : []);
     const f = d.fields || {};
     log(`Story ${d.key}: ${f.summary}`);
-    return { key: d.key, titulo: f.summary || d.key, descricao: f.description || '', tipo: f.issuetype?.name };
+    const story = { key: d.key, titulo: f.summary || d.key, descricao: typeof f.description === 'string' ? f.description : '', tipo: f.issuetype?.name };
+    if (campo) {
+      story.criterios = criteriosDoCampo(f[campo]);
+      log(story.criterios.length ? `${story.criterios.length} critério(s) lidos do campo ${campo}` : `Campo ${campo} vazio ou inexistente nesta story`);
+    }
+    return story;
+  }
+
+  // Lista os campos preenchidos da story com o nome de exibição (para achar o id do campo de critérios)
+  async function listarCampos(key) {
+    const d = await jira.lerCampos(key);
+    const nomes = d.names || {};
+    const previa = v => {
+      const t = typeof v === 'string' ? v : JSON.stringify(v);
+      return t.replace(/\s+/g, ' ').slice(0, 60);
+    };
+    const campos = Object.entries(d.fields || {})
+      .filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length))
+      .map(([id, v]) => ({ id, nome: nomes[id] || id, previa: previa(v) }));
+    const provavel = c => /aceit|crit[ée]r|acceptance/i.test(c.nome);
+    return [...campos.filter(provavel), ...campos.filter(c => !provavel(c))];
   }
 
   async function criarCaso(cenario, storyKey) {
@@ -55,5 +77,5 @@ export function criarHermes(cfg) {
     return { status };
   }
 
-  return { lerStory, criarCasos, gravarResultado };
+  return { lerStory, listarCampos, criarCasos, gravarResultado };
 }

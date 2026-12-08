@@ -48,13 +48,27 @@ Trocar o Zephyr por outro gerenciador de testes, por exemplo, significa escrever
 | --- | --- | --- | --- |
 | 1 | Ler a story | Hermes | Não |
 | 2 | Avaliar os critérios de aceite | Atena | Não (local) |
-| 3 | Gerar cenários (regras ou IA) | Atena | Só envia à IA, se ligada, com dados mascarados |
-| 4 | Criar os casos de teste | Hermes | Sim (Zephyr), exceto com `DRY_RUN` |
+| 3 | Gerar cenários (regras ou IA), ou ler o `.feature` revisado (`--feature`) | Atena | Só envia à IA, se ligada, com dados mascarados |
+| 4 | Criar os casos de teste (só os que ainda não têm `@PROJ-T…`) | Hermes | Sim (Zephyr), exceto com `DRY_RUN` |
 | 5 | Executar a suíte | Hefesto | Sim (dispara build), exceto com `DRY_RUN` |
 | 6 | Gravar os resultados | Hermes | Sim (Zephyr), exceto com `DRY_RUN` |
 | 7 | Relatórios | Zeus | Não (`saida/`) |
 
 Com `ATENA_BLOQUEAR_VAGOS=true`, o fluxo para entre as etapas 2 e 4 se houver critério vago.
+
+## Fluxo revisado (recomendado com Jira real)
+
+```mermaid
+flowchart LR
+    A[atena avaliar] --> G[atena: rascunho .feature]
+    G --> R[QA + IDE revisam o .feature]
+    R --> D[zeus --feature com DRY_RUN]
+    D --> X[zeus --feature]
+    X --> F[.feature com as chaves dos casos]
+    F -. próxima execução reaproveita .-> X
+```
+
+O `.feature` revisado é a fonte da verdade (ADR 0007): o Zeus não gera nada de novo, cria só os casos que ainda não existem e escreve as chaves no próprio arquivo, preservando comentários e edições.
 
 ## Como o resultado volta para o caso certo
 

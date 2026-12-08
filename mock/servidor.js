@@ -110,7 +110,15 @@ export function criarMock({
     if (m && req.method === 'GET') {
       const key = decodeURIComponent(m[1]);
       const f = STORIES[key];
-      return f ? json(res, 200, { key, fields: f }) : json(res, 404, { errorMessages: [`Issue ${key} não existe`] });
+      if (!f) return json(res, 404, { errorMessages: [`Issue ${key} não existe`] });
+      // ?fields=a,b devolve só esses campos (como o Jira); ?expand=names traz o nome de exibição de cada campo
+      const pedidos = url.searchParams.get('fields')?.split(',');
+      const fields = pedidos ? Object.fromEntries(pedidos.filter(c => c in f).map(c => [c, f[c]])) : f;
+      const corpo = { key, fields };
+      if (url.searchParams.get('expand')?.includes('names')) {
+        corpo.names = { summary: 'Resumo', description: 'Descrição', issuetype: 'Tipo', status: 'Status', customfield_10500: 'Critérios de Aceitação' };
+      }
+      return json(res, 200, corpo);
     }
 
     // ---------------- Zephyr Scale (ATM) ----------------

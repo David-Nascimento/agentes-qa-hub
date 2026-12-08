@@ -12,7 +12,10 @@ export function criarClienteJira(cfg) {
   const http = criarCliente('Jira', cfg.jira.url, cfg.jira, cfg);
   const api = cfg.zephyr.api;
   return {
-    lerIssue: key => http(`/rest/api/2/issue/${encodeURIComponent(key)}?fields=summary,description,issuetype,status`),
+    lerIssue: (key, extras = []) =>
+      http(`/rest/api/2/issue/${encodeURIComponent(key)}?fields=${['summary', 'description', 'issuetype', 'status', ...extras].join(',')}`),
+    // todos os campos com o nome de exibição de cada um (para descobrir o id de um campo próprio)
+    lerCampos: key => http(`/rest/api/2/issue/${encodeURIComponent(key)}?expand=names`),
     criarCasoTeste: corpo => http(`${api}/testcase`, { method: 'POST', body: corpo }),
     gravarResultado: (ciclo, caso, corpo) =>
       http(`${api}/testrun/${encodeURIComponent(ciclo)}/testcase/${encodeURIComponent(caso)}/testresult`, {

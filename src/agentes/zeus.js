@@ -1,13 +1,15 @@
 // Zeus: orquestra o fluxo completo.
 //   Story (Jira) → Atena (cenários) → Hermes (casos no Zephyr) → Hefesto (Jenkins) → Hermes (resultados no ciclo)
 // Grava em saida/<STORY>/ o .feature, o relatório em JSON e um resumo em Markdown.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   avaliarCriterios,
-  extrairCriterios,
+  criteriosDaStory,
   gerarCenarios,
+  anotarFeature,
   gerarCenariosComIA,
+  lerFeature,
   montarFeature,
   relatorioAvaliacao,
 } from './atena/index.js';
@@ -65,7 +67,7 @@ export function resumoMarkdown(r) {
   return linhas.join('\n') + '\n';
 }
 
-export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {} } = {}) {
+export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null } = {}) {
   const log = logger('Zeus', cfg);
   const hermes = criarHermes(cfg);
   const hefesto = criarHefesto(cfg);
@@ -77,7 +79,7 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
 
   log('2/5 Atena avaliando os critérios e gerando cenários');
   const atena = logger('Atena', cfg);
-  const avaliacao = avaliarCriterios(extrairCriterios(story.descricao));
+  const avaliacao = avaliarCriterios(criteriosDaStory(story));
   await writeFile(join(pasta, 'avaliacao-criterios.md'), relatorioAvaliacao(story, avaliacao));
   if (!avaliacao.semCriterios) {
     atena(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.ok} ok · ${avaliacao.atencao} atenção · ${avaliacao.vagos} vago(s)`);
@@ -85,19 +87,49 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
       if (it.nota === 'vago') atena(`  ${i + 1}. vago: ${it.problemas.filter(p => p.gravidade === 'alta').map(p => p.detalhe).join('; ')}`);
     });
   }
-  if (cfg.bloquearVagos && avaliacao.vagos > 0) {
-    atena(`Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story. Detalhes em ${join(pasta, 'avaliacao-criterios.md')}`);
-    return { story: story.key, titulo: story.titulo, bloqueado: true, avaliacao, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [] };
+  let gerado;
+  let textoRevisado = null;
+  if (feature) {
+    // .feature revisado pelo QA ou pela IDE: é a fonte da verdade, nada é gerado de novo
+    textoRevisado = await readFile(feature, 'utf8');
+    gerado = lerFeature(textoRevisado, story.key);
+    if (gerado.storyDaFeature && gerado.storyDaFeature !== story.key) {
+      throw new Error(`Zeus: o arquivo ${feature} é da story ${gerado.storyDaFeature}, não da ${story.key}`);
+    }
+    gerado.avisos.forEach(a => atena(`aviso: ${a}`));
+    if (!gerado.cenarios.length) throw new Error(`Zeus: nenhum cenário válido em ${feature}`);
+    if (avaliacao.vagos > 0) atena('Critérios vagos na story; seguindo com os cenários revisados');
+    atena(`${gerado.cenarios.length} cenário(s) do arquivo revisado; ${gerado.cenarios.filter(c => c.chave).length} já com caso no Zephyr`);
+  } else {
+    if (cfg.bloquearVagos && avaliacao.vagos > 0) {
+      atena(`Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story. Detalhes em ${join(pasta, 'avaliacao-criterios.md')}`);
+      return { story: story.key, titulo: story.titulo, bloqueado: true, avaliacao, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [] };
+    }
+    const ia = criarIA(cfg);
+    gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
+    if (!gerado.cenarios.length) throw new Error(`Zeus: a story ${storyKey} não tem "Critérios de aceite" para virar cenário`);
+    atena(`${gerado.cenarios.length} cenário(s) por ${gerado.origem}; ${gerado.cenarios.filter(c => c.revisar).length} para revisar`);
   }
-  const ia = criarIA(cfg);
-  const gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
-  if (!gerado.cenarios.length) throw new Error(`Zeus: a story ${storyKey} não tem "Critérios de aceite" para virar cenário`);
-  atena(`${gerado.cenarios.length} cenário(s) por ${gerado.origem}; ${gerado.cenarios.filter(c => c.revisar).length} para revisar`);
 
-  log('3/5 Hermes criando os casos no Zephyr');
-  const chaves = await hermes.criarCasos(gerado.cenarios, story.key);
-  const feature = montarFeature(gerado, chaves);
-  await writeFile(join(pasta, `${storyKey}.feature`), feature);
+  // cenário que já tem caso (tag @PROJ-T12) reaproveita o caso: nada de duplicado no Zephyr
+  const existentes = Object.fromEntries(gerado.cenarios.filter(c => c.chave).map(c => [c.id, c.chave]));
+  const novos = gerado.cenarios.filter(c => !c.chave);
+  log(`3/5 Hermes criando os casos no Zephyr (${novos.length} novo(s), ${Object.keys(existentes).length} reaproveitado(s))`);
+  const criadas = novos.length ? await hermes.criarCasos(novos, story.key) : {};
+  const chaves = { ...existentes, ...criadas };
+  if (textoRevisado !== null) {
+    const anotado = anotarFeature(textoRevisado, gerado.cenarios, criadas);
+    if (cfg.dryRun) {
+      // chaves simuladas não podem ir para o arquivo revisado
+      await writeFile(join(pasta, `${storyKey}.dry-run.feature`), anotado);
+    } else {
+      await writeFile(feature, anotado);
+      if (join(pasta, `${storyKey}.feature`) !== join(feature)) await writeFile(join(pasta, `${storyKey}.feature`), anotado);
+      if (novos.length) log(`Chaves dos casos novos gravadas em ${feature}`);
+    }
+  } else {
+    await writeFile(join(pasta, `${storyKey}.feature`), montarFeature(gerado, chaves));
+  }
 
   log(`4/5 Hefesto executando ${cfg.jenkins.job}`);
   const build = await hefesto.executar(cfg.jenkins.job, params);
@@ -118,7 +150,7 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
     story: story.key,
     titulo: story.titulo,
     ciclo: cfg.zephyr.cycle,
-    cenariosPor: gerado.origem,
+    cenariosPor: textoRevisado !== null ? `revisado:${feature}` : gerado.origem,
     qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
     build: build.simulado ? null : { job: build.job, numero: build.numero, resultado: build.resultado, url: build.url },
     totais,

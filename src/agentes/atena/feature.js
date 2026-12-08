@@ -1,0 +1,114 @@
+// Atena · leitura de um .feature revisado (pelo QA ou pelo agente da IDE, como o Antigravity).
+// O arquivo revisado passa a ser a fonte da verdade: o Zeus executa o que está nele em vez de gerar de novo.
+// Funções puras.
+
+const CENARIO = /^\s*(?:Cen[áa]rio|Exemplo|Scenario):\s*(.+?)\s*$/i;
+const ESQUEMA = /^\s*(?:Esquema do Cen[áa]rio|Delinea[çc][ãa]o do Cen[áa]rio|Scenario Outline|Scenario Template):\s*(.+?)\s*$/i;
+const FUNC = /^\s*(?:Funcionalidade|Caracter[íi]stica|Feature):\s*(.+?)\s*$/i;
+const PASSO = /^\s*(Dad[oa]s?|Quando|Ent[ãa]o|E|Mas|Given|When|Then|And|But|\*)\s+\S/;
+const EXEMPLOS = /^\s*(?:Exemplos|Cen[áa]rios|Examples):/i;
+const BLOCO = /^\s*(?:Contexto|Cen[áa]rio de Fundo|Background|Regra|Rule):/i;
+const CHAVE_CASO = /^@([A-Z][A-Z0-9_]*-T\d+)$/;
+
+export function lerFeature(texto, storyKey) {
+  const linhas = String(texto).replace(/\r\n/g, '\n').split('\n');
+  const cenarios = [];
+  const avisos = [];
+  let titulo = '';
+  let tagsPendentes = [];
+  let linhaTags = -1;
+  let atual = null;
+  let tagsDaFeature = [];
+
+  const fechar = () => {
+    if (!atual) return;
+    if (!atual.passos.length) avisos.push(`Cenário "${atual.nome}" sem passos: ignorado`);
+    else cenarios.push(atual);
+    atual = null;
+  };
+
+  linhas.forEach((linha, i) => {
+    const t = linha.trim();
+    if (!t || t.startsWith('#')) return;
+    if (t.startsWith('@')) {
+      if (linhaTags === -1 || i !== linhaTags + 1 || !tagsPendentes.length) {
+        tagsPendentes = [];
+      }
+      tagsPendentes.push(...t.split(/\s+/).filter(x => x.startsWith('@')));
+      linhaTags = i;
+      return;
+    }
+    let m;
+    if ((m = t.match(FUNC))) {
+      titulo = m[1];
+      tagsDaFeature = tagsPendentes;
+      tagsPendentes = [];
+      linhaTags = -1;
+      return;
+    }
+    if ((m = t.match(ESQUEMA))) {
+      fechar();
+      avisos.push(`Esquema do Cenário "${m[1]}" não é suportado: separe em cenários simples`);
+      tagsPendentes = [];
+      linhaTags = -1;
+      atual = null;
+      return;
+    }
+    if ((m = t.match(CENARIO))) {
+      fechar();
+      const tags = tagsPendentes;
+      const chave = tags.map(x => x.match(CHAVE_CASO)?.[1]).find(Boolean) || null;
+      const nome = chave && m[1].startsWith(chave) ? m[1].slice(chave.length).trim() : m[1];
+      const tipo = tags.includes('@negativo') ? 'negativo' : tags.includes('@borda') ? 'borda' : 'positivo';
+      const idTag = tags.find(x => x.startsWith(`@${storyKey}-`));
+      atual = {
+        id: idTag ? idTag.slice(1) : null,
+        chave,
+        nome,
+        tipo,
+        passos: [],
+        criterio: '(cenário revisado)',
+        revisar: false,
+        origem: 'revisado',
+        linhaCenario: i,
+        linhaTags: tagsPendentes.length ? linhaTags : -1,
+      };
+      tagsPendentes = [];
+      linhaTags = -1;
+      return;
+    }
+    if (BLOCO.test(t) || EXEMPLOS.test(t)) {
+      fechar();
+      return;
+    }
+    if (atual && PASSO.test(t)) atual.passos.push(t);
+  });
+  fechar();
+
+  // id estável para cenários novos que o revisor incluiu sem tag
+  let n = 0;
+  for (const c of cenarios) if (!c.id) c.id = `${storyKey}-RV${String(++n).padStart(2, '0')}`;
+
+  const storyDaFeature = tagsDaFeature.map(x => x.slice(1)).find(x => /^[A-Z][A-Z0-9_]*-\d+$/.test(x));
+  return { story: storyKey, storyDaFeature: storyDaFeature || null, titulo, cenarios, avisos, origem: 'revisado' };
+}
+
+// Escreve as chaves dos casos recém-criados no próprio arquivo revisado, sem mexer no resto.
+// Assim a próxima execução reaproveita os casos em vez de criar duplicados.
+export function anotarFeature(texto, cenarios, chaves) {
+  const fimDeLinha = String(texto).includes('\r\n') ? '\r\n' : '\n';
+  const linhas = String(texto).replace(/\r\n/g, '\n').split('\n');
+  // de baixo para cima, para os índices continuarem válidos ao inserir linhas
+  for (const c of [...cenarios].sort((a, b) => b.linhaCenario - a.linhaCenario)) {
+    const chave = chaves[c.id];
+    if (!chave || c.chave) continue;
+    linhas[c.linhaCenario] = linhas[c.linhaCenario].replace(/(:\s*)(.+)$/, `$1${chave} $2`);
+    if (c.linhaTags >= 0) {
+      linhas[c.linhaTags] = linhas[c.linhaTags].replace(/^(\s*)/, `$1@${chave} `);
+    } else {
+      const recuo = linhas[c.linhaCenario].match(/^\s*/)[0];
+      linhas.splice(c.linhaCenario, 0, `${recuo}@${chave} @${c.id}`);
+    }
+  }
+  return linhas.join(fimDeLinha);
+}

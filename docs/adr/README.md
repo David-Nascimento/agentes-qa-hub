@@ -10,3 +10,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0004](0004-ia-desligada-por-padrao.md) | IA opcional, desligada por padrão e com plano B | Aceito |
 | [0005](0005-avaliar-criterios-antes-dos-cenarios.md) | Avaliar os critérios de aceite antes de gerar cenários | Aceito |
 | [0006](0006-camadas-agentes-integracoes-core.md) | Camadas agentes / integrações / core | Aceito |
+| [0007](0007-feature-revisado-como-fonte-da-verdade.md) | O `.feature` revisado é a fonte da verdade | Aceito |

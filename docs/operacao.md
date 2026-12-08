@@ -8,10 +8,12 @@
 | `npm run atena -- avaliar <STORY>` | Avalia a qualidade dos critérios de aceite | Não |
 | `npm run atena -- <STORY>` | Avalia e gera o `.feature` | Não |
 | `npm run hermes -- story <STORY>` | Lê a story | Não |
+| `npm run hermes -- campos <STORY>` | Lista os campos da story (acha o campo dos critérios) | Não |
 | `npm run hermes -- resultado <CASO> <pass\|fail\|blocked> [CICLO]` | Grava um resultado | Sim |
 | `npm run hefesto -- jobs` | Lista os jobs do Jenkins | Não |
 | `npm run hefesto -- [JOB] [--param K=V]` | Roda um job e mostra os resultados | Sim (dispara build) |
-| `npm run zeus -- <STORY> [--param K=V]` | Fluxo completo | Sim, exceto com `DRY_RUN=true` |
+| `npm run zeus -- <STORY> [--param K=V]` | Fluxo completo, gerando os cenários | Sim, exceto com `DRY_RUN=true` |
+| `npm run zeus -- <STORY> --feature <arquivo>` | Fluxo completo com o `.feature` revisado | Sim, exceto com `DRY_RUN=true` |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
 | `npm run check` | Sintaxe + varredura de segredos | Não |
 
@@ -27,6 +29,7 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `<STORY>.feature` | Cenários com as chaves dos casos, tags de tipo e avisos de revisão |
 | `resumo.md` | Tabela de resultados para colar no Jira ou no PR |
 | `relatorio.json` | Mesmo resultado em JSON, para outras ferramentas |
+| `<STORY>.dry-run.feature` | Com `--feature` e `DRY_RUN=true`: como o arquivo revisado ficaria, sem tocar nele |
 
 ## Problemas comuns
 
@@ -37,7 +40,8 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | HTTP 401 | Token inválido ou tipo de autenticação errado | PAT do Data Center: `JIRA_AUTH=bearer`. Usuário + token: `basic` |
 | HTTP 404 na story | Chave errada ou sem permissão | Confira a chave e o acesso ao projeto |
 | HTTP 404 em `/rest/atm/1.0` | API do Zephyr em outro caminho | Ajuste `ZEPHYR_API_PATH` |
-| "não tem Critérios de aceite" | Story sem a seção | Inclua a seção na story |
+| "não tem Critérios de aceite" | Story sem a seção, ou critérios num campo próprio | Inclua a seção na story, ou configure `JIRA_CAMPO_CRITERIOS` (`npm run hermes -- campos <STORY>`) |
+| Casos duplicados no Zephyr | `zeus` rodado sem `--feature` depois da revisão, ou tags `@PROJ-T…` apagadas | Rode sempre com `--feature` e mantenha as tags |
 
 ### Jenkins
 

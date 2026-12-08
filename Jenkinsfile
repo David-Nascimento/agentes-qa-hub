@@ -20,6 +20,8 @@ pipeline {
 
   parameters {
     string(name: 'STORY', defaultValue: '', description: 'Chave da story (ex.: PROJ-101). Vazio = só testes do projeto.')
+    string(name: 'FEATURE', defaultValue: '', description: '.feature revisado no repositório (ex.: features/PROJ-101.feature). Vazio = a Atena gera os cenários.')
+    string(name: 'JIRA_CAMPO_CRITERIOS', defaultValue: '', description: 'Id do campo próprio dos critérios de aceite (ex.: customfield_10500)')
     booleanParam(name: 'DRY_RUN', defaultValue: true, description: 'Lê e simula: não cria casos, não dispara build, não grava resultado.')
     booleanParam(name: 'ATENA_BLOQUEAR_VAGOS', defaultValue: false, description: 'Para antes de criar casos se houver critério de aceite vago.')
     string(name: 'JIRA_URL', defaultValue: '', description: 'URL do Jira (https://...)')
@@ -37,6 +39,7 @@ pipeline {
     JIRA_URL = "${params.JIRA_URL}"
     JIRA_PROJECT = "${params.JIRA_PROJECT}"
     ZEPHYR_CYCLE = "${params.ZEPHYR_CYCLE}"
+    JIRA_CAMPO_CRITERIOS = "${params.JIRA_CAMPO_CRITERIOS}"
     JENKINS_URL = "${params.JENKINS_API_URL}"
     JENKINS_JOB = "${params.JENKINS_JOB}"
     JENKINS_PARAMS = "${params.JENKINS_PARAMS}"
@@ -62,10 +65,10 @@ pipeline {
           script {
             if (params.IA_PROVIDER) {
               withCredentials([string(credentialsId: 'agentes-ia-key', variable: 'IA_API_KEY')]) {
-                sh 'node src/cli/index.js zeus "$STORY"'
+                sh 'node src/cli/index.js zeus "$STORY" ${FEATURE:+--feature "$FEATURE"}'
               }
             } else {
-              sh 'node src/cli/index.js zeus "$STORY"'
+              sh 'node src/cli/index.js zeus "$STORY" ${FEATURE:+--feature "$FEATURE"}'
             }
           }
         }

@@ -11,6 +11,7 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | `JIRA_USER` | com `basic` | — | Usuário do Jira |
 | `JIRA_TOKEN` | sim | — | PAT ou token de API |
 | `JIRA_PROJECT` | sim | `PROJ` | Chave do projeto onde os casos são criados |
+| `JIRA_CAMPO_CRITERIOS` | não | vazio | Id do campo próprio com os critérios de aceite (ex.: `customfield_10500`). Vazio = seção "Critérios de aceite" da descrição. Descubra com `npm run hermes -- campos <STORY>` |
 | `ZEPHYR_CYCLE` | para gravar | — | Ciclo (testrun) que recebe os resultados |
 | `ZEPHYR_API_PATH` | não | `/rest/atm/1.0` | Caminho da API ATM do Zephyr Scale Server/DC |
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { carregarConfig } from '../core/config.js';
 import {
   avaliarCriterios,
-  extrairCriterios,
+  criteriosDaStory,
   gerarCenarios,
   gerarCenariosComIA,
   montarFeature,
@@ -22,10 +22,12 @@ Uso:
   npm run atena   -- <STORY>                 gera os cenários da story (não cria nada no Jira)
   npm run atena   -- avaliar <STORY>         avalia a qualidade dos critérios de aceite
   npm run hermes  -- story <STORY>           lê a story no Jira
+  npm run hermes  -- campos <STORY>          lista os campos da story (acha o id do campo de critérios)
   npm run hermes  -- resultado <CASO> <pass|fail|blocked> [ciclo]
   npm run hefesto -- [JOB] [--param CHAVE=VALOR ...]
   npm run hefesto -- jobs                    lista os jobs do Jenkins (nome para o JENKINS_JOB)
   npm run zeus    -- <STORY> [--param CHAVE=VALOR ...]   fluxo completo
+  npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
 
 Exemplo com o mock:  npm run mock   (em outro terminal)  →  npm run zeus -- PROJ-101
 `;
@@ -33,18 +35,21 @@ Exemplo com o mock:  npm run mock   (em outro terminal)  →  npm run zeus -- PR
 function separar(args) {
   const params = {};
   const resto = [];
+  let feature = null;
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--param' && args[i + 1]?.includes('=')) {
+    if (args[i] === '--feature' && args[i + 1]) {
+      feature = args[++i];
+    } else if (args[i] === '--param' && args[i + 1]?.includes('=')) {
       const [k, ...v] = args[++i].split('=');
       params[k] = v.join('=');
     } else resto.push(args[i]);
   }
-  return { params, resto };
+  return { params, resto, feature };
 }
 
 async function main() {
   const [agente, ...args] = process.argv.slice(2);
-  const { params, resto } = separar(args);
+  const { params, resto, feature } = separar(args);
   if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
   const cfg = carregarConfig();
 
@@ -54,7 +59,7 @@ async function main() {
       const chave = avaliarSo ? resto[1] : resto[0];
       if (!chave) throw new Error('Informe a story. Ex.: npm run atena -- PROJ-101');
       const story = await criarHermes(cfg).lerStory(chave);
-      const avaliacao = avaliarCriterios(extrairCriterios(story.descricao));
+      const avaliacao = avaliarCriterios(criteriosDaStory(story));
       const relatorio = relatorioAvaliacao(story, avaliacao);
       await mkdir(join('saida', story.key), { recursive: true });
       await writeFile(join('saida', story.key, 'avaliacao-criterios.md'), relatorio);
@@ -67,17 +72,21 @@ async function main() {
       console.log(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.vagos} vago(s) (detalhes em saida/${story.key}/avaliacao-criterios.md)`);
       const ia = criarIA(cfg);
       const gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: logger('Atena', cfg) }) : gerarCenarios(story);
-      const feature = montarFeature(gerado);
+      const textoFeature = montarFeature(gerado);
       const pasta = join('saida', story.key);
       await mkdir(pasta, { recursive: true });
-      await writeFile(join(pasta, `${story.key}.feature`), feature);
-      console.log('\n' + feature);
+      await writeFile(join(pasta, `${story.key}.feature`), textoFeature);
+      console.log('\n' + textoFeature);
       console.log(`Salvo em ${join(pasta, `${story.key}.feature`)}`);
       break;
     }
     case 'hermes': {
       const hermes = criarHermes(cfg);
       if (resto[0] === 'story' && resto[1]) console.log(await hermes.lerStory(resto[1]));
+      else if (resto[0] === 'campos' && resto[1]) {
+        console.table(await hermes.listarCampos(resto[1]));
+        console.log('Campo de critérios de aceite? Coloque o id em JIRA_CAMPO_CRITERIOS no .env.');
+      }
       else if (resto[0] === 'resultado' && resto[1] && resto[2])
         await hermes.gravarResultado(resto[1], { status: resto[2] }, { ciclo: resto[3] || cfg.zephyr.cycle });
       else console.log(AJUDA);
@@ -102,7 +111,7 @@ async function main() {
     }
     case 'zeus': {
       if (!resto[0]) throw new Error('Informe a story. Ex.: npm run zeus -- PROJ-101');
-      const r = await executarFluxo(cfg, resto[0], { params });
+      const r = await executarFluxo(cfg, resto[0], { params, feature });
       if (r.bloqueado || r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
       break;
     }
