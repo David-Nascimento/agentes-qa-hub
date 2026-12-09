@@ -2,6 +2,16 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.17.0] - 2026-12-09
+
+### Adicionado
+- **O Argos acompanha qualquer pipeline do Jenkins**, sem lista fixa: com `ARGOS_JENKINS_JOBS` vazio (ou `*`), ele descobre todos os jobs a cada rodada, inclusive os de pastas, e avisa "job novo, passo a vigiar".
+- Alertas de acompanhamento: **"#N começou"** (com o tempo que costuma levar) e **"#N terminou SUCCESS em 62,0 s"**. Enquanto algo roda, a próxima rodada vem em `ARGOS_INTERVALO_RODANDO_S` (padrão 15 s), e não em minutos.
+- No painel, o Argos anuncia o começo e o fim de cada build.
+
+### Alterado
+- Cancelado sai como "terminou" (informação), ainda sem contar como falha.
+
 ## [0.16.0] - 2026-12-09
 
 ### Adicionado

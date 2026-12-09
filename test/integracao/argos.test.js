@@ -107,3 +107,18 @@ test('vigiar sem nada configurado explica o que falta', async () => {
     e => /nada para vigiar/.test(e.message) && /ARGOS_JENKINS_JOBS.*ARGOS_GITHUB_REPOS.*ARGOS_CICLOS/.test(e.acao)
   );
 });
+
+test('sem ARGOS_JENKINS_JOBS, o Argos vigia todos os jobs do Jenkins (pastas inclusive) e avisa job novo', async () => {
+  const cfg = carregarConfig({ JIRA_URL: base, JIRA_TOKEN: 'tok-jira-123', JENKINS_URL: base, JENKINS_USER: 'a', JENKINS_TOKEN: 'tok-jenkins-456', JENKINS_JOB: 'karate-api-tests', ARGOS_PASTA: pasta });
+  assert.deepEqual(cfg.argos.jobs, ['*']);
+  const escritas = mock.estado().escritas;
+  const r1 = await rodada(cfg, estadoVazio(), silencio);
+  assert.equal(mock.estado().escritas, escritas);
+  assert.deepEqual(r1.estado.jobs, ['karate-api-framework', 'qa/ruby-e2e']);
+  assert.ok(r1.estado.pipelines['jenkins:qa/ruby-e2e']);
+  assert.ok(!r1.alertas.some(a => a.tipo === 'job_novo')); // a primeira rodada só conhece os jobs
+  // na rodada seguinte, um job criado depois aparece sozinho
+  r1.estado.jobs = ['karate-api-framework'];
+  const r2 = await rodada(cfg, r1.estado, silencio);
+  assert.deepEqual(r2.alertas.filter(a => a.tipo === 'job_novo').map(a => a.msg), ['Jenkins qa/ruby-e2e: job novo, passo a vigiar']);
+});

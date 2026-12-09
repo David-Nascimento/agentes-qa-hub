@@ -16,6 +16,9 @@ Ele **só lê** (só `GET`, ADR 0010). Não dispara build, não grava no Jira e 
 
 | Alerta | Quando |
 | --- | --- |
+| Pipeline começou | Um build novo está rodando. Enquanto algo roda, a próxima rodada vem em `ARGOS_INTERVALO_RODANDO_S` (padrão 15 s), e não em minutos: dá para acompanhar a execução até o fim |
+| Pipeline terminou | Um build novo terminou sem falha (`SUCCESS`, ou cancelado como informação), com o tempo que levou |
+| Job novo | Com `ARGOS_JENKINS_JOBS` vazio (ou `*`), o Argos vigia **todos** os jobs do Jenkins, inclusive os de pastas, e avisa quando aparece um novo |
 | Pipeline falhou | Algum build (ou execução) **desde a última rodada** terminou `FAILURE`, `UNSTABLE`, `failure` ou `timed_out`. Vem com o porquê: o cenário que falhou e a mensagem, a linha de erro do log ou o job e o passo do GitHub. Várias falhas viram um alerta só |
 | Pipeline travada | Está rodando há mais de 3× a média (e pelo menos 10 min); avisa uma vez por build |
 | Pipeline voltou | Passou de novo depois de uma falha |
@@ -24,7 +27,7 @@ Ele **só lê** (só `GET`, ADR 0010). Não dispara build, não grava no Jira e 
 | Cenário instável | Nos últimos 6 resultados, alternou entre passar e falhar 2 vezes ou mais (*flaky*) |
 | Fonte sem resposta | Não conseguiu ler um job, repositório ou ciclo; avisa quando volta e diz o que fazer uma vez só (ex.: renovar o `GITHUB_TOKEN`, subir o mock) |
 
-Cancelado, pulado ou neutro (`ABORTED`, `cancelled`, `skipped`) não é falha: não gera alerta e fica fora do % de sucesso. Um cenário do Zephyr aparece com o título que o Jenkins conhece (`PROJ-T903 Conta bloqueada`).
+Cancelado, pulado ou neutro (`ABORTED`, `cancelled`, `skipped`) não é falha: sai só como "terminou" e fica fora do % de sucesso. Um cenário do Zephyr aparece com o título que o Jenkins conhece (`PROJ-T903 Conta bloqueada`).
 
 Cada alerta aparece **uma vez**: o Argos lembra o que já viu (`saida/argos/estado.json`). Na primeira rodada ele registra todo o histórico e só avisa do que está quebrado agora.
 
@@ -34,10 +37,11 @@ No `.env` (os tokens do Jira e do Jenkins são os mesmos dos outros agentes):
 
 ```ini
 # o que vigiar (listas separadas por vírgula)
-ARGOS_JENKINS_JOBS=karate-api-tests,qa/ruby-e2e     # vazio = usa o JENKINS_JOB
+ARGOS_JENKINS_JOBS=                                  # vazio ou * = todos os jobs do Jenkins (os novos entram sozinhos); ou uma lista: karate-api-tests,qa/ruby-e2e
 ARGOS_GITHUB_REPOS=David-Nascimento/agentes-qa-hub,David-Nascimento/karate-api-framework
 ARGOS_CICLOS=PROJ-C1                                 # vazio = usa o ZEPHYR_CYCLE
 ARGOS_INTERVALO_MIN=5
+ARGOS_INTERVALO_RODANDO_S=15                         # enquanto um build roda, olha de novo a cada 15 s
 
 # GitHub: branch acompanhada (vazio = a padrão de cada repositório; * = todas). PRs ficam sempre de fora.
 ARGOS_GITHUB_BRANCH=

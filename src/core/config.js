@@ -58,7 +58,10 @@ export function carregarConfig(e = env) {
     // Argos: monitor contínuo, só leitura. Listas separadas por vírgula.
     argos: {
       intervaloMin: Math.max(1, num(e.ARGOS_INTERVALO_MIN, 5)),
-      jobs: lista(e.ARGOS_JENKINS_JOBS).length ? lista(e.ARGOS_JENKINS_JOBS) : lista(e.JENKINS_JOB),
+      // vazio com JENKINS_URL definido = todos os jobs (* descobre os jobs a cada rodada, inclusive os novos e os de pastas)
+      jobs: lista(e.ARGOS_JENKINS_JOBS).length ? lista(e.ARGOS_JENKINS_JOBS) : (e.JENKINS_URL ? ['*'] : lista(e.JENKINS_JOB)),
+      // enquanto um build roda, a próxima rodada vem mais cedo (s): dá para acompanhar a execução
+      intervaloRodandoS: Math.max(5, num(e.ARGOS_INTERVALO_RODANDO_S, 15)),
       repos: lista(e.ARGOS_GITHUB_REPOS),
       ciclos: lista(e.ARGOS_CICLOS).length ? lista(e.ARGOS_CICLOS) : lista(e.ZEPHYR_CYCLE),
       builds: Math.min(50, Math.max(3, num(e.ARGOS_BUILDS, 10))),

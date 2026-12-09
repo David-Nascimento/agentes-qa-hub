@@ -90,6 +90,11 @@ export function analisarPipeline(chave, rotulo, execucoes, anterior, fator, { ag
     }
   }
 
+  // começou: um build novo está rodando (avisa uma vez por execução)
+  if (rodando && anterior?.rodando !== rodando.numero && !(anterior?.numero >= rodando.numero) && resumo.travadaAvisada !== rodando.numero) {
+    alertas.push({ nivel: 'info', tipo: 'pipeline_comecou', chave, numero: rodando.numero, msg: `${rotulo} #${rodando.numero} começou${resumo.mediaS ? ` (costuma levar ${formatarDuracao(resumo.mediaS)})` : ''}` });
+  }
+
   const visto = anterior?.numero;
   const novas = !ultima ? [] : visto == null ? [ultima] : concluidas.filter(e => e.numero > visto).reverse(); // mais antiga primeiro
   if (!novas.length) return { resumo, alertas, novas };
@@ -106,6 +111,11 @@ export function analisarPipeline(chave, rotulo, execucoes, anterior, fator, { ag
   const antesDaUltima = novas.length > 1 ? novas.at(-2).resultado : anterior?.resultado;
   if (SUCESSOS.has(ultima.resultado) && FALHAS.has(antesDaUltima)) {
     alertas.push({ nivel: 'ok', tipo: 'pipeline_voltou', chave, msg: `${rotulo} #${ultima.numero} voltou a passar` });
+  } else if (visto != null) {
+    // terminou sem falha: fecha o "começou" de cada execução nova (a falha já tem o alerta dela)
+    for (const e of novas.filter(x => !FALHAS.has(x.resultado))) {
+      alertas.push({ nivel: SUCESSOS.has(e.resultado) ? 'ok' : 'info', tipo: 'pipeline_terminou', chave, numero: e.numero, msg: `${rotulo} #${e.numero} terminou ${e.resultado || 'sem resultado'}${e.duracaoS ? ` em ${formatarDuracao(e.duracaoS)}` : ''}` });
+    }
   }
   if (SUCESSOS.has(ultima.resultado)) {
     const d = avaliarDuracao(sucessosAntes, ultima.duracaoS, fator, 10);
@@ -211,7 +221,18 @@ export async function rodada(cfg, estado = estadoVazio(), clientes = {}) {
     }
   }
 
-  for (const job of cfg.argos.jobs) {
+  // * = todos os jobs do Jenkins, descobertos a cada rodada (um job novo entra sozinho)
+  let jobs = cfg.argos.jobs.filter(j => j !== '*');
+  if (cfg.argos.jobs.includes('*')) {
+    await fonte('Jenkins (lista de jobs)', async () => {
+      const achados = (await jenkins.listarJobs()).map(j => j.job);
+      const conhecidos = estado.jobs || null;
+      if (conhecidos) for (const j of achados.filter(x => !conhecidos.includes(x))) alertas.push({ nivel: 'info', tipo: 'job_novo', chave: `jenkins:${j}`, msg: `Jenkins ${j}: job novo, passo a vigiar` });
+      estado.jobs = achados;
+    });
+    jobs = [...new Set([...jobs, ...(estado.jobs || [])])];
+  }
+  for (const job of jobs) {
     await fonte(`jenkins:${job}`, async () => {
       const lista = await jenkins.ultimosBuilds(job, builds);
       const chave = `jenkins:${job}`;
@@ -321,7 +342,7 @@ export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => fa
   if (!jobs.length && !repos.length && !ciclos.length) {
     throw erroCom('Argos: nada para vigiar', 'configuracao', 'Defina ARGOS_JENKINS_JOBS (ou JENKINS_JOB), ARGOS_GITHUB_REPOS e/ou ARGOS_CICLOS (ou ZEPHYR_CYCLE) no .env.');
   }
-  log(`Vigiando ${jobs.length} job(s) do Jenkins, ${repos.length} repositório(s) do GitHub e ${ciclos.length} ciclo(s) do Zephyr${uma ? '' : `, a cada ${intervaloMin} min`} (só leitura)`);
+  log(`Vigiando ${jobs.includes('*') ? 'todos os jobs' : `${jobs.length} job(s)`} do Jenkins, ${repos.length} repositório(s) do GitHub e ${ciclos.length} ciclo(s) do Zephyr${uma ? '' : `, a cada ${intervaloMin} min`} (só leitura)`);
   let estado = await carregarEstado(pasta);
   let ultimo;
   do {
@@ -329,7 +350,10 @@ export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => fa
     const r = await rodada(cfg, estado, { ...clientes, log });
     estado = r.estado;
     await salvar(pasta, estado, r.alertas);
-    const proxima = uma ? null : new Date(Date.now() + intervaloMin * 60000).toISOString();
+    // algo rodando: volta em intervaloRodandoS para acompanhar a execução até o fim
+    const rodandoAgora = Object.values(estado.pipelines).some(p => p.rodando != null);
+    const esperaMs = rodandoAgora ? (cfg.argos.intervaloRodandoS || 15) * 1000 : intervaloMin * 60000;
+    const proxima = uma ? null : new Date(Date.now() + esperaMs).toISOString();
     for (const a of r.alertas) emitir(cfg, { agente: 'Argos', tipo: 'alerta', nivel: a.nivel, categoria: a.tipo, msg: a.msg });
     emitir(cfg, eventoResumo(estado, r.alertas, proxima));
     const pipes = Object.values(estado.pipelines);
@@ -337,7 +361,7 @@ export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => fa
     ultimo = r;
     if (uma) break;
     // espera em passos curtos para Ctrl+C e parar() responderem rápido
-    const fim = Date.now() + intervaloMin * 60000;
+    const fim = Date.now() + esperaMs;
     while (Date.now() < fim && !parar()) await sleep(Math.min(1000, fim - Date.now()));
   } while (!parar());
   return ultimo;

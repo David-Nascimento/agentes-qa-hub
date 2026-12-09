@@ -901,8 +901,8 @@ async function cena(e, r) {
       break;
     }
     case 'alerta': {
-      const tipoFala = e.nivel === 'erro' ? 'erro' : e.nivel === 'ok' ? 'ok' : 'alerta';
-      if (e.nivel === 'ok' || !tem('Argos')) { await r.falar('Argos', e.msg, tipoFala, 1500); break; }
+      const tipoFala = e.nivel === 'erro' ? 'erro' : e.nivel === 'ok' ? 'ok' : e.nivel === 'info' ? 'fala' : 'alerta';
+      if (e.nivel === 'ok' || e.nivel === 'info' || !tem('Argos')) { await r.falar('Argos', e.msg, tipoFala, 1500); break; }
       // quem precisa saber: build do Jenkins → Hefesto; cenário → Atena; GitHub e fontes → Zeus
       const para = /^Jenkins/.test(e.msg || '') && tem('Hefesto') ? 'Hefesto' : /^cenario/.test(e.categoria || '') && tem('Atena') ? 'Atena' : 'Zeus';
       const resposta = { Hefesto: 'Vou investigar o build', Atena: 'Vou revisar esse cenário', Zeus: 'Anotado, aviso o time' }[para];

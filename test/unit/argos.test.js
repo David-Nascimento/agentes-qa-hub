@@ -35,9 +35,22 @@ test('analisarPipeline: falhou, voltou, lenta e sem repetir alerta do mesmo buil
   assert.equal(analisarPipeline('j', 'Jenkins x', [build(5, 'UNSTABLE', 120), ...historico], r.resumo, 1.5).alertas.length, 0);
   // voltou a passar, mas demorou demais
   r = analisarPipeline('j', 'Jenkins x', [build(7, null, 0, true), build(6, 'SUCCESS', 400), build(5, 'UNSTABLE', 120), ...historico], r.resumo, 1.5);
-  assert.deepEqual(r.alertas.map(a => a.tipo), ['pipeline_voltou', 'pipeline_lenta']);
+  assert.deepEqual(r.alertas.map(a => a.tipo), ['pipeline_comecou', 'pipeline_voltou', 'pipeline_lenta']);
   assert.equal(r.resumo.rodando, 7);
-  assert.match(r.alertas[1].msg, /6,7 min/);
+  assert.match(r.alertas[0].msg, /#7 começou/);
+  assert.match(r.alertas[2].msg, /6,7 min/);
+  // o mesmo #7 ainda rodando na rodada seguinte: não repete o "começou"
+  assert.equal(analisarPipeline('j', 'Jenkins x', [build(7, null, 0, true), build(6, 'SUCCESS', 400), build(5, 'UNSTABLE', 120), ...historico], r.resumo, 1.5).alertas.length, 0);
+});
+
+test('analisarPipeline: acompanha a execução — começou, depois terminou, sem repetir', () => {
+  const b = (n, r, d = 100, rodando = false) => ({ numero: n, resultado: r, duracaoS: d, rodando });
+  let r = analisarPipeline('j', 'Jenkins minha-pipe', [b(3, null, 0, true), b(2, 'SUCCESS', 60)], { numero: 2, resultado: 'SUCCESS' }, 1.5);
+  assert.deepEqual(r.alertas.map(a => a.tipo), ['pipeline_comecou']);
+  assert.match(r.alertas[0].msg, /^Jenkins minha-pipe #3 começou/);
+  r = analisarPipeline('j', 'Jenkins minha-pipe', [b(3, 'SUCCESS', 62), b(2, 'SUCCESS', 60)], r.resumo, 1.5);
+  assert.deepEqual(r.alertas.map(a => [a.tipo, a.nivel]), [['pipeline_terminou', 'ok']]);
+  assert.match(r.alertas[0].msg, /#3 terminou SUCCESS em 62,0 s/);
 });
 
 test('registrarCenarios: histórico, lento, instável avisado uma vez e primeira rodada silenciosa', () => {
@@ -69,7 +82,8 @@ test('analisarPipeline: vê todas as execuções desde a última rodada, não s�
 test('analisarPipeline: cancelado não é falha nem entra no % de sucesso; média só dos que passaram', () => {
   const b = (n, r, d) => ({ numero: n, resultado: r, duracaoS: d });
   const r = analisarPipeline('g', 'GitHub ci', [b(4, 'cancelled', 5), b(3, 'success', 100), b(2, 'failure', 10), b(1, 'success', 100)], { numero: 3, resultado: 'success' }, 1.5);
-  assert.equal(r.alertas.length, 0);
+  assert.deepEqual(r.alertas.map(a => [a.tipo, a.nivel]), [['pipeline_terminou', 'info']]); // avisa que terminou, mas não é falha
+  assert.match(r.alertas[0].msg, /#4 terminou cancelled/);
   assert.equal(r.resumo.sucesso, 67);
   assert.equal(r.resumo.mediaS, 100);
 });

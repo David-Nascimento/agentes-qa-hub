@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.16.0](https://img.shields.io/badge/vers%C3%A3o-0.16.0-4C9A2A)
+![Versão 0.17.0](https://img.shields.io/badge/vers%C3%A3o-0.17.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -18,7 +18,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | **Hermes** | Jira + Zephyr Scale **Server/DC**: lê a story, cria os casos ligados a ela e grava o resultado de cada caso no ciclo. |
 | **Hefesto** | Executa os testes no Jenkins, no GitHub Actions, na máquina ou só lê um JUnit de qualquer pipeline (Karate, Playwright, Cypress, Selenium, Appium, RSpec, pytest, k6) e explica o motivo de cada falha. [Executores](docs/guias/executores.md). |
 | **Zeus** | Orquestra o fluxo, casa cada resultado com o caso certo e gera `.feature`, resumo e relatório. |
-| **Argos** | Agente fixo, **só leitura**: a cada 5 minutos, sozinho, vigia as pipelines do Jenkins e do GitHub Actions e o tempo dos cenários no Zephyr. Avisa de falha, lentidão e cenário instável. [Guia](docs/guias/argos.md). |
+| **Argos** | Agente fixo, **só leitura**: vigia sozinho **todos os jobs do Jenkins** (os novos entram sozinhos), as pipelines do GitHub Actions e o tempo dos cenários no Zephyr. Avisa quando um build começa e termina, falha, lentidão e cenário instável; enquanto algo roda, olha a cada 15 s. [Guia](docs/guias/argos.md). |
 | **Íris** | Camadas e cobertura: **escolhe em quais camadas cada story roda** (API, web, app) pelos sinais da própria story, e junta o resultado por cenário e mostra o que cada camada cobriu e o que faltou. [Guia](docs/guias/iris.md). |
 | **Mnemósine** | Memória dos testes: faz a **triagem** de cada falha (nova, recorrente, conhecida, instável), reconhece o **mesmo erro** já visto e o bug ligado a ele e **busca no Jira** bugs abertos parecidos. [Guia](docs/guias/mnemosine.md). |
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
@@ -31,7 +31,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 150 testes
+npm test                      # 152 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -103,7 +103,7 @@ npm run argos              # fica rodando; uma consulta a cada ARGOS_INTERVALO_M
 npm run argos -- uma       # uma consulta só
 ```
 
-Configure no `.env` o que vigiar (`ARGOS_JENKINS_JOBS`, `ARGOS_GITHUB_REPOS`, `ARGOS_CICLOS`) e, para repositório privado, um `GITHUB_TOKEN` só de leitura. O resultado fica em `saida/argos/resumo.md` e no coworking. Para ligar junto com o Windows, veja o [guia do Argos](docs/guias/argos.md).
+Sem configurar nada, ele vigia todos os jobs do Jenkins do `JENKINS_URL`; para restringir, liste em `ARGOS_JENKINS_JOBS`. Configure também `ARGOS_GITHUB_REPOS` e `ARGOS_CICLOS` e, para repositório privado, um `GITHUB_TOKEN` só de leitura. O resultado fica em `saida/argos/resumo.md` e no coworking. Para ligar junto com o Windows, veja o [guia do Argos](docs/guias/argos.md).
 
 ![Exemplo de saída do Argos no terminal](docs/img/argos-terminal.png)
 
@@ -201,7 +201,7 @@ agentes-qa-hub/
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (150 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (152 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |

@@ -99,10 +99,11 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `ARGOS_JENKINS_JOBS` | `JENKINS_JOB` | Jobs do Jenkins a vigiar, separados por vírgula (pasta/job) |
+| `ARGOS_JENKINS_JOBS` | `*` (todos) quando há `JENKINS_URL` | Jobs do Jenkins a vigiar, separados por vírgula (pasta/job); `*` = todos, descobertos a cada rodada |
 | `ARGOS_GITHUB_REPOS` | — | Repositórios do GitHub (`dono/repo`), separados por vírgula |
 | `ARGOS_CICLOS` | `ZEPHYR_CYCLE` | Ciclos do Zephyr cujos resultados entram no histórico de tempos |
 | `ARGOS_INTERVALO_MIN` | `5` | Minutos entre as consultas (mínimo 1) |
+| `ARGOS_INTERVALO_RODANDO_S` | `15` | Segundos até a próxima consulta enquanto algum build está rodando (mínimo 5) |
 | `ARGOS_BUILDS` | `10` | Quantos builds recentes entram na média (3 a 50) |
 | `ARGOS_FATOR_LENTO` | `1.5` | Lento = acima da média × este fator |
 | `ARGOS_GITHUB_BRANCH` | branch padrão do repositório | Branch do GitHub acompanhada; `*` = todas (PRs sempre de fora) |
