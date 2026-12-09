@@ -47,7 +47,14 @@ export function carregarConfig(e = env) {
     },
     // Camadas (ADR 0016): a mesma story testada em API, web e app, cada uma no seu executor.
     // CAMADAS=api,web,app e, para cada uma, EXECUTOR_<CAMADA>=jenkins|github|local|junit e EXECUTOR_<CAMADA>_… (veja lerCamada)
-    camadas: lista(e.CAMADAS).map(nome => lerCamada(e, nome)),
+    // Sem CAMADAS, valem as declaradas no próprio .env: EXECUTOR_WEB=… cria a camada web (ADR 0018)
+    camadas: (lista(e.CAMADAS).length ? lista(e.CAMADAS) : camadasDeclaradas(e)).map(nome => lerCamada(e, nome)),
+    // Íris: escolhe as camadas de cada story pelos sinais dela (componente, label, campo, tags) — ADR 0018
+    iris: {
+      campo: (e.IRIS_CAMPO || '').trim(), // id de um campo próprio do Jira com a camada (ex.: customfield_10050)
+      semSinal: e.IRIS_SEM_SINAL === 'nenhuma' ? 'nenhuma' : 'todas',
+      paralelo: e.IRIS_PARALELO === 'true',
+    },
     // Argos: monitor contínuo, só leitura. Listas separadas por vírgula.
     argos: {
       intervaloMin: Math.max(1, num(e.ARGOS_INTERVALO_MIN, 5)),
@@ -115,7 +122,21 @@ export function lerCamada(e, nomeBruto) {
     github: { repo: v('GITHUB_REPO'), workflow: v('GITHUB_WORKFLOW'), ref: v('GITHUB_REF') || 'main', artefato: v('GITHUB_ARTEFATO') },
     local: { comando: v('LOCAL_COMANDO'), pasta: v('LOCAL_PASTA') || '.' },
     junit: v('JUNIT'),
+    quando: lerRegras(v('QUANDO')), // vazio = o nome da camada em qualquer sinal da story
   };
+}
+
+// EXECUTOR_WEB, EXECUTOR_APP… (os nomes que não são do executor único) viram camadas:
+// api, web e app primeiro, depois as outras em ordem alfabética (CAMADAS fixa outra ordem)
+const DO_EXECUTOR = ['JUNIT', 'GITHUB', 'LOCAL', 'JENKINS'];
+const ORDEM_CAMADAS = ['api', 'web', 'app', 'mobile'];
+const posicao = n => (ORDEM_CAMADAS.includes(n) ? ORDEM_CAMADAS.indexOf(n) : ORDEM_CAMADAS.length);
+export function camadasDeclaradas(e) {
+  return Object.keys(e)
+    .map(k => k.match(/^EXECUTOR_([A-Z0-9]+)$/)?.[1])
+    .filter(n => n && !DO_EXECUTOR.includes(n) && String(e[`EXECUTOR_${n}`] || '').trim())
+    .map(n => n.toLowerCase())
+    .sort((a, b) => posicao(a) - posicao(b) || a.localeCompare(b));
 }
 
 // prazo de cada etapa, em segundos: 1 story, 2 critérios, 3 casos, 4 build, 5 gravar
@@ -166,3 +187,17 @@ export function mascarar(texto, cfg) {
   for (const s of segredos(cfg)) t = t.split(s).join('***');
   return t;
 }
+
+// Regras de camada (Íris, ADR 0018)
+export const normalizar = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export const palavrasDe = t => normalizar(t).split(/[^a-z0-9@]+/).filter(Boolean);
+
+// "componente:App Mobile,label:mobile" → [{ tipo, valor }]; sem tipo = vale para qualquer sinal
+export function lerRegras(texto = '') {
+  return String(texto).split(/[,;]/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^(componente|label|campo|tag)\s*:\s*(.+)$/i);
+    return m ? { tipo: m[1].toLowerCase(), valor: normalizar(m[2]) } : { tipo: '*', valor: normalizar(x) };
+  });
+}
+
+

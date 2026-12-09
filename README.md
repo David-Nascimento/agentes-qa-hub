@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.15.0](https://img.shields.io/badge/vers%C3%A3o-0.15.0-4C9A2A)
+![Versão 0.16.0](https://img.shields.io/badge/vers%C3%A3o-0.16.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -19,7 +19,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | **Hefesto** | Executa os testes no Jenkins, no GitHub Actions, na máquina ou só lê um JUnit de qualquer pipeline (Karate, Playwright, Cypress, Selenium, Appium, RSpec, pytest, k6) e explica o motivo de cada falha. [Executores](docs/guias/executores.md). |
 | **Zeus** | Orquestra o fluxo, casa cada resultado com o caso certo e gera `.feature`, resumo e relatório. |
 | **Argos** | Agente fixo, **só leitura**: a cada 5 minutos, sozinho, vigia as pipelines do Jenkins e do GitHub Actions e o tempo dos cenários no Zephyr. Avisa de falha, lentidão e cenário instável. [Guia](docs/guias/argos.md). |
-| **Íris** | Cobertura por camada: a mesma story em **API, web e app**, cada camada no seu executor; junta o resultado por cenário e mostra o que cada camada cobriu e o que faltou. [Guia](docs/guias/iris.md). |
+| **Íris** | Camadas e cobertura: **escolhe em quais camadas cada story roda** (API, web, app) pelos sinais da própria story, e junta o resultado por cenário e mostra o que cada camada cobriu e o que faltou. [Guia](docs/guias/iris.md). |
 | **Mnemósine** | Memória dos testes: faz a **triagem** de cada falha (nova, recorrente, conhecida, instável), reconhece o **mesmo erro** já visto e o bug ligado a ele e **busca no Jira** bugs abertos parecidos. [Guia](docs/guias/mnemosine.md). |
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
 
@@ -31,7 +31,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 136 testes
+npm test                      # 150 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -65,7 +65,7 @@ npm run zeus -- PROJ-101
 npm run zeus -- PROJ-101 --junit E:\resultados\junit.xml
 ```
 
-Com `CAMADAS=api,web,app`, a mesma story roda no Karate (Jenkins), no Playwright (GitHub Actions) e no Appium (emulador), e a **Íris** mostra a cobertura de cada camada e o que as tags `@api`/`@web`/`@app` pediam e não veio. Cada falha sai com a triagem da **Mnemósine**: 🆕 **nova**, 🔁 **recorrente**, 📌 **conhecida** (bug aberto ligado ao caso ou ao mesmo erro numa falha anterior) ou 🎲 **instável**, mais o **possível bug** que ela achou no Jira.
+Com as camadas declaradas (`EXECUTOR_API`, `EXECUTOR_WEB`, `EXECUTOR_APP`), a **Íris** escolhe por story onde ela roda: componente e labels da story, tags `@api`/`@web`/`@app` do `.feature` ou `--camadas`. Uma story de API não dispara o Appium à toa. Depois, a mesma story roda no Karate (Jenkins), no Playwright (GitHub Actions) e no Appium (emulador), e a Íris mostra a cobertura de cada camada e o que as tags `@api`/`@web`/`@app` pediam e não veio. Cada falha sai com a triagem da **Mnemósine**: 🆕 **nova**, 🔁 **recorrente**, 📌 **conhecida** (bug aberto ligado ao caso ou ao mesmo erro numa falha anterior) ou 🎲 **instável**, mais o **possível bug** que ela achou no Jira.
 
 ```
 [Íris] Cobertura: 4/4 cenário(s) com resultado · api 3 ok/1 falha · web 3 ok/1 falha · app 1 ok/1 falha/1 sem cenário
@@ -194,14 +194,14 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (17 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (18 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (136 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (150 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |

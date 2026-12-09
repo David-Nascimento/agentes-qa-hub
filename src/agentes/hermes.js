@@ -11,10 +11,17 @@ export function criarHermes(cfg) {
 
   async function lerStory(key) {
     const campo = cfg.jira.campoCriterios;
-    const d = await jira.lerIssue(key, campo ? [campo] : []);
+    const campoCamadas = cfg.iris?.campo;
+    // componente, labels e o campo próprio são os sinais de camada que a Íris usa (ADR 0018)
+    const d = await jira.lerIssue(key, ['components', 'labels', ...(campo ? [campo] : []), ...(campoCamadas ? [campoCamadas] : [])]);
     const f = d.fields || {};
     log(`Story ${d.key}: ${f.summary}`);
-    const story = { key: d.key, titulo: f.summary || d.key, descricao: typeof f.description === 'string' ? f.description : '', tipo: f.issuetype?.name };
+    const story = {
+      key: d.key, titulo: f.summary || d.key, descricao: typeof f.description === 'string' ? f.description : '', tipo: f.issuetype?.name,
+      componentes: (f.components || []).map(c => c?.name || c).filter(x => typeof x === 'string'),
+      labels: Array.isArray(f.labels) ? f.labels.filter(x => typeof x === 'string') : [],
+      campoCamadas: campoCamadas ? valoresDoCampo(f[campoCamadas]) : [],
+    };
     if (campo) {
       story.criterios = criteriosDoCampo(f[campo]);
       log(story.criterios.length ? `${story.criterios.length} critério(s) lidos do campo ${campo}` : `Campo ${campo} vazio ou inexistente nesta story`);
@@ -79,4 +86,11 @@ export function criarHermes(cfg) {
   }
 
   return { lerStory, listarCampos, criarCasos, gravarResultado };
+}
+
+// campo próprio do Jira: texto, lista de textos ou opções ({ value } / { name })
+export function valoresDoCampo(v) {
+  if (v == null) return [];
+  const lista = Array.isArray(v) ? v : [v];
+  return lista.flatMap(x => (typeof x === 'string' ? x.split(/[,;]/) : [x?.value ?? x?.name ?? ''])).map(x => String(x).trim()).filter(Boolean);
 }

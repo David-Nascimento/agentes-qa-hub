@@ -83,3 +83,57 @@ test('Têmis confere o .env de cada camada antes de começar', () => {
     '[app] EXECUTOR_APP_JUNIT vazio',
   ]);
 });
+
+// ---------------------------------------------------------------- a Íris escolhe as camadas (ADR 0018)
+test('a story diz onde roda: componente "Portal Web" e label "api" rodam web e api; o app fica fora', async () => {
+  mock.reset();
+  const eventos = join(pasta, 'plano.jsonl');
+  const r = await executarFluxo(carregarConfig(env({ EVENTOS_ARQUIVO: eventos })), 'PROJ-102', { saida: pasta });
+  assert.deepEqual(r.execucoes.map(x => x.camada), ['api', 'web']);
+  assert.equal(r.plano.origem, 'sinais');
+  assert.deepEqual(r.plano.escolhidas.map(c => [c.nome, c.motivos]), [['api', ['label api']], ['web', ['componente Portal Web']]]);
+  assert.deepEqual(r.plano.puladas.map(c => c.nome), ['app']);
+  const resumo = await readFile(join(pasta, 'PROJ-102', 'resumo.md'), 'utf8');
+  assert.match(resumo, /## Plano das camadas \(Íris\)[\s\S]*\| web \| sim \| componente Portal Web \|[\s\S]*\| app \| não \| nenhum sinal da story/);
+  const plano = (await readFile(eventos, 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l)).find(e => e.tipo === 'plano');
+  assert.deepEqual([plano.agente, plano.escolhidas.map(c => c.nome), plano.puladas], ['Íris', ['api', 'web'], ['app']]);
+});
+
+test('--camadas manda sobre os sinais; nome que não existe para antes de executar', async () => {
+  mock.reset();
+  const r = await executarFluxo(carregarConfig(env()), 'PROJ-102', { saida: pasta, camadas: ['app'] });
+  assert.deepEqual([r.plano.origem, r.execucoes.map(x => x.camada)], ['pedido', ['app']]);
+  mock.reset();
+  await assert.rejects(executarFluxo(carregarConfig(env()), 'PROJ-102', { saida: pasta, camadas: ['desktop'] }),
+    e => e.etapa === 3 || /desktop/.test(e.message));
+  assert.equal(mock.estado().builds?.length || 0, 0);
+});
+
+test('sem CAMADAS: EXECUTOR_API/WEB/APP já declaram as camadas; IRIS_PARALELO roda juntas na mesma ordem', async () => {
+  mock.reset();
+  const r = await executarFluxo(carregarConfig(env({ CAMADAS: '', IRIS_PARALELO: 'true' })), 'PROJ-101', { saida: pasta });
+  assert.deepEqual(r.execucoes.map(x => x.camada), ['api', 'web', 'app']);
+  assert.equal(r.plano.origem, 'todas'); // PROJ-101 só tem a label "login": nenhum sinal de camada
+  assert.equal(r.cobertura.cobertos, 4);
+});
+
+test('IRIS_SEM_SINAL=nenhuma: story sem sinal para com o que fazer, sem disparar nada', async () => {
+  mock.reset();
+  await assert.rejects(executarFluxo(carregarConfig(env({ IRIS_SEM_SINAL: 'nenhuma' })), 'PROJ-101', { saida: pasta }),
+    e => /não diz em qual camada roda/.test(e.message) && /componente ou label/.test(e.orientacao || e.cause?.acao || ''));
+});
+
+test('a Têmis só barra a camada que a story vai usar: app sem config não impede a PROJ-102 (api e web)', async () => {
+  mock.reset();
+  const cfg = carregarConfig(env({ EXECUTOR_APP: 'local', EXECUTOR_APP_JUNIT: '' }));
+  const r = await executarFluxo(cfg, 'PROJ-102', { saida: pasta });
+  assert.deepEqual(r.execucoes.map(x => [x.camada, !!x.erro]), [['api', false], ['web', false]]);
+  // se a story pede o app, a camada aparece como "não rodou" com o que falta, e as outras seguem
+  mock.reset();
+  const r2 = await executarFluxo(cfg, 'PROJ-102', { saida: pasta, camadas: 'todas' });
+  assert.match(r2.execucoes.find(x => x.camada === 'app').erro, /^falta configurar EXECUTOR_APP_LOCAL_COMANDO vazio.*EXECUTOR_APP_JUNIT vazio/);
+  assert.equal(r2.execucoes.filter(x => !x.erro).length, 2);
+  // pedido explícito de uma camada sem config: a Têmis barra antes de começar
+  mock.reset();
+  await assert.rejects(executarFluxo(cfg, 'PROJ-102', { saida: pasta, camadas: ['app'] }), e => /\[app\] EXECUTOR_APP_JUNIT/.test(e.message));
+});

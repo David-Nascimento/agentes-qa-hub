@@ -2,6 +2,19 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.16.0] - 2026-12-09
+
+### Adicionado
+- **A Íris escolhe as camadas de cada story** (ADR 0018, [guia](docs/guias/iris.md#em-quais-camadas-a-story-roda-o-plano)). Antes de executar, ela lê os sinais da story: `--camadas` no comando, componente e labels (o Hermes passa a lê-los), um campo próprio (`IRIS_CAMPO`) e as tags `@api`/`@web`/`@app` do `.feature`. Sem configuração, vale o nome da camada (com `mobile`, `frontend` e `backend` como sinônimos); `EXECUTOR_<CAMADA>_QUANDO` dá regras próprias. Sem sinal, roda todas (`IRIS_SEM_SINAL=todas`) ou para (`nenhuma`).
+- O plano aparece no log, no `resumo.md`, no `relatorio.json` e no painel (a Íris conta ao Hefesto em que camadas a story roda). `npm run iris -- plano <STORY>` mostra o plano sem executar.
+- `npm run zeus -- <STORY> --camadas web,app` (ou `todas`).
+- `IRIS_PARALELO=true`: as camadas escolhidas rodam juntas.
+- Mock: a PROJ-102 tem componente "Portal Web" e label "api".
+
+### Alterado
+- `CAMADAS` ficou opcional: declarar `EXECUTOR_<CAMADA>` já cria a camada (ordem api, web, app e depois as outras).
+- A Têmis confere o `.env` só das camadas que a story vai usar; uma camada escolhida sem configuração não roda e as outras seguem.
+
 ## [0.15.0] - 2026-12-09
 
 ### Adicionado

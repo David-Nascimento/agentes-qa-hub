@@ -18,6 +18,9 @@
       "",
       "h3. Fora do escopo",
       "Login social."
+    ],
+    "labels": [
+      "login"
     ]
   },
   "PROJ-103": {
@@ -68,6 +71,15 @@
       "Critérios de aceite:",
       "- O extrato do mês atual pode ser baixado em PDF",
       "- O PDF mostra o saldo final"
+    ],
+    "components": [
+      {
+        "name": "Portal Web"
+      }
+    ],
+    "labels": [
+      "extrato",
+      "api"
     ]
   },
   "PROJ-105": {

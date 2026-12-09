@@ -1,14 +1,12 @@
 # Guia da Íris: cobertura por camada (API, web e app)
 
-A mesma story testada em todas as camadas: API no Jenkins (Karate), web no GitHub Actions (Playwright, Cypress, Selenium), app no emulador (Appium). O **Hefesto** executa cada camada no seu executor; a **Íris** junta tudo por cenário e mede a cobertura. Decisão técnica: [ADR 0016](../adr/0016-iris-cobertura-por-camada.md).
+A mesma story testada nas camadas em que ela roda: API no Jenkins (Karate), web no GitHub Actions (Playwright, Cypress, Selenium), app no emulador (Appium). O **Hefesto** executa cada camada no seu executor; a **Íris** junta tudo por cenário e mede a cobertura. Antes de executar, a Íris escolhe as camadas de cada story pelos sinais dela. Decisões técnicas: [ADR 0016](../adr/0016-iris-cobertura-por-camada.md) e [ADR 0018](../adr/0018-iris-escolhe-as-camadas.md).
 
 ![A Íris no quadro: o que cada camada cobriu e o que faltou](../img/cobertura.png)
 
 ## Configuração
 
 ```ini
-CAMADAS=api,web,app
-
 EXECUTOR_API=jenkins
 EXECUTOR_API_JENKINS_JOB=karate-api-tests
 
@@ -22,7 +20,49 @@ EXECUTOR_APP_LOCAL_PASTA=E:\Projetos\qa\app-mobile
 EXECUTOR_APP_JUNIT=results\*.xml
 ```
 
-Cada camada aceita as mesmas variáveis do executor único, com o nome da camada no meio: `EXECUTOR_<CAMADA>`, `EXECUTOR_<CAMADA>_JENKINS_JOB`, `_GITHUB_REPO`, `_GITHUB_WORKFLOW`, `_GITHUB_REF`, `_GITHUB_ARTEFATO`, `_LOCAL_COMANDO`, `_LOCAL_PASTA` e `_JUNIT`. Sem `CAMADAS`, tudo funciona como antes, com um executor só. Os nomes das camadas são livres (`api,web,android,ios`).
+Cada camada aceita as mesmas variáveis do executor único, com o nome da camada no meio: `EXECUTOR_<CAMADA>`, `EXECUTOR_<CAMADA>_JENKINS_JOB`, `_GITHUB_REPO`, `_GITHUB_WORKFLOW`, `_GITHUB_REF`, `_GITHUB_ARTEFATO`, `_LOCAL_COMANDO`, `_LOCAL_PASTA` e `_JUNIT`. Declarar o executor já cria a camada (na ordem api, web, app e depois as outras); `CAMADAS=api,web,app` é opcional e só fixa outra ordem. Sem nenhuma camada declarada, tudo funciona com um executor só. Os nomes são livres (`api`, `web`, `android`, `ios`).
+
+## Em quais camadas a story roda (o plano)
+
+Antes da etapa 4, a Íris lê os sinais da story e decide:
+
+| Sinal | Exemplo | Escolhe |
+| --- | --- | --- |
+| `--camadas` no comando | `npm run zeus -- PROJ-102 --camadas web,app` | só essas (manda sobre os outros) |
+| Componente da story | `Portal Web`, `App Mobile` | `web`, `app` |
+| Label da story | `api`, `mobile`, `backend` | `api`, `app`, `api` |
+| Campo próprio (`IRIS_CAMPO`) | `Web, App` | `web`, `app` |
+| Tags do `.feature` | `@web`, `@app`, `@mobile` | `web`, `app`, `app` |
+
+Sem configuração, vale o **nome da camada** como palavra inteira, sem acento e sem maiúscula, com sinônimos: `app` = `mobile`, `web` = `frontend`, `api` = `backend` (`webhook` não é `web`). Quando o nome no Jira é outro, dê regras à camada:
+
+```ini
+EXECUTOR_APP_QUANDO=componente:Aplicativo,label:android,tag:@app
+```
+
+Com regras, só elas valem para aquela camada. Sem nenhum sinal, `IRIS_SEM_SINAL=todas` (padrão) roda todas; com `nenhuma`, o fluxo para antes de executar e diz o que marcar na story. `IRIS_PARALELO=true` dispara as camadas escolhidas juntas.
+
+Para ver o plano sem executar nada:
+
+```bash
+npm run iris -- plano PROJ-102
+```
+
+```
+[Hermes] Story PROJ-102: Exportar extrato em PDF
+[Íris] Plano: api (label api) · web (componente Portal Web) · fora: app
+┌─────────┬────────┬───────┬──────────────────────────────────────────┐
+│ (index) │ camada │ roda  │ porque                                   │
+├─────────┼────────┼───────┼──────────────────────────────────────────┤
+│ 0       │ 'api'  │ 'sim' │ 'label api'                              │
+│ 1       │ 'web'  │ 'sim' │ 'componente Portal Web'                  │
+│ 2       │ 'app'  │ 'não' │ 'nenhum sinal da story para esta camada' │
+└─────────┴────────┴───────┴──────────────────────────────────────────┘
+```
+
+No fluxo, o plano aparece no log (`[Íris] Plano: api (label api) · web (componente Portal Web) · fora: app`), no `resumo.md` e no painel, onde a Íris vai até o Hefesto e diz em que camadas a story roda.
+
+![A Íris conta ao Hefesto em quais camadas a story roda](../img/plano.png)
 
 ## Como o resultado é combinado
 

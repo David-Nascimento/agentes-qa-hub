@@ -18,12 +18,12 @@ import {
 import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from './hermes.js';
 import { cfgDaCamada, criarHefesto, descreverExecutor } from './hefesto.js';
-import { coberturaMarkdown, criarIris } from './iris.js';
+import { coberturaMarkdown, criarIris, planoMarkdown } from './iris.js';
 import { criarMnemosine, frase, triagemMarkdown, ROTULO } from './mnemosine.js';
 import { logger } from '../core/log.js';
 import { emitir } from '../core/eventos.js';
 import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
-import { conferirConfiguracao, criarTemis } from './temis.js';
+import { conferirConfiguracao, criarTemis, faltasDaCamada } from './temis.js';
 import { existsSync } from 'node:fs';
 
 // Casa cada caso do relatório do Jenkins com a chave do Zephyr: pela chave no nome (PROJ-T12) ou pelo nome do cenário.
@@ -78,6 +78,7 @@ export function resumoMarkdown(r) {
   ];
   const falhas = r.resultados.filter(x => x.erro);
   if (falhas.length) linhas.push('', '## Falhas', ...falhas.map(x => `- **${x.chave || x.cenario}**${x.triagem ? ` (${ROTULO[x.triagem.tipo]})` : ''}: ${x.erro}`));
+  if (r.plano) linhas.push(planoMarkdown(r.plano));
   if (r.cobertura) linhas.push(coberturaMarkdown(r.resultados, r.cobertura));
   const tri = triagemMarkdown(r.resultados);
   if (tri) linhas.push(tri);
@@ -89,7 +90,9 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   const atual = { n: 0, agente: 'Zeus', acao: `preparar o fluxo da ${storyKey}` };
   const temis = criarTemis(cfg, storyKey, { saida: opcoes.saida || 'saida' }); // supervisora: prazos, portão de revisão e escalada
   // antes de tudo: falta no .env para aqui, sem ler, criar ou disparar nada
-  const faltas = conferirConfiguracao(cfg, { feature: opcoes.feature, existe: existsSync });
+  // com várias camadas, as camadas são conferidas depois do plano da Íris (só as escolhidas); um pedido --camadas já vale aqui
+  const pedido = Array.isArray(opcoes.camadas) ? opcoes.camadas : null;
+  const faltas = conferirConfiguracao(cfg, { feature: opcoes.feature, existe: existsSync, camadas: cfg.camadas?.length ? (pedido || []) : null });
   if (faltas.length) {
     const erro = new ErroEtapa({ n: 0, agente: 'Têmis', acao: 'conferir o .env antes de começar' }, Object.assign(new Error(`Falta configurar: ${faltas.join('; ')}`), { categoria: 'configuracao', acao: 'Ajuste o .env (veja docs/configuracao.md) e rode de novo. Nada foi lido, criado ou executado.' }));
     emitir(cfg, { agente: 'Têmis', tipo: 'erro', story: storyKey, etapa: null, msg: erro.message });
@@ -110,7 +113,7 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   }
 }
 
-async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null } = {}, atual, temis) {
+async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null, camadas: pedidoCamadas = null } = {}, atual, temis) {
   const log = logger('Zeus', cfg);
   const hermes = criarHermes(cfg);
   const hefesto = criarHefesto(cfg);
@@ -202,27 +205,38 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     await writeFile(join(pasta, `${storyKey}.feature`), montarFeature(gerado, chaves));
   }
 
-  // etapa 4: uma camada (EXECUTOR) ou várias (CAMADAS=api,web,app), cada uma no seu executor
+  // etapa 4: uma camada (EXECUTOR) ou várias (CAMADAS ou EXECUTOR_<C>), cada uma no seu executor.
+  // Com várias, a Íris escolhe antes quais rodam para esta story (ADR 0018).
   const multi = (cfg.camadas || []).length > 0;
-  const camadas = multi ? cfg.camadas : [null];
+  const plano = multi ? criarIris(cfg).planejar(story, gerado.cenarios, pedidoCamadas) : null;
+  const camadas = multi ? cfg.camadas.filter(c => plano.escolhidas.some(x => x.nome === c.nome)) : [null];
   const descricoes = camadas.map(c => descreverExecutor(cfgDaCamada(cfg, c)));
+  const paralelo = multi && camadas.length > 1 && cfg.iris?.paralelo;
   etapa(4, 'Hefesto',
-    multi ? `Hefesto executando ${camadas.length} camadas: ${camadas.map((c, i) => `${c.nome} (${descricoes[i].rotulo})`).join(' · ')}` : `Hefesto executando: ${descricoes[0].rotulo}`,
+    multi ? `Hefesto executando ${camadas.length} camada(s)${paralelo ? ' em paralelo' : ''}: ${camadas.map((c, i) => `${c.nome} (${descricoes[i].rotulo})`).join(' · ')}` : `Hefesto executando: ${descricoes[0].rotulo}`,
     multi ? `executar as camadas ${camadas.map(c => c.nome).join(', ')}` : descricoes[0].acao);
-  const execucoes = [];
-  for (const [i, camada] of camadas.entries()) {
+  async function rodar(camada, i) {
     const cfgC = cfgDaCamada(cfg, camada);
     const nome = camada?.nome || '';
+    // a Têmis confere o .env da camada escolhida; faltando algo, ela não roda e as outras seguem
+    const faltas = multi ? faltasDaCamada(cfg, camada, existsSync) : [];
+    if (faltas.length) {
+      const msg = `camada ${nome} não rodou: falta configurar ${faltas.join('; ')}`;
+      log(`${msg} → ajuste o .env (docs/configuracao.md)`);
+      emitir(cfg, { agente: 'Têmis', tipo: 'log', nivel: 'erro', story: storyKey, camada: nome, msg });
+      const causa = erroCom(`Falta configurar: ${faltas.map(f => `[${nome}] ${f}`).join('; ')}`, 'configuracao', 'Ajuste o .env (veja docs/configuracao.md) e rode de novo.');
+      return { camada: nome, rotulo: descricoes[i].rotulo, erro: `falta configurar ${faltas.join('; ')} → ajuste o .env (docs/configuracao.md)`, causa };
+    }
     try {
       const b = await (multi ? criarHefesto(cfgC) : hefesto).executar(cfgC.jenkins.job, params);
       const tipoEx = cfgC.executor?.tipo || 'jenkins';
       const origem = tipoEx === 'github' ? `GitHub ${b.job}` : tipoEx === 'jenkins' ? `Jenkins ${b.job}` : b.job;
-      execucoes.push({ camada: nome, rotulo: descricoes[i].rotulo, onde: descricoes[i].onde, origem, ref: b.numero != null ? `#${b.numero}` : '', build: b });
       emitir(cfg, {
         agente: 'Hefesto', tipo: 'build', story: storyKey, ...(nome ? { camada: nome } : {}),
         job: b.job, numero: b.numero ?? null, resultado: b.simulado ? 'SIMULADO' : b.resultado,
         pass: b.casos.filter(c => c.status === 'pass').length, fail: b.casos.filter(c => c.status === 'fail').length,
       });
+      return { camada: nome, rotulo: descricoes[i].rotulo, onde: descricoes[i].onde, origem, ref: b.numero != null ? `#${b.numero}` : '', build: b };
     } catch (e) {
       if (!multi) throw e;
       // uma camada fora não derruba as outras: o relatório mostra que ela não rodou e o que fazer
@@ -230,9 +244,12 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
       const msg = `camada ${nome} não rodou: ${resumirErro(e)}`;
       log(`${msg} → ${acao}`);
       emitir(cfg, { agente: 'Hefesto', tipo: 'log', nivel: 'erro', story: storyKey, camada: nome, msg: `${msg} → ${acao}` });
-      execucoes.push({ camada: nome, rotulo: descricoes[i].rotulo, erro: `${resumirErro(e)} → ${acao}`, causa: e });
+      return { camada: nome, rotulo: descricoes[i].rotulo, erro: `${resumirErro(e)} → ${acao}`, causa: e };
     }
   }
+  const execucoes = [];
+  if (paralelo) execucoes.push(...await Promise.all(camadas.map(rodar))); // a ordem do .env se mantém
+  else for (const [i, camada] of camadas.entries()) execucoes.push(await rodar(camada, i));
   if (!execucoes.some(x => x.build)) throw execucoes[0].causa; // nenhuma camada rodou
   const rodaram = execucoes.filter(x => x.build);
   const simulado = rodaram.every(x => x.build.simulado);
@@ -271,7 +288,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     build: simulado ? null : multi
       ? { job: rodaram.map(x => x.camada).join(' + '), numero: null, resultado: rodaram.some(x => x.build.resultado !== 'SUCCESS') ? 'UNSTABLE' : 'SUCCESS' }
       : { job: build.job, numero: build.numero, resultado: build.resultado, url: build.url },
-    ...(multi ? { execucoes: execucoes.map(x => ({ camada: x.camada, rotulo: x.rotulo, numero: x.build?.numero ?? null, resultado: x.build?.resultado || null, url: x.build?.url || '', erro: x.erro || null })), cobertura: cob } : {}),
+    ...(multi ? { execucoes: execucoes.map(x => ({ camada: x.camada, rotulo: x.rotulo, numero: x.build?.numero ?? null, resultado: x.build?.resultado || null, url: x.build?.url || '', erro: x.erro || null })), cobertura: cob, plano: { origem: plano.origem, escolhidas: plano.escolhidas, puladas: plano.puladas, desconhecidas: plano.desconhecidas } } : {}),
     totais,
     triagem,
     resultados,

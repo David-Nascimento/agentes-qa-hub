@@ -21,6 +21,8 @@ import { executarFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
 import { aprovar, relatorioDoDia } from '../agentes/temis.js';
 import { criarMnemosine } from '../agentes/mnemosine.js';
+import { criarIris } from '../agentes/iris.js';
+import { lerFeature } from '../agentes/atena/feature.js';
 import { readFile } from 'node:fs/promises';
 import { ErroEtapa, erroCom, orientar } from '../core/erros.js';
 
@@ -37,6 +39,7 @@ Uso:
   npm run zeus    -- <STORY> --junit <CAMINHO>   fluxo usando um JUnit já gerado (Playwright, Cypress, RSpec, pytest…)
   npm run zeus    -- <STORY> [--param CHAVE=VALOR ...]   fluxo completo
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
+  npm run zeus    -- <STORY> --camadas web,app            só estas camadas (ou --camadas todas)
   npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
   npm run argos   -- uma                     uma rodada só (para agendador do sistema ou CI)
   npm run temis   -- revisar <STORY>         mostra a revisão da Têmis (o que bloqueia e os avisos)
@@ -46,7 +49,8 @@ Uso:
   npm run mnemosine -- erros                 erros já vistos: quantas vezes, em que casos e com que bug
   npm run mnemosine -- buscar "<ERRO>"       o mesmo erro na memória e bugs abertos parecidos no Jira
   npm run mnemosine -- ligar <CASO> <BUG>    liga um bug aos erros de um caso (só na memória local)
-  npm run iris    -- <STORY>                 cobertura por camada da última execução da story
+  npm run iris    -- <STORY>                 plano e cobertura por camada da última execução da story
+  npm run iris    -- plano <STORY>           em quais camadas a story rodaria e por quê (não executa)
 
 Exemplo com o mock:  npm run mock   (em outro terminal)  →  npm run zeus -- PROJ-101
 `;
@@ -56,22 +60,26 @@ function separar(args) {
   const resto = [];
   let feature = null;
   let junit = null;
+  let camadas = null;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--feature' && args[i + 1]) {
       feature = args[++i];
     } else if (args[i] === '--junit' && args[i + 1]) {
       junit = args[++i];
+    } else if (args[i] === '--camadas' && args[i + 1]) {
+      const v = args[++i].trim().toLowerCase();
+      camadas = v === 'todas' ? 'todas' : v.split(',').map(x => x.trim()).filter(Boolean);
     } else if (args[i] === '--param' && args[i + 1]?.includes('=')) {
       const [k, ...v] = args[++i].split('=');
       params[k] = v.join('=');
     } else resto.push(args[i]);
   }
-  return { params, resto, feature, junit };
+  return { params, resto, feature, junit, camadas };
 }
 
 async function main() {
   const [agente, ...args] = process.argv.slice(2);
-  const { params, resto, feature, junit } = separar(args);
+  const { params, resto, feature, junit, camadas } = separar(args);
   if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
   const cfg = carregarConfig();
   if (process.env.EVENTOS !== 'off' && !cfg.eventos.arquivo) cfg.eventos.arquivo = join('saida', 'eventos.jsonl');
@@ -141,7 +149,7 @@ async function main() {
     }
     case 'zeus': {
       if (!resto[0]) throw erroCom('Faltou a story', 'configuracao', 'Ex.: npm run zeus -- PROJ-101');
-      const r = await executarFluxo(cfg, resto[0], { params, feature });
+      const r = await executarFluxo(cfg, resto[0], { params, feature, camadas });
       if (r.aguardandoAprovacao) console.log(`\nTêmis: confira saida/${resto[0]}/revisao-temis.md e aprove com: npm run temis -- aprovar ${resto[0]}`);
       else if (r.revisao && !r.revisao.aprovado) console.log(`\nTêmis: gravação bloqueada. Motivos em saida/${resto[0]}/revisao-temis.md`);
       if (r.bloqueado || r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
@@ -171,9 +179,22 @@ async function main() {
       break;
     }
     case 'iris': {
+      if (resto[0] === 'plano') {
+        const key = resto[1];
+        if (!key) throw erroCom('falta a story', 'configuracao', 'use: npm run iris -- plano <STORY>');
+        if (!cfg.camadas.length) { console.log('Uma camada só (EXECUTOR). Para a Íris escolher, declare EXECUTOR_API, EXECUTOR_WEB, EXECUTOR_APP… no .env (docs/guias/iris.md).'); break; }
+        const story = await criarHermes(cfg).lerStory(key);
+        const texto = await readFile(feature || join('saida', key, `${key}.feature`), 'utf8').catch(() => '');
+        const cenarios = texto ? lerFeature(texto, key).cenarios : [];
+        const p = criarIris(cfg).planejar(story, cenarios, camadas);
+        console.table([...p.escolhidas.map(c => ({ camada: c.nome, roda: 'sim', porque: c.motivos.join(', ') })), ...p.puladas.map(c => ({ camada: c.nome, roda: 'não', porque: c.motivo }))]);
+        if (!texto) console.log(`(sem .feature da ${key} ainda: as tags @api/@web/@app entram depois da Atena gerar os cenários)`);
+        break;
+      }
       const r = JSON.parse(await readFile(join('saida', resto[0] || '', 'relatorio.json'), 'utf8').catch(() => 'null'));
       if (!r) { console.log(`Sem relatório da ${resto[0] || '(story)'}. Rode: npm run zeus -- <STORY>`); break; }
-      if (!r.cobertura) { console.log(`A ${r.story} rodou numa camada só (${r.build?.job || 'simulado'}). Para medir API, web e app juntas, defina CAMADAS no .env (docs/guias/camadas.md).`); break; }
+      if (!r.cobertura) { console.log(`A ${r.story} rodou numa camada só (${r.build?.job || 'simulado'}). Para medir API, web e app juntas, declare EXECUTOR_API, EXECUTOR_WEB, EXECUTOR_APP… no .env (docs/guias/iris.md).`); break; }
+      if (r.plano) console.log(`Plano (${r.plano.origem}): ${r.plano.escolhidas.map(c => `${c.nome} — ${c.motivos.join(', ')}`).join(' · ')}${r.plano.puladas.length ? ` · fora: ${r.plano.puladas.map(c => c.nome).join(', ')}` : ''}`);
       const c = r.cobertura;
       console.log(`${r.story}: ${c.cobertos}/${c.total} cenário(s) com resultado`);
       console.table(c.camadas.map(x => ({ camada: x.nome, execucao: x.rotulo, ok: x.pass ?? '—', falha: x.fail ?? '—', semCenario: x.semCenario ?? '—', erro: x.erro || '' })));
@@ -222,7 +243,7 @@ function descreverComando(agente, resto, cfg) {
     case 'hefesto': return { agente: 'Hefesto', ref: resto[0] === 'jobs' ? undefined : 4, acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
     case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
     case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };
-    case 'iris': return { agente: 'Íris', acao: `mostrar a cobertura da ${resto[0] || '?'}` };
+    case 'iris': return resto[0] === 'plano' ? { agente: 'Íris', acao: `planejar as camadas da ${resto[1] || '?'}` } : { agente: 'Íris', acao: `mostrar a cobertura da ${resto[0] || '?'}` };
     case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia' }[resto[0]] || 'supervisionar' };
     default: return { agente: 'Zeus', acao: `executar o fluxo da ${resto[0] || '?'}` };
   }

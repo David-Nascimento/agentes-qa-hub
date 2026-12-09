@@ -333,6 +333,10 @@ function aplicar(e, recente) {
     feed.unshift({ ts, agente: e.agente || 'Mnemósine', msg: `Triagem: ${(e.itens || []).map(i => `${i.chave || i.nome} ${rot[i.tipo] || i.tipo}${i.camada ? ` no ${i.camada}` : ''}${i.bug ? ` (${i.bug})` : i.provavel ? ` (possível ${i.provavel})` : ''}`).join(' · ')}`, erro: (e.contagem?.nova || 0) > 0 });
     feed.splice(80);
   }
+  if (e.tipo === 'plano') {
+    feed.unshift({ ts, agente: 'Íris', msg: `Plano: ${(e.escolhidas || []).map(c => `${c.nome} (${c.motivo})`).join(' · ')}${(e.puladas || []).length ? ` · fora: ${e.puladas.join(', ')}` : ''}`, erro: false });
+    feed.splice(80);
+  }
   if (e.tipo === 'cobertura') {
     feed.unshift({ ts, agente: 'Íris', msg: `Cobertura: ${e.cobertos}/${e.total} cenário(s) · ${(e.camadas || []).map(c => (c.erro ? `${c.nome} não rodou` : `${c.nome} ${c.pass} ok/${c.fail} falha`)).join(' · ')}${e.faltando ? ` · ${e.faltando} esperada(s) faltando` : ''}`, erro: (e.camadas || []).some(c => c.erro) });
     feed.splice(80);
@@ -809,6 +813,19 @@ async function cena(e, r) {
       await Promise.all(idas);
       await r.falar('Zeus', 'Sala de incidente: o que houve?', 'alerta', 1500);
       await r.falar(quem, motivo, 'erro', 2400);
+      break;
+    }
+    case 'plano': {
+      // antes de executar, a Íris diz ao Hefesto em quais camadas a story roda e por quê
+      if (!tem('Íris')) break;
+      const para = tem('Hefesto') ? 'Hefesto' : 'Zeus';
+      await r.andar('Íris', `visita:${para}`);
+      const nomes = (e.escolhidas || []).map(c => c.nome);
+      await r.falar('Íris', `Esta roda em ${nomes.join(', ')}`, 'fala', 1400);
+      for (const c of (e.escolhidas || []).slice(0, 3)) await r.falar('Íris', `${c.nome}: ${c.motivo}`.slice(0, 48), 'fala', 1000);
+      if ((e.puladas || []).length) await r.falar('Íris', `Fora: ${e.puladas.join(', ')}`, 'alerta', 1000);
+      await r.falar(para, 'Fechado!', 'ok', 700);
+      await r.andar('Íris', 'mesa:Íris');
       break;
     }
     case 'cobertura': {
@@ -1809,6 +1826,7 @@ async function demo() {
     [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T5 criado: Deve receber o e-mail de recuperação' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T6 criado: O link expira em 30 minutos' }],
     [0, { agente: 'Hermes', tipo: 'casos', novos: 2, reaproveitados: 1 }],
+    [0, { agente: 'Íris', tipo: 'plano', story: 'PROJ-102', origem: 'sinais', escolhidas: [{ nome: 'api', motivo: 'label api' }, { nome: 'web', motivo: 'componente Portal Web' }, { nome: 'app', motivo: 'tag @app' }], puladas: [] }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
     [4000, { agente: 'Hefesto', tipo: 'build', camada: 'api', job: 'karate-api-tests', numero: 13, resultado: 'SUCCESS', pass: 3, fail: 0 }],
     [0, { agente: 'Hefesto', tipo: 'build', camada: 'web', job: 'playwright · e2e.yml', numero: 8, resultado: 'SUCCESS', pass: 3, fail: 0 }],

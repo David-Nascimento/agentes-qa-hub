@@ -107,11 +107,13 @@ function faltasDoExecutor(cfg, ex, jobJenkins, existe, p = 'EXECUTOR') {
   return faltas;
 }
 
-export function conferirConfiguracao(cfg, { feature = null, existe = () => true } = {}) {
+// camadas: quais conferir (nomes); sem a opção, todas. O Zeus confere as camadas depois do plano da Íris,
+// só as escolhidas: falta de config numa camada que a story não usa não barra a story (ADR 0018).
+export function conferirConfiguracao(cfg, { feature = null, existe = () => true, camadas = null } = {}) {
   const local = u => ehLocal(u);
   const faltas = [];
   if (cfg.camadas?.length) {
-    for (const c of cfg.camadas) {
+    for (const c of cfg.camadas.filter(x => !camadas || camadas.includes(x.nome))) {
       const p = `EXECUTOR_${c.nome.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
       faltas.push(...faltasDoExecutor({ ...cfg, jenkins: { ...cfg.jenkins, job: c.jenkinsJob } }, c, c.jenkinsJob, existe, p).map(f => `[${c.nome}] ${f}`));
     }
@@ -126,6 +128,12 @@ export function conferirConfiguracao(cfg, { feature = null, existe = () => true 
   if (cfg.ia?.provider && !cfg.ia?.key && !(cfg.ia?.url && local(cfg.ia.url))) faltas.push(`IA_API_KEY vazio (IA_PROVIDER=${cfg.ia.provider})`);
   if (feature && !existe(feature)) faltas.push(`o arquivo ${feature} não existe`);
   return [...new Set(faltas)];
+}
+
+// faltas de uma camada só (depois do plano): [] = pronta para rodar
+export function faltasDaCamada(cfg, camada, existe = () => true) {
+  const p = `EXECUTOR_${camada.nome.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+  return faltasDoExecutor({ ...cfg, jenkins: { ...cfg.jenkins, job: camada.jenkinsJob } }, camada, camada.jenkinsJob, existe, p);
 }
 
 // ------------------------------------------------------------------ prazos (puro)

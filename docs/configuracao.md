@@ -63,11 +63,15 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `CAMADAS` | vazio (um executor só) | Camadas da story, ex.: `api,web,app` ([guia](guias/iris.md)) |
+| `CAMADAS` | as declaradas em `EXECUTOR_<CAMADA>` | Ordem das camadas, ex.: `api,web,app` ([guia](guias/iris.md)). Opcional: declarar o executor já cria a camada |
 | `EXECUTOR_<CAMADA>` | `jenkins` | Executor da camada: `jenkins`, `github`, `local` ou `junit` |
 | `EXECUTOR_<CAMADA>_JENKINS_JOB` | `JENKINS_JOB` | Job da camada |
 | `EXECUTOR_<CAMADA>_GITHUB_REPO`, `_GITHUB_WORKFLOW`, `_GITHUB_REF`, `_GITHUB_ARTEFATO` | — | Workflow da camada |
 | `EXECUTOR_<CAMADA>_LOCAL_COMANDO`, `_LOCAL_PASTA`, `_JUNIT` | — | Comando e JUnit da camada |
+| `EXECUTOR_<CAMADA>_QUANDO` | o nome da camada em qualquer sinal | Regras para a Íris escolher a camada: `componente:…`, `label:…`, `campo:…`, `tag:@…` |
+| `IRIS_CAMPO` | vazio | Id de um campo próprio do Jira que diz a camada |
+| `IRIS_SEM_SINAL` | `todas` | Story sem sinal: `todas` roda todas; `nenhuma` para antes de executar |
+| `IRIS_PARALELO` | `false` | `true` dispara as camadas escolhidas juntas |
 
 ## Mnemósine (memória e triagem)
 

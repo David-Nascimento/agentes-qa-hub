@@ -23,7 +23,8 @@
 | `npm run mnemosine -- erros` | Erros já vistos e seus bugs | Não |
 | `npm run mnemosine -- buscar "<erro>"` | O erro na memória e bugs abertos parecidos no Jira | Não |
 | `npm run mnemosine -- ligar <CASO> <BUG>` | Liga um bug aos erros de um caso (memória local) | Não (só `saida/`) |
-| `npm run iris -- <STORY>` | Cobertura por camada da última execução | Não |
+| `npm run iris -- <STORY>` | Plano e cobertura por camada da última execução | Não |
+| `npm run iris -- plano <STORY>` | Em quais camadas a story rodaria e por quê (lê a story) | Não |
 | `npm run painel` | Coworking dos agentes em `localhost:4848` (somente leitura) | Não |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
 | `npm run check` | Sintaxe + varredura de segredos | Não |

@@ -8,6 +8,10 @@
 import { casarResultados } from './zeus.js';
 import { logger } from '../core/log.js';
 import { emitir } from '../core/eventos.js';
+import { erroCom } from '../core/erros.js';
+import { normalizar, lerRegras, palavrasDe } from '../core/config.js';
+
+export { normalizar, lerRegras };
 
 const ICONE = { pass: '✅', fail: '❌', skip: '⚪', blocked: '⛔' };
 
@@ -86,9 +90,109 @@ export function coberturaMarkdown(resultados, cob) {
   return linhas.join('\n');
 }
 
+// ---------------------------------------------------------------- o plano (ADR 0018)
+// Antes de executar, a Íris decide em quais camadas a story roda, pelos sinais que ela mesma dá:
+// pedido no comando (--camadas) > componente, label e campo próprio da story > tags @api/@web/@app do .feature.
+// Cada camada tem regras (EXECUTOR_<C>_QUANDO=componente:App Mobile,label:mobile,tag:@app,campo:App);
+// sem regras, vale o próprio nome da camada em qualquer sinal (app também casa com "mobile").
+// Sem nenhum sinal: IRIS_SEM_SINAL=todas (padrão) roda todas; nenhuma para com um erro de configuração.
+export const SINONIMOS = { app: ['mobile'], mobile: ['app'], web: ['frontend', 'front'], api: ['backend', 'back'] };
+function regrasDa(camada) {
+  if (camada.quando?.length) return camada.quando;
+  return [camada.nome, ...(SINONIMOS[camada.nome] || [])].map(v => ({ tipo: '*', valor: normalizar(v), palavra: true }));
+}
+
+// os sinais da story e do .feature, cada um com tipo e texto original
+export function sinaisDaStory(story = {}, cenarios = []) {
+  const s = [];
+  for (const c of story.componentes || []) s.push({ tipo: 'componente', valor: c });
+  for (const l of story.labels || []) s.push({ tipo: 'label', valor: l });
+  for (const v of story.campoCamadas || []) s.push({ tipo: 'campo', valor: v });
+  const tags = [...new Set(cenarios.flatMap(c => c.camadas || []))];
+  for (const t of tags) s.push({ tipo: 'tag', valor: `@${t}` });
+  return s;
+}
+
+function casa(regra, sinal) {
+  if (regra.tipo !== '*' && regra.tipo !== sinal.tipo) return false;
+  const v = normalizar(sinal.valor);
+  const alvo = regra.valor.replace(/^@/, '');
+  if (regra.tipo === '*' || regra.palavra) return v.replace(/^@/, '') === alvo || palavrasDe(v).map(p => p.replace(/^@/, '')).includes(alvo);
+  return v.replace(/^@/, '') === alvo;
+}
+
+// camadas: as configuradas; pedido: 'todas' | ['web','app'] | null; semSinal: 'todas' | 'nenhuma'
+export function escolherCamadas(story, cenarios, camadas, { pedido = null, semSinal = 'todas' } = {}) {
+  const nomes = camadas.map(c => c.nome);
+  if (pedido) {
+    const lista = pedido === 'todas' ? nomes : pedido.map(normalizar);
+    const desconhecidas = lista.filter(n => !nomes.includes(n));
+    return {
+      origem: 'pedido',
+      escolhidas: camadas.filter(c => lista.includes(c.nome)).map(c => ({ nome: c.nome, motivos: [pedido === 'todas' ? '--camadas todas' : `--camadas ${pedido.join(',')}`] })),
+      puladas: camadas.filter(c => !lista.includes(c.nome)).map(c => ({ nome: c.nome, motivo: 'fora do pedido --camadas' })),
+      desconhecidas,
+      sinais: [],
+    };
+  }
+  const sinais = sinaisDaStory(story, cenarios);
+  const escolhidas = [];
+  const puladas = [];
+  for (const c of camadas) {
+    const regras = regrasDa(c);
+    const motivos = [...new Set(sinais.filter(s => regras.some(r => casa(r, s))).map(s => `${s.tipo} ${s.valor}`))];
+    if (motivos.length) escolhidas.push({ nome: c.nome, motivos });
+    else puladas.push({ nome: c.nome, motivo: 'nenhum sinal da story para esta camada' });
+  }
+  // tags que pedem uma camada que não existe no .env: a Íris avisa (a camada fica "faltando" na cobertura)
+  const desconhecidas = [...new Set(sinais.filter(s => s.tipo === 'tag').map(s => s.valor.slice(1)).filter(n => !nomes.includes(n)))];
+  if (escolhidas.length) return { origem: 'sinais', escolhidas, puladas, desconhecidas, sinais };
+  return {
+    origem: semSinal === 'nenhuma' ? 'nenhuma' : 'todas',
+    escolhidas: semSinal === 'nenhuma' ? [] : camadas.map(c => ({ nome: c.nome, motivos: [sinais.length ? 'nenhum sinal casou com as camadas: rodando todas' : 'story sem sinal de camada: rodando todas'] })),
+    puladas: semSinal === 'nenhuma' ? camadas.map(c => ({ nome: c.nome, motivo: 'story sem sinal de camada (IRIS_SEM_SINAL=nenhuma)' })) : [],
+    desconhecidas,
+    sinais,
+  };
+}
+
+export function planoTexto(plano) {
+  const esc = plano.escolhidas.map(c => `${c.nome} (${c.motivos.join(', ')})`).join(' · ') || 'nenhuma';
+  const pul = plano.puladas.length ? ` · fora: ${plano.puladas.map(c => c.nome).join(', ')}` : '';
+  return `Plano: ${esc}${pul}`;
+}
+
+export function planoMarkdown(plano) {
+  if (!plano) return '';
+  const linhas = ['## Plano das camadas (Íris)', '', '| Camada | Roda? | Por quê |', '|---|---|---|'];
+  for (const c of plano.escolhidas) linhas.push(`| ${c.nome} | sim | ${c.motivos.join(', ')} |`);
+  for (const c of plano.puladas) linhas.push(`| ${c.nome} | não | ${c.motivo} |`);
+  if (plano.desconhecidas?.length) linhas.push('', `Pedidas e sem camada no .env: ${plano.desconhecidas.join(', ')}.`);
+  return linhas.join('\n') + '\n';
+}
+
 // ---------------------------------------------------------------- o agente
 export function criarIris(cfg) {
   const log = logger('Íris', cfg);
+  function planejar(story, cenarios, pedido = null) {
+    const plano = escolherCamadas(story, cenarios, cfg.camadas || [], { pedido, semSinal: cfg.iris?.semSinal || 'todas' });
+    if (plano.desconhecidas.length && plano.origem === 'pedido') {
+      throw erroCom(`--camadas pede ${plano.desconhecidas.join(', ')}, ${plano.desconhecidas.length > 1 ? 'que não existem' : 'que não existe'} no .env`, 'configuracao',
+        `use uma destas: ${(cfg.camadas || []).map(c => c.nome).join(', ')} (ou declare EXECUTOR_${plano.desconhecidas[0].toUpperCase()}=…)`);
+    }
+    if (!plano.escolhidas.length) {
+      throw erroCom(`a story ${story?.key || ''} não diz em qual camada roda`, 'configuracao',
+        'marque componente ou label na story, use tags @api/@web/@app no .feature, passe --camadas ou deixe IRIS_SEM_SINAL=todas');
+    }
+    log(planoTexto(plano));
+    if (plano.desconhecidas.length) log(`Pedidas e sem camada no .env: ${plano.desconhecidas.join(', ')}`);
+    emitir(cfg, {
+      agente: 'Íris', tipo: 'plano', story: story?.key || '', origem: plano.origem,
+      escolhidas: plano.escolhidas.map(c => ({ nome: c.nome, motivo: c.motivos[0] })),
+      puladas: plano.puladas.map(c => c.nome),
+    });
+    return plano;
+  }
   function avaliar(cenarios, chaves, execucoes, story = '') {
     const resultados = casarCamadas(cenarios, chaves, execucoes);
     const cob = cobertura(resultados, execucoes);
@@ -100,5 +204,5 @@ export function criarIris(cfg) {
     });
     return { resultados, cobertura: cob };
   }
-  return { avaliar };
+  return { planejar, avaliar };
 }
