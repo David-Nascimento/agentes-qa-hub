@@ -1,8 +1,10 @@
+// Erro em três linhas (ADR 0013), só da etapa que falhou; as que deram certo já ficaram no log:
+//   ✗ Etapa 4/5 · Hefesto · executar o job X no Jenkins     ← onde (ErroEtapa)
+//     Jenkins: não encontrado (HTTP 404)                    ← o que aconteceu (resumirErro)
+//     → O job "X" não existe: rode npm run hefesto -- jobs   ← o que fazer (orientar)
+
 // Erro com o que fazer já decidido por quem o lançou (a regra de orientar respeita).
 export const erroCom = (mensagem, categoria, acao) => Object.assign(new Error(mensagem), { categoria, acao });
-
-// Erro resumido por etapa: o QA vê em uma ou duas linhas QUAL etapa falhou, QUAL agente e o que fazer.
-// Só a etapa que falhou aparece; as que deram certo já ficaram no log.
 
 // Linha 2 do erro: O QUE aconteceu. O que fazer fica na linha 3 (orientar), que conhece a etapa e a configuração.
 const DICAS = {

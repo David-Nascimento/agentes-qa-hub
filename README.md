@@ -1,14 +1,14 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.13.0](https://img.shields.io/badge/vers%C3%A3o-0.13.0-4C9A2A)
+![Versão 0.13.1](https://img.shields.io/badge/vers%C3%A3o-0.13.1-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
 
 Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
 
-![Fluxo: story no Jira → Atena → Hermes → Hefesto → resultado no Zephyr; Zeus orquestra e o Argos vigia as pipelines](docs/img/fluxo.png)
+![Fluxo: story no Jira → Atena → Hermes → Hefesto → resultado no Zephyr; o Zeus orquestra, a Têmis supervisiona e revisa antes de gravar, e o Argos vigia as pipelines](docs/img/fluxo.png)
 
 ![Coworking dos agentes em ação: o Hermes busca a story no Jira e entrega à Atena](docs/img/coworking.gif)
 

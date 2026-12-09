@@ -58,6 +58,8 @@ Só com aprovação explícita do QA para `DRY_RUN=false`:
 npm run zeus -- <CHAVE> --feature saida/<CHAVE>/<CHAVE>.feature
 ```
 
+Com o Jira real, a **Têmis** para antes de gravar e pede a aprovação de uma pessoa: mostre `saida/<CHAVE>/revisao-temis.md` ao QA. **Quem aprova é ele**, rodando `npm run temis -- aprovar <CHAVE>`; depois, rode o mesmo comando do Zeus de novo.
+
 O Zeus cria só os casos que ainda não existem, grava as chaves no próprio `.feature`, roda o job e grava os resultados no ciclo. Apresente o `resumo.md`.
 
 ## Não faça

@@ -14,7 +14,8 @@ function limpar(valor, cfg) {
   return valor;
 }
 
-// tipo: log | fluxo_inicio | etapa | avaliacao | cenarios | casos | build | resultados | fluxo_fim | erro
+// tipos: fluxo (fluxo_inicio, etapa, story, avaliacao, cenarios, casos, build, fluxo_fim, erro, log),
+// Argos (monitor_inicio, monitor, alerta) e Têmis (revisao, aguardando_aprovacao, aprovacao, tentativa, prazo, lenta, escalada)
 export function emitir(cfg, evento) {
   const arquivo = cfg?.eventos?.arquivo;
   if (!arquivo) return;

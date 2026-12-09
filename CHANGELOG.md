@@ -2,6 +2,14 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.13.1] - 2026-12-09
+
+### Manutenção
+- `npm run check` confere a sintaxe de todos os arquivos JavaScript (`scripts/verificar-sintaxe.mjs`), não só de três.
+- Diagrama do fluxo com a Têmis (`docs/img/fluxo.png`), com a fonte em `docs/img/fonte/fluxo.html` para regerar.
+- Arquitetura, guia do painel, AGENTS.md e as skills `zeus-fluxo`, `story-revisada` e `kit-automacao` alinhados com a Têmis e o erro em três linhas.
+- `ehLocal` como única regra de "máquina local" (HTTPS obrigatório e padrões da Têmis); comentários desatualizados corrigidos.
+
 ## [0.13.0] - 2026-12-09
 
 ### Alterado

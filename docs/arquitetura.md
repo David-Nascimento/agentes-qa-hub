@@ -15,6 +15,7 @@ flowchart LR
     F --> H3[Hermes<br/>grava resultados no ciclo]
     H3 --> R[saida/STORY<br/>.feature · resumo · relatório]
     Z{{Zeus}} -. orquestra .-> H1 & A & H2 & F & H3
+    T{{Têmis}} -. revisa antes de gravar .-> H2
 ```
 
 Fora do fluxo, o **Argos** é um agente fixo e só de leitura: a cada poucos minutos consulta Jenkins, GitHub Actions e Zephyr, compara com a rodada anterior e avisa de falhas, lentidão e cenários instáveis ([guia](guias/argos.md), ADR 0010).
@@ -25,16 +26,25 @@ Fora do fluxo, o **Argos** é um agente fixo e só de leitura: a cada poucos min
 src/
 ├── cli/          Entrada: interpreta os comandos `npm run …`
 ├── agentes/      Regras do negócio de QA (o que fazer, quando parar, DRY_RUN)
-│   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade dos critérios)
+│   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado) · pacote.js (QA Automation Kit)
 │   ├── hermes.js   casos e resultados
 │   ├── hefesto.js  execução e leitura dos testes
-│   └── zeus.js     orquestração e relatórios
+│   ├── zeus.js     orquestração e relatórios
+│   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada
+│   └── argos.js    agente fixo, só leitura: pipelines e tempos dos cenários
 ├── painel/       Coworking em pixel art, com andares (somente leitura, lê saida/eventos.jsonl)
 ├── integracoes/  Só chamadas HTTP aos sistemas externos
 │   ├── jira-zephyr.js
-│   ├── jenkins.js
+│   ├── jenkins.js  (inclui o final do log do console, para o Argos)
+│   ├── github.js   Actions, só leitura
 │   └── ia.js       Gemini/Claude + mascaramento de dados
-└── core/         Infraestrutura comum: config (.env), cliente HTTP, log
+└── core/         Infraestrutura comum
+    ├── config.js     .env, HTTPS obrigatório, máscara de segredos
+    ├── http.js       cliente HTTP, erros sem segredo
+    ├── tentativas.js nova tentativa segura (escrita não repete 5xx)
+    ├── erros.js      erro em três linhas: onde, o que aconteceu, o que fazer
+    ├── eventos.js    saida/eventos.jsonl para o painel
+    └── log.js
 ```
 
 Dependências entre camadas: `cli → agentes → integracoes → core`. Nenhuma camada importa a de cima.
@@ -43,7 +53,7 @@ Dependências entre camadas: `cli → agentes → integracoes → core`. Nenhuma
 | --- | --- | --- |
 | `agentes/` | Decidir, validar, aplicar `DRY_RUN`, escrever em `saida/` | Montar URL ou cabeçalho HTTP |
 | `integracoes/` | Conhecer endpoints, formatos e autenticação de cada sistema | Ler `DRY_RUN`, decidir o fluxo |
-| `core/` | Ler o ambiente, fazer HTTP com retry, mascarar segredos | Conhecer Jira, Jenkins ou IA |
+| `core/` | Ler o ambiente, fazer HTTP com nova tentativa segura, mascarar segredos, montar o erro em três linhas | Conhecer as regras de QA |
 
 Trocar o Zephyr por outro gerenciador de testes, por exemplo, significa escrever outra `integracoes/<sistema>.js` com as mesmas funções. Os agentes não mudam.
 

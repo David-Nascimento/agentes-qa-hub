@@ -928,7 +928,7 @@ async function pausaCafe() {
   if (r.vivo()) ambienteAtivo = false;
 }
 
-// os quatro agentes conhecidos já começam com mesa; outros entram quando aparecerem nos eventos
+// os agentes conhecidos (CONHECIDOS) já começam com mesa; outros entram quando aparecerem nos eventos
 for (const n of Object.keys(CONHECIDOS)) garantirAgente(n);
 
 // ================================================================== desenho

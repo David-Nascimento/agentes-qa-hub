@@ -23,7 +23,7 @@ Dois projetos, um fluxo. **Os agentes** falam com Jira, Zephyr e Jenkins. **O ki
 1. **Avaliar** (aqui): `npm run atena -- avaliar <STORY>` → `saida/<STORY>/story.json`. Critério vago: mostre as sugestões e pergunte ao QA antes de seguir; nada de inventar regra.
 2. **Projetar** (no repositório de testes): `/projetar-testes` usando `saida/<STORY>/story.json` como requisito. O kit aplica as técnicas formais e decide o nível de cada caso (API, web, mobile, manual).
 3. **Escrever o `.feature` revisado** (aqui): `npm run atena -- <STORY>` gera o rascunho; reescreva os cenários com a seção "Cenários a automatizar" do design, revisados pela skill `revisor-gherkin` do kit e pela rule `cenarios-gherkin` daqui. Mostre ao QA.
-4. **Criar os casos** (aqui): `DRY_RUN=true` e `npm run zeus -- <STORY> --feature saida/<STORY>/<STORY>.feature`; com o OK do QA, de novo sem `DRY_RUN`. O Zeus grava `saida/<STORY>/casos.json` com a tag de cada caso. Com `"simulado": true` o arquivo ainda não serve para o passo 5.
+4. **Criar os casos** (aqui): `DRY_RUN=true` e `npm run zeus -- <STORY> --feature saida/<STORY>/<STORY>.feature`; com o OK do QA, de novo sem `DRY_RUN` (com Jira real, a Têmis pede antes `npm run temis -- aprovar <STORY>`, rodado pelo QA). O Zeus grava `saida/<STORY>/casos.json` com a tag de cada caso. Com `"simulado": true` o arquivo ainda não serve para o passo 5.
 5. **Automatizar** (no repositório de testes): `/novo-teste-api` (ou `/novo-teste-web`, `/nova-feature`) a partir do design, e para cada cenário de `casos.json`:
    - a tag do caso (`@PROJ-T12`) no cenário;
    - o **título começa pela chave**: `PROJ-T12 Login com sucesso`. É assim que o Zeus casa o resultado do Jenkins com o caso certo.

@@ -17,7 +17,7 @@ Story (Jira) → Atena (avalia critérios + cenários) → Hermes (casos no Zeph
    - **Jenkins real + Jira mock:** testa a execução de verdade sem escrever no Jira.
    - **Jira real:** rode primeiro com `DRY_RUN=true` e só desligue depois que o usuário aprovar o que viu.
 3. Confirme que `npm test` passa.
-4. Para não criar casos a partir de critérios vagos, use `ATENA_BLOQUEAR_VAGOS=true`. O Zeus para e deixa a avaliação em `saida/<CHAVE>/avaliacao-criterios.md`.
+4. A **Têmis** confere o `.env` antes de começar e revisa os cenários antes de gravar no Zephyr. Com Jira real, ela barra critérios fracos e cenários fora do formato e espera a aprovação de uma pessoa (veja a skill `temis-supervisora`).
 
 ## Com Jira real, prefira a skill `story-revisada`
 
@@ -35,6 +35,7 @@ Com um `.feature` revisado: `npm run zeus -- <CHAVE> --feature saida/<CHAVE>/<CH
 
 ## Depois de rodar
 
+0. Se o fluxo parou antes do Zephyr, leia `saida/<CHAVE>/revisao-temis.md`: ou há bloqueios para corrigir, ou falta a aprovação do usuário (`npm run temis -- aprovar <CHAVE>`, rodado por ele). Se parou com erro, a terceira linha (→) diz o que fazer.
 1. Leia `saida/<CHAVE>/resumo.md` e apresente a tabela ao usuário, com a nota de qualidade dos critérios.
 2. Para cada falha, use a explicação do motivo (como na skill `hefesto-jenkins`).
 3. Para cada cenário **sem resultado**: o nome no Jenkins não casou com o caso. O cenário no Karate precisa ter a chave do caso no nome (`PROJ-T12 ...`) ou o mesmo nome gerado pela Atena.
@@ -43,5 +44,6 @@ Com um `.feature` revisado: `npm run zeus -- <CHAVE> --feature saida/<CHAVE>/<CH
 ## Não faça
 
 - Não rode com `DRY_RUN=false` contra o Jira real sem confirmação explícita do usuário.
+- Não aprove pela Têmis nem afrouxe `TEMIS_RIGOR`/`TEMIS_APROVACAO` para destravar o fluxo.
 - Não edite o `.env` para trocar de ambiente sem avisar.
 - Não cole tokens, chaves de IA ou o conteúdo do `.env` na conversa.

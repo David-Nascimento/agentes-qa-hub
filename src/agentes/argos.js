@@ -1,10 +1,11 @@
 // Argos: monitor contínuo e SOMENTE LEITURA (ADR 0010).
 // De tempos em tempos consulta, sem ninguém pedir:
-//   - Jenkins: últimos builds de cada job (resultado e duração) e o tempo de cada cenário (testReport);
-//   - GitHub Actions: últimas execuções de cada workflow;
+//   - Jenkins: builds de cada job (resultado e duração), o tempo de cada cenário (testReport) e, numa falha
+//     sem relatório, a linha de erro do final do log do console;
+//   - GitHub Actions: execuções de cada workflow na branch acompanhada (sem PRs) e o job/passo que falhou;
 //   - Zephyr: resultados lançados nos ciclos, com o tempo de execução de cada caso.
-// Compara com a rodada anterior e avisa: pipeline que falhou ou voltou, pipeline ou cenário mais lento que o normal,
-// cenário instável (alterna entre passar e falhar), fonte fora do ar.
+// Olha todas as execuções desde a rodada anterior e avisa: pipeline que falhou (com o porquê), voltou, ficou lenta
+// ou travou; cenário lento ou instável (alterna entre passar e falhar); fonte fora do ar (com o que fazer).
 // Grava saida/argos/estado.json e resumo.md e emite eventos para o painel. Nunca escreve no Jira, Jenkins ou GitHub.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

@@ -16,7 +16,7 @@ Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). A
   - **Argos** (`argos.js`): agente fixo e **somente leitura** (ADR 0010). Vigia Jenkins, GitHub Actions e Zephyr em laço; regras de alerta são funções puras. Nunca adicionar escrita aqui.
   - **Têmis** (`temis.js`): supervisora (ADR 0012). Prazos por etapa, escalada de erros e portão de revisão antes de o Hermes gravar no Zephyr, com aprovação humana fora da máquina local. Regras puras. Nunca aprovar por conta própria nem afrouxar o portão para "destravar" um fluxo.
 - `src/integracoes/`: só HTTP. `jira-zephyr.js`, `jenkins.js`, `github.js` (Actions, leitura), `ia.js` (Gemini/Claude + `mascararDados`).
-- `src/core/`: `config.js` (.env, HTTPS obrigatório), `http.js` (erros sem segredo), `tentativas.js` (nova tentativa segura: escrita só repete 429 e falha antes de conectar), `log.js`, `eventos.js` (saida/eventos.jsonl para o painel).
+- `src/core/`: `config.js` (.env, HTTPS obrigatório), `erros.js` (erro em três linhas: `ErroEtapa`, `resumirErro`, `orientar`, `erroCom`; ADR 0013), `http.js` (erros sem segredo), `tentativas.js` (nova tentativa segura: escrita só repete 429 e falha antes de conectar), `log.js`, `eventos.js` (saida/eventos.jsonl para o painel).
 - `src/painel/`: coworking em pixel art, **somente leitura** (ADR 0008 e 0009). Nunca adicionar rota que escreva ou que fale com Jira/Jenkins; a página só usa `EventSource`. Até 10 agentes por andar (`POR_ANDAR`).
 
 ## Regras

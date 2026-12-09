@@ -43,7 +43,12 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 | `build` | O Hefesto fala o resultado e leva o relatório ao Hermes |
 | log `… → Pass/Fail` | O Hermes fala cada resultado (verde ou vermelho) |
 | `fluxo_fim` | O Hermes entrega o relatório ao Zeus, que anuncia o resultado; sem falhas, todos comemoram |
-| `erro` | Balão vermelho no agente, camisa piscando |
+| `erro` | O agente fala o motivo e vai com o Zeus para a sala de incidente (mesa de reunião) |
+| `revisao` (Têmis) | A Têmis vai ao Hermes e libera a gravação, ou vai ao Zeus e barra antes do Zephyr |
+| `aguardando_aprovacao` / `aprovacao` (Têmis) | A Têmis vai ao quadro pedir `npm run temis -- aprovar`; depois anuncia quem aprovou |
+| `prazo` / `lenta` (Têmis) | A Têmis vai até o agente atrasado cobrar o prazo |
+| `tentativa` (Têmis) | A Têmis avisa a nova tentativa: "Jira HTTP 503: tento de novo (2/3)" |
+| `escalada` (Têmis) | A Têmis entra na sala de incidente e diz o que fazer; o cartão do incidente ganha a orientação |
 | `monitor` (Argos) | O Argos resume a consulta: "3/3 pipelines ok" |
 | `alerta` (Argos) | O Argos fala o alerta e vai até quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus |
 

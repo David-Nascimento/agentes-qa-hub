@@ -94,9 +94,11 @@ export function lerPrazos(texto = '') {
   return prazos;
 }
 
+// a própria máquina (mock, stack local, Docker): aqui HTTP sem TLS é aceito e a Têmis relaxa os padrões
+const LOCAIS = ['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal'];
 export function ehLocal(valor) {
   try {
-    return ['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal'].includes(new URL(valor).hostname);
+    return LOCAIS.includes(new URL(valor).hostname);
   } catch {
     return false;
   }
@@ -115,8 +117,7 @@ export function lerParams(texto = '') {
 // Token só trafega em HTTPS, exceto para a própria máquina (mock e stack local).
 export function exigirHttps(nome, valor) {
   const u = new URL(valor);
-  const local = ['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal'].includes(u.hostname);
-  if (u.protocol !== 'https:' && !local) {
+  if (u.protocol !== 'https:' && !ehLocal(valor)) {
     throw Object.assign(new Error(`${nome} precisa ser https:// fora da máquina local (recebido: ${u.origin})`), { categoria: 'configuracao', acao: `Troque o ${nome} no .env para https://: o token nunca trafega sem criptografia.` });
   }
 }

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Inter, system-ui, sans-serif; background: #fff; width: 1068px; padding: 16px; color: #1C3312; }
+  .quadro { background: #F1F8EC; border: 1.5px solid #D5E8C8; border-radius: 18px; padding: 16px 20px 20px; }
+  .zeus { margin: 0 auto 26px; width: 760px; background: #2E6B16; color: #fff; border-radius: 10px; padding: 11px 16px; text-align: center; font-size: 15px; }
+  .zeus b { font-size: 17px; margin-right: 8px; }
+  .fluxo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 36px; position: relative; }
+  .caixa { background: #fff; border: 2px solid #4C9A2A; border-radius: 10px; padding: 14px 12px; min-height: 112px; box-shadow: 0 3px 0 #CFE5C2; position: relative; }
+  .caixa small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .8px; color: #5D7651; }
+  .caixa h3 { font-size: 18px; margin: 3px 0 6px; }
+  .caixa p { font-size: 11.5px; line-height: 1.45; color: #3E5634; }
+  .caixa.jira { background: #E8F4E0; border-style: dashed; }
+  .caixa.fim { background: #4C9A2A; color: #fff; border-color: #2E6B16; }
+  .caixa.fim small, .caixa.fim p { color: #E8F4E0; }
+  .seta { position: absolute; right: -27px; top: 50px; color: #4C9A2A; font-size: 20px; font-weight: 700; }
+  .portao { position: absolute; right: -44px; top: -19px; background: #1F7A75; color: #fff; font-size: 10px; font-weight: 700; border-radius: 99px; padding: 4px 9px; white-space: nowrap; z-index: 2; }
+  .portao::after { content: ''; position: absolute; left: 50%; bottom: -5px; border: 5px solid transparent; border-top-color: #1F7A75; border-bottom: 0; margin-left: -5px; }
+  .faixa { margin-top: 18px; border: 1.5px dashed; border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: 210px repeat(4, 1fr); gap: 10px; align-items: center; }
+  .faixa h2 { font-size: 19px; }
+  .faixa .sub { font-size: 11.5px; margin-top: 3px; line-height: 1.4; }
+  .item { background: #fff; border-radius: 8px; padding: 9px 11px; min-height: 62px; }
+  .item b { display: block; font-size: 12.5px; margin-bottom: 3px; }
+  .item span { display: block; font-size: 11px; line-height: 1.4; color: #44505C; }
+  .temis { background: #E6F4F2; border-color: #1F7A75; }
+  .temis h2, .temis .item b { color: #1F7A75; } .temis .sub { color: #3C6C68; } .temis .item { border: 1px solid #BFE1DC; }
+  .argos { background: #F3EEFA; border-color: #6D4C9F; }
+  .argos h2, .argos .item b { color: #4F3580; } .argos .sub { color: #6A5A88; } .argos .item { border: 1px solid #DDD2EE; }
+</style></head><body>
+<div class="quadro">
+  <div class="zeus"><b>Zeus</b> orquestra o fluxo · casa cada resultado com o caso certo · gera .feature, resumo e relatório</div>
+  <div class="fluxo">
+    <div class="caixa jira"><small>JIRA</small><h3>Story</h3><p>Critérios de aceite na descrição ou em campo próprio</p><span class="seta">→</span></div>
+    <div class="caixa"><small>ATENA</small><h3>Cenários</h3><p>Avalia os critérios (0–100) e gera o Gherkin pt-BR, por regras ou IA</p><span class="seta">→</span><span class="portao">Têmis revisa · aprova</span></div>
+    <div class="caixa"><small>HERMES</small><h3>Casos</h3><p>Cria no Zephyr só os casos que ainda não existem</p><span class="seta">→</span></div>
+    <div class="caixa"><small>HEFESTO</small><h3>Execução</h3><p>Roda o job no Jenkins, lê o JUnit e explica cada falha</p><span class="seta">→</span></div>
+    <div class="caixa fim"><small>HERMES</small><h3>Resultado</h3><p>Pass ou Fail de cada caso no ciclo do Zephyr</p></div>
+  </div>
+  <div class="faixa temis">
+    <div><h2>Têmis supervisiona</h2><div class="sub">em todo fluxo do Zeus · regras, sem IA</div></div>
+    <div class="item"><b>Antes de começar</b><span>confere o .env e para sem tocar em nada</span></div>
+    <div class="item"><b>Antes de gravar</b><span>revisa os cenários; com Jira real, espera a aprovação humana</span></div>
+    <div class="item"><b>Prazos</b><span>tempo de cada etapa, etapa lenta, nova tentativa segura</span></div>
+    <div class="item"><b>Erro</b><span>onde · o que aconteceu · o que fazer, e registra o incidente</span></div>
+  </div>
+  <div class="faixa argos">
+    <div><h2>Argos vigia</h2><div class="sub">agente fixo · a cada 5 min · só leitura, sem IA</div></div>
+    <div class="item"><b>Jenkins</b><span>builds, tempo de cada cenário e o porquê da falha</span></div>
+    <div class="item"><b>GitHub Actions</b><span>branch padrão, sem PRs; job e passo que falharam</span></div>
+    <div class="item"><b>Zephyr</b><span>tempo de execução dos casos no ciclo</span></div>
+    <div class="item"><b>Avisa</b><span>falhou · voltou · lento · travado · instável</span></div>
+  </div>
+</div>
+</body></html>
