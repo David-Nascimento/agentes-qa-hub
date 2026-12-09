@@ -89,8 +89,8 @@ export function orientar(e, { etapa, story, cfg = {} } = {}) {
       1: `A story ${story || ''} não existe ou o token não a enxerga: confira a chave e o JIRA_URL.`,
       3: 'Projeto ou API do Zephyr não encontrados: confira JIRA_PROJECT e ZEPHYR_API_PATH.',
       4: cfg.executor?.tipo === 'github'
-        ? `O workflow "${cfg.executor.github.workflow}" não existe em ${cfg.executor.github.repo} ou o token não o enxerga: confira EXECUTOR_GITHUB_REPO e EXECUTOR_GITHUB_WORKFLOW (nome do arquivo .yml).`
-        : `O job "${cfg.jenkins?.job || ''}" não existe: rode npm run hefesto -- jobs e ajuste o JENKINS_JOB.`,
+        ? `O workflow "${cfg.executor.github.workflow}" não existe em ${cfg.executor.github.repo} ou o token não o enxerga: confira ${cfg.executor.prefixo || 'EXECUTOR'}_GITHUB_REPO e ${cfg.executor.prefixo || 'EXECUTOR'}_GITHUB_WORKFLOW (nome do arquivo .yml).`
+        : `O job "${cfg.jenkins?.job || ''}" não existe: rode npm run hefesto -- jobs e ajuste o ${cfg.executor?.prefixo ? `${cfg.executor.prefixo}_JENKINS_JOB` : 'JENKINS_JOB'}.`,
       5: `O ciclo "${cfg.zephyr?.cycle || ''}" não existe: confira o ZEPHYR_CYCLE.`,
     };
     return { categoria: 'configuracao', acao: porEtapa[etapa] || `Confira o nome e o ${VAR_URL[sistema] || 'endereço'} no .env.` };

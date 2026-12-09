@@ -25,6 +25,8 @@
   .item span { display: block; font-size: 11px; line-height: 1.4; color: #44505C; }
   .temis { background: #E6F4F2; border-color: #1F7A75; }
   .temis h2, .temis .item b { color: #1F7A75; } .temis .sub { color: #3C6C68; } .temis .item { border: 1px solid #BFE1DC; }
+  .memo { background: #FBEFF4; border-color: #8E3B5E; }
+  .memo h2, .memo .item b { color: #8E3B5E; } .memo .sub { color: #7A4A60; } .memo .item { border: 1px solid #EBCFDB; }
   .argos { background: #F3EEFA; border-color: #6D4C9F; }
   .argos h2, .argos .item b { color: #4F3580; } .argos .sub { color: #6A5A88; } .argos .item { border: 1px solid #DDD2EE; }
 </style></head><body>
@@ -34,7 +36,7 @@
     <div class="caixa jira"><small>JIRA</small><h3>Story</h3><p>Critérios de aceite na descrição ou em campo próprio</p><span class="seta">→</span></div>
     <div class="caixa"><small>ATENA</small><h3>Cenários</h3><p>Avalia os critérios (0–100) e gera o Gherkin pt-BR, por regras ou IA</p><span class="seta">→</span><span class="portao">Têmis revisa · aprova</span></div>
     <div class="caixa"><small>HERMES</small><h3>Casos</h3><p>Cria no Zephyr só os casos que ainda não existem</p><span class="seta">→</span></div>
-    <div class="caixa"><small>HEFESTO</small><h3>Execução</h3><p>Roda o job no Jenkins, lê o JUnit e explica cada falha</p><span class="seta">→</span></div>
+    <div class="caixa"><small>HEFESTO</small><h3>Execução</h3><p>Jenkins, GitHub Actions, máquina ou JUnit pronto: API, web e app</p><span class="seta">→</span></div>
     <div class="caixa fim"><small>HERMES</small><h3>Resultado</h3><p>Pass ou Fail de cada caso no ciclo do Zephyr</p></div>
   </div>
   <div class="faixa temis">
@@ -43,6 +45,13 @@
     <div class="item"><b>Antes de gravar</b><span>revisa os cenários; com Jira real, espera a aprovação humana</span></div>
     <div class="item"><b>Prazos</b><span>tempo de cada etapa, etapa lenta, nova tentativa segura</span></div>
     <div class="item"><b>Erro</b><span>onde · o que aconteceu · o que fazer, e registra o incidente</span></div>
+  </div>
+  <div class="faixa memo">
+    <div><h2>Íris e Mnemósine</h2><div class="sub">depois de cada execução · só leitura, sem IA</div></div>
+    <div class="item"><b>Íris · camadas</b><span>junta API, web e app por cenário e mostra o que faltou</span></div>
+    <div class="item"><b>Mnemósine · triagem</b><span>falha nova, recorrente, conhecida ou instável</span></div>
+    <div class="item"><b>Memória de erros</b><span>o mesmo erro já visto e o bug ligado a ele</span></div>
+    <div class="item"><b>Busca no Jira</b><span>bug aberto parecido com o erro: possível bug</span></div>
   </div>
   <div class="faixa argos">
     <div><h2>Argos vigia</h2><div class="sub">agente fixo · a cada 5 min · só leitura, sem IA</div></div>

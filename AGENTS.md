@@ -12,7 +12,9 @@ Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). A
   - **Atena · critérios** (`atena/criterios.js`): qualidade dos critérios de aceite (termos vagos, sem resultado, limite sem número). Local, sem IA, funções puras.
   - **Hermes** (`hermes.js`): story, casos e resultados no Jira/Zephyr.
   - **Hefesto** (`hefesto.js`): executa os testes (`EXECUTOR`: jenkins, github, local, junit; ADR 0014) e devolve o resultado de cada um.
-  - **Triagem** (`triagem.js`): nova, recorrente, conhecida, instável (ADR 0015). Regras puras; histórico em `saida/historico/`.
+  - **Íris** (`iris.js`): cobertura por camada (API, web, app; ADR 0016). Junta o resultado de cada camada por cenário. Regras puras.
+  - **Mnemósine** (`mnemosine.js`): memória dos testes (ADR 0015 e 0017): triagem nova/recorrente/conhecida/instável, memória de erros por assinatura e busca de bug aberto no Jira. Só leitura; arquivos em `saida/historico/`.
+  - **Cada funcionalidade nova é um agente** com nome, arquivo, guia, ADR, comando (`npm run <agente>`), skill e personagem no painel.
   - **Zeus** (`zeus.js`): orquestra e grava `saida/<STORY>/`.
   - **Argos** (`argos.js`): agente fixo e **somente leitura** (ADR 0010). Vigia Jenkins, GitHub Actions e Zephyr em laço; regras de alerta são funções puras. Nunca adicionar escrita aqui.
   - **Têmis** (`temis.js`): supervisora (ADR 0012). Prazos por etapa, escalada de erros e portão de revisão antes de o Hermes gravar no Zephyr, com aprovação humana fora da máquina local. Regras puras. Nunca aprovar por conta própria nem afrouxar o portão para "destravar" um fluxo.

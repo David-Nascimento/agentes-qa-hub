@@ -78,30 +78,5 @@ export function criarHermes(cfg) {
     return { status };
   }
 
-  // Triagem: bugs ligados a cada caso no Zephyr e se ainda estão abertos. Só leitura; se o Zephyr não
-  // responder, a triagem segue sem a informação de bug (não derruba o fluxo).
-  async function bugsDosCasos(chaves) {
-    const saida = {};
-    const status = {};
-    for (const caso of [...new Set(chaves.filter(Boolean))]) {
-      try {
-        const tc = await jira.lerCasoTeste(caso);
-        const ligados = (tc.issueLinks || []).map(l => (typeof l === 'string' ? l : l.issueKey || l.key)).filter(Boolean);
-        saida[caso] = [];
-        for (const k of ligados) {
-          if (!status[k]) {
-            const d = await jira.lerIssue(k);
-            const f = d.fields || {};
-            status[k] = { chave: k, status: f.status?.name || '', resumo: f.summary || '', tipo: f.issuetype?.name || '', aberto: (f.status?.statusCategory?.key || '') !== 'done' };
-          }
-          saida[caso].push(status[k]);
-        }
-      } catch (e) {
-        log(`Não consegui ler os bugs ligados a ${caso} (${e.status ? `HTTP ${e.status}` : 'sem resposta'}): a triagem segue sem essa informação`);
-      }
-    }
-    return saida;
-  }
-
-  return { lerStory, listarCampos, criarCasos, gravarResultado, bugsDosCasos };
+  return { lerStory, listarCampos, criarCasos, gravarResultado };
 }

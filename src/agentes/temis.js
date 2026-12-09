@@ -87,29 +87,45 @@ export const classificarErro = (erro, contexto) => orientar(erro, contexto);
 
 // ------------------------------------------------------------------ antes de começar (puro)
 // Confere o .env antes da etapa 1: falta de configuração não pode ser descoberta depois de criar casos e rodar build.
-export function conferirConfiguracao(cfg, { feature = null, existe = () => true } = {}) {
+// O que falta para um executor (o global, EXECUTOR_…, ou o de uma camada, EXECUTOR_<CAMADA>_…)
+function faltasDoExecutor(cfg, ex, jobJenkins, existe, p = 'EXECUTOR') {
   const faltas = [];
   const local = u => ehLocal(u);
-  const ex = cfg.executor || { tipo: 'jenkins' };
-  if (ex.tipo === 'jenkins' && !cfg.jenkins?.job) faltas.push('JENKINS_JOB vazio (job que roda os testes; npm run hefesto -- jobs lista os nomes)');
-  if (!['jenkins', 'github', 'local', 'junit'].includes(ex.tipo)) faltas.push(`EXECUTOR="${ex.tipo}" não existe (use jenkins, github, local ou junit)`);
+  if (!['jenkins', 'github', 'local', 'junit'].includes(ex.tipo)) return [`${p}="${ex.tipo}" não existe (use jenkins, github, local ou junit)`];
+  if (ex.tipo === 'jenkins') {
+    if (!jobJenkins) faltas.push(`${p === 'EXECUTOR' ? 'JENKINS_JOB' : `${p}_JENKINS_JOB (ou JENKINS_JOB)`} vazio (job que roda os testes; npm run hefesto -- jobs lista os nomes)`);
+    if (!local(cfg.jenkins?.url) && !cfg.dryRun && (!cfg.jenkins?.user || !cfg.jenkins?.token)) faltas.push('JENKINS_USER ou JENKINS_TOKEN vazio');
+  }
   if (ex.tipo === 'github') {
-    if (!/^[\w.-]+\/[\w.-]+$/.test(ex.github?.repo || '')) faltas.push('EXECUTOR_GITHUB_REPO vazio ou inválido (dono/repositorio)');
-    if (!ex.github?.workflow) faltas.push('EXECUTOR_GITHUB_WORKFLOW vazio (arquivo do workflow, ex.: testes.yml)');
+    if (!/^[\w.-]+\/[\w.-]+$/.test(ex.github?.repo || '')) faltas.push(`${p}_GITHUB_REPO vazio ou inválido (dono/repositorio)`);
+    if (!ex.github?.workflow) faltas.push(`${p}_GITHUB_WORKFLOW vazio (arquivo do workflow, ex.: testes.yml)`);
     if (!cfg.dryRun && !cfg.github?.token && !local(cfg.github?.api)) faltas.push('GITHUB_TOKEN vazio (disparar workflow exige token com Actions: Read and write)');
   }
-  if (ex.tipo === 'local' && !ex.local?.comando) faltas.push('EXECUTOR_LOCAL_COMANDO vazio (ex.: npx playwright test)');
-  if ((ex.tipo === 'local' || ex.tipo === 'junit') && !ex.junit) faltas.push('EXECUTOR_JUNIT vazio (onde o executor grava o JUnit)');
-  if (ex.tipo === 'junit' && ex.junit && !existe(ex.junit.replace(/[\\/][^\\/]*[*?][^\\/]*$/, ''))) faltas.push(`EXECUTOR_JUNIT: ${ex.junit} não existe`);
+  if (ex.tipo === 'local' && !ex.local?.comando) faltas.push(`${p}_LOCAL_COMANDO vazio (ex.: npx playwright test)`);
+  if ((ex.tipo === 'local' || ex.tipo === 'junit') && !ex.junit) faltas.push(`${p}_JUNIT vazio (onde o executor grava o JUnit)`);
+  if (ex.tipo === 'junit' && ex.junit && !existe(ex.junit.replace(/[\\/][^\\/]*[*?][^\\/]*$/, ''))) faltas.push(`${p}_JUNIT: ${ex.junit} não existe`);
+  return faltas;
+}
+
+export function conferirConfiguracao(cfg, { feature = null, existe = () => true } = {}) {
+  const local = u => ehLocal(u);
+  const faltas = [];
+  if (cfg.camadas?.length) {
+    for (const c of cfg.camadas) {
+      const p = `EXECUTOR_${c.nome.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+      faltas.push(...faltasDoExecutor({ ...cfg, jenkins: { ...cfg.jenkins, job: c.jenkinsJob } }, c, c.jenkinsJob, existe, p).map(f => `[${c.nome}] ${f}`));
+    }
+  } else {
+    faltas.push(...faltasDoExecutor(cfg, cfg.executor || { tipo: 'jenkins' }, cfg.jenkins?.job, existe));
+  }
   if (!cfg.dryRun && !cfg.zephyr?.cycle) faltas.push('ZEPHYR_CYCLE vazio (ciclo onde os resultados são gravados)');
   if (!local(cfg.jira?.url)) {
     if (!cfg.jira?.token) faltas.push('JIRA_TOKEN vazio');
     if (cfg.jira?.auth === 'basic' && !cfg.jira?.user) faltas.push('JIRA_USER vazio (JIRA_AUTH=basic)');
   }
-  if (ex.tipo === 'jenkins' && !local(cfg.jenkins?.url) && !cfg.dryRun && (!cfg.jenkins?.user || !cfg.jenkins?.token)) faltas.push('JENKINS_USER ou JENKINS_TOKEN vazio');
   if (cfg.ia?.provider && !cfg.ia?.key && !(cfg.ia?.url && local(cfg.ia.url))) faltas.push(`IA_API_KEY vazio (IA_PROVIDER=${cfg.ia.provider})`);
   if (feature && !existe(feature)) faltas.push(`o arquivo ${feature} não existe`);
-  return faltas;
+  return [...new Set(faltas)];
 }
 
 // ------------------------------------------------------------------ prazos (puro)

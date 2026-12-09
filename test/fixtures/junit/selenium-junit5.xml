@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="br.com.qa.web.CarrinhoTest" time="9.88" tests="2" errors="0" skipped="0" failures="1">
+  <testcase name="PROJ-T60 Adiciona produto ao carrinho" classname="br.com.qa.web.CarrinhoTest" time="4.12"/>
+  <testcase name="PROJ-T61 Remove produto do carrinho" classname="br.com.qa.web.CarrinhoTest" time="5.76">
+    <failure message="expected: &lt;0&gt; but was: &lt;1&gt;" type="org.opentest4j.AssertionFailedError"><![CDATA[org.opentest4j.AssertionFailedError: expected: <0> but was: <1>
+	at br.com.qa.web.CarrinhoTest.removeProduto(CarrinhoTest.java:44)]]></failure>
+  </testcase>
+</testsuite>

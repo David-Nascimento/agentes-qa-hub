@@ -7,18 +7,19 @@ import { join } from 'node:path';
 import { criarMock } from '../../mock/servidor.js';
 import { carregarConfig } from '../../src/core/config.js';
 import { executarFluxo } from '../../src/agentes/zeus.js';
+import { criarMnemosine } from '../../src/agentes/mnemosine.js';
 
 let pasta;
 before(async () => { pasta = await mkdtemp(join(tmpdir(), 'agentes-triagem-')); });
 after(async () => { await rm(pasta, { recursive: true, force: true }); });
 
-async function comMock(opcoes, fn) {
+async function comMock(opcoes, fn, extra = {}) {
   const mock = criarMock({ falhar: 'bloque', ...opcoes });
   await new Promise(ok => mock.servidor.listen(0, '127.0.0.1', ok));
   const base = `http://127.0.0.1:${mock.servidor.address().port}`;
   const cfg = carregarConfig({
     JIRA_URL: base, JIRA_TOKEN: 't-123456', JIRA_PROJECT: 'PROJ', ZEPHYR_CYCLE: 'PROJ-C1', JENKINS_URL: base, JENKINS_USER: 'a',
-    JENKINS_TOKEN: 't-654321', JENKINS_JOB: 'karate-api-tests', POLL_MS: '10', TEMIS_SILENCIOSA: 'true', ARGOS_PASTA: join(pasta, 'argos'),
+    JENKINS_TOKEN: 't-654321', JENKINS_JOB: 'karate-api-tests', POLL_MS: '10', TEMIS_SILENCIOSA: 'true', ARGOS_PASTA: join(pasta, 'argos'), ...extra,
   });
   try { return await fn({ mock, cfg }); } finally { mock.servidor.close(); }
 }
@@ -76,3 +77,58 @@ async function executarFluxoCom(falhar, saida, cfgBase, rodada) {
   });
   try { return await executarFluxo(cfg, 'PROJ-101', { saida }); } finally { mock.servidor.close(); }
 }
+
+test('busca inteligente: sem bug ligado, aponta o bug aberto com as mesmas palavras do erro (o concluído não)', async () => {
+  const saida = join(pasta, 's3');
+  await comMock({}, async ({ cfg }) => {
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida });
+    const f = r.resultados.find(x => x.status === 'fail');
+    assert.equal(f.triagem.tipo, 'nova'); // provável não é certeza: o tipo não muda
+    assert.equal(f.triagem.bugProvavel.chave, 'PROJ-88');
+    assert.match(f.triagem.motivo, /possível bug PROJ-88 \("Conta não bloqueia após 3 senhas erradas"\)/);
+  });
+});
+
+test('memória: bug ligado à mão vale para o mesmo erro em outra execução (e outro caso)', async () => {
+  const saida = join(pasta, 's4');
+  await comMock({}, async ({ cfg }) => {
+    const r1 = await executarFluxo(cfg, 'PROJ-101', { saida });
+    const f1 = r1.resultados.find(x => x.status === 'fail');
+    const ligados = await criarMnemosine(cfg, { saida }).ligar(f1.chave, 'PROJ-88');
+    assert.equal(ligados.length, 1);
+    const r2 = await executarFluxo(cfg, 'PROJ-101', { saida }); // sem .feature: o caso agora tem outra chave
+    const f2 = r2.resultados.find(x => x.status === 'fail');
+    assert.notEqual(f2.chave, f1.chave);
+    assert.equal(f2.triagem.tipo, 'conhecida');
+    assert.equal(f2.triagem.origemBug, 'memoria');
+    assert.match(f2.triagem.motivo, new RegExp(`mesmo erro do bug PROJ-88 \\(Em andamento\\), visto em ${f1.chave}`));
+  });
+});
+
+test('memória aprende: o bug ligado no Zephyr passa a valer para o mesmo erro onde não está ligado', async () => {
+  const saida = join(pasta, 's5');
+  await comMock({ bugs: { bloque: ['PROJ-88'] } }, async ({ cfg }) => {
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida });
+    assert.equal(r.resultados.find(x => x.status === 'fail').triagem.origemBug, undefined); // veio do issueLinks
+  });
+  await comMock({}, async ({ cfg }) => {
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida });
+    const f = r.resultados.find(x => x.status === 'fail');
+    assert.deepEqual([f.triagem.tipo, f.triagem.bug, f.triagem.origemBug], ['conhecida', 'PROJ-88', 'memoria']);
+  });
+  const erros = await criarMnemosine(carregarConfig({}), { saida }).erros();
+  assert.equal(erros[0].vezes, 2);
+  assert.deepEqual(erros[0].bugs, ['PROJ-88']);
+});
+
+test('sem bug e sem busca no Jira: diz que o mesmo erro já foi visto, quantas vezes e desde quando', async () => {
+  const saida = join(pasta, 's6');
+  await comMock({}, async ({ cfg }) => {
+    await executarFluxo(cfg, 'PROJ-101', { saida });
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida });
+    const f = r.resultados.find(x => x.status === 'fail');
+    assert.equal(f.triagem.tipo, 'recorrente');
+    assert.match(f.triagem.motivo, /· mesmo erro já visto 1 vez\(es\) desde \d{2}\/\d{2} \(PROJ-T\d+\)$/);
+    assert.equal(f.triagem.bugProvavel, undefined);
+  }, { MNEMOSINE_BUSCA_JIRA: 'false' });
+});

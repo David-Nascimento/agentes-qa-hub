@@ -30,6 +30,16 @@ export function descreverExecutor(cfg) {
   }
 }
 
+// Configuração de uma camada (api, web, app…) no formato que o resto do Hefesto já entende
+export function cfgDaCamada(cfg, camada) {
+  if (!camada) return cfg;
+  return {
+    ...cfg,
+    executor: { tipo: camada.tipo, github: camada.github, local: camada.local, junit: camada.junit, prefixo: `EXECUTOR_${camada.nome.toUpperCase().replace(/[^A-Z0-9]/g, '_')}` },
+    jenkins: { ...cfg.jenkins, job: camada.jenkinsJob },
+  };
+}
+
 // Resultado geral a partir dos casos (o JUnit não diz "UNSTABLE"; o Jenkins diz)
 export function resultadoGeral(casos, sucesso = true) {
   if (!sucesso && !casos.some(c => c.status === 'fail')) return 'FAILURE';

@@ -19,3 +19,5 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0013](0013-erro-em-tres-linhas-e-argos-explica.md) | Erro em três linhas e o Argos explica a falha | Aceito |
 | [0014](0014-executores-e-junit.md) | Executores do Hefesto e JUnit como formato comum | Aceito |
 | [0015](0015-triagem-das-falhas.md) | Triagem das falhas: nova, recorrente, conhecida e instável | Aceito |
+| [0016](0016-iris-cobertura-por-camada.md) | Íris: a mesma story em API, web e app, com cobertura por camada | Aceito |
+| [0017](0017-mnemosine-memoria-de-erros.md) | Mnemósine: memória de erros e busca de bug já aberto | Aceito |

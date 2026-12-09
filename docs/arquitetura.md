@@ -29,7 +29,8 @@ src/
 │   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado) · pacote.js (QA Automation Kit)
 │   ├── hermes.js   casos e resultados
 │   ├── hefesto.js  executores (jenkins, github, local, junit) e leitura dos testes
-│   ├── triagem.js  falha nova, recorrente, conhecida ou instável
+│   ├── iris.js     cobertura por camada (API, web, app)
+│   ├── mnemosine.js memória: triagem, erros já vistos, busca de bug
 │   ├── zeus.js     orquestração e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada
 │   └── argos.js    agente fixo, só leitura: pipelines e tempos dos cenários

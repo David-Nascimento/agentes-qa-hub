@@ -41,6 +41,9 @@ function motivoDaFalha(falha) {
   const linhas = falha.texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const util = linhas.find(l => /(Exception|Error)\b.*:|expected|esperad|assert|status code|mismatch|falhou|failed|timed out/i.test(l)) || linhas[0] || '';
   let base = msg && !GENERICA.test(msg) ? msg : util || msg || falha.attrs.type || falha.tag;
+  // Selenium/Appium: a mensagem não diz o tipo; "NoSuchElementException: …" ajuda a achar a causa
+  const tipo = String(falha.attrs.type || '').split(/[.:]+/).pop();
+  if (/(Exception|Error)$/.test(tipo) && !/Assert|Expectation/.test(tipo) && !base.includes(tipo)) base = `${tipo}: ${base}`;
   // Playwright e Jest explicam em linhas separadas: junta "Expected …" e "Received …"
   const detalhes = linhas.filter(l => /^(Expected|Received)( string| value)?:/i.test(l) && !base.includes(l)).slice(0, 2);
   if (detalhes.length) base += ` · ${detalhes.join(' · ')}`;

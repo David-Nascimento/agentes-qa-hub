@@ -2,13 +2,28 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.15.0] - 2026-12-09
+
+### Adicionado
+- **Cada funcionalidade é um agente.** Dois novos, com guia, ADR, comando, skill e personagem no coworking:
+  - **Íris** (ADR 0016, [guia](docs/guias/iris.md)): a mesma story em **API, web e app**, cada camada no seu executor (`CAMADAS=api,web,app`, `EXECUTOR_<CAMADA>_…`). Resultado combinado por cenário (falha se qualquer camada falhar), cobertura por camada, testes sem cenário, cenários sem resultado e cobertura **esperada** pelas tags `@api`/`@web`/`@app` (`@mobile`). Uma camada fora não derruba as outras. `npm run iris -- <STORY>`.
+  - **Mnemósine** (ADR 0017, [guia](docs/guias/mnemosine.md)): assume a triagem e ganha **memória de erros** (assinatura sem números, ids e URLs; parecido por palavras) com o bug ligado a cada erro, que passa a valer para o mesmo erro em outros casos; **busca inteligente** de bugs abertos no Jira (JQL + pontuação) mostrada como "possível bug". `npm run mnemosine -- erros | buscar | ligar`.
+- Formatos de app e web testados: **Appium** com WebdriverIO, TestNG/Surefire e pytest, e **Selenium** com JUnit 5. O motivo da falha ganha o tipo da exceção (`NoSuchElementException: …`).
+- Triagem por camada: "PROJ-T3 nova no web".
+- A Têmis confere o `.env` de cada camada; a orientação do erro cita a variável da camada (`EXECUTOR_WEB_GITHUB_REPO`).
+- Mock: busca JQL (`/rest/api/2/search`).
+
+### Alterado
+- `triagem.js` virou `mnemosine.js`; a leitura dos bugs ligados saiu do Hermes e foi para a Mnemósine.
+- No painel, o Hefesto é "execução dos testes"; a triagem é dita pela Mnemósine e a cobertura, pela Íris.
+
 ## [0.14.0] - 2026-12-09
 
 ### Adicionado
 - **Executores do Hefesto** (`EXECUTOR`, ADR 0014, [guia](docs/guias/executores.md)): `jenkins` (padrão), `github` (dispara workflow do GitHub Actions, espera e baixa o JUnit do artefato), `local` (roda um comando na máquina) e `junit` (só lê um arquivo). `npm run zeus -- <STORY> --junit <caminho>` e `npm run hefesto -- junit <caminho>`.
 - Leitor de **JUnit XML** sem dependências, testado com Playwright, Cypress, RSpec, Karate, pytest e k6; leitor de ZIP para os artefatos do GitHub.
 - Casamento do resultado também pela chave no estilo do pytest (`test_PROJ_T12_…`) e pelo nome no fim do título (describe do Playwright e do Cypress).
-- **Triagem das falhas** (ADR 0015, [guia](docs/guias/triagem.md)): nova, recorrente, conhecida (bug aberto ligado ao caso no Zephyr) e instável, mais "voltou" para quem passou depois de falhar. Aparece no terminal, no `resumo.md`, no comentário do Zephyr, no painel (cena do Hefesto com o Zeus e placar) e nos alertas do Argos. Histórico em `saida/historico/cenarios.json`, somado ao do Argos.
+- **Triagem das falhas** (ADR 0015, [guia](docs/guias/mnemosine.md)): nova, recorrente, conhecida (bug aberto ligado ao caso no Zephyr) e instável, mais "voltou" para quem passou depois de falhar. Aparece no terminal, no `resumo.md`, no comentário do Zephyr, no painel (cena do Hefesto com o Zeus e placar) e nos alertas do Argos. Histórico em `saida/historico/cenarios.json`, somado ao do Argos.
 - A Têmis confere o `.env` de cada executor antes de começar; a orientação do erro conhece o GitHub (404 do workflow, 422 sem `workflow_dispatch`, permissão de escrita).
 - Mock: GitHub Actions como executor (disparo, execução, artefato ZIP com JUnit), casos com `issueLinks` (`MOCK_BUGS`) e os bugs PROJ-88 (aberto) e PROJ-89 (concluído).
 

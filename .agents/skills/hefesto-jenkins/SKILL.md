@@ -5,7 +5,7 @@ description: Dispara jobs no Jenkins, acompanha o build e mostra o resultado de 
 
 # Hefesto: Jenkins (e outros executores)
 
-O Hefesto também roda no GitHub Actions, num comando local ou só lê um JUnit (`EXECUTOR`, veja `docs/guias/executores.md`). Para ler um resultado pronto: `npm run hefesto -- junit <caminho>`. Cada falha do Zeus sai com a triagem (nova, recorrente, conhecida, instável): comece pelas **novas** (`docs/guias/triagem.md`).
+O Hefesto também roda no GitHub Actions, num comando local ou só lê um JUnit (`EXECUTOR`, veja `docs/guias/executores.md`). Para ler um resultado pronto: `npm run hefesto -- junit <caminho>`. A triagem de cada falha é da Mnemósine (skill `mnemosine-memoria`) e a cobertura por camada, da Íris (skill `iris-cobertura`).
 
 ## Passos
 

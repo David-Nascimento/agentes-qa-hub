@@ -32,6 +32,21 @@ test('Cypress, RSpec, Karate, pytest e k6', () => {
   assert.deepEqual(resumo(ler('k6')), ['fail:http_req_duration - p(95)<500', 'pass:http_req_failed - rate<0.01']);
 });
 
+test('app e web: Appium (WebdriverIO, TestNG/Surefire, pytest) e Selenium com JUnit 5', () => {
+  const wdio = ler('appium-webdriverio');
+  assert.deepEqual(wdio.map(x => x.status), ['pass', 'fail', 'pass']);
+  assert.match(wdio[1].erro, /Expected: "E-mail ou senha inválidos" · Received: "Erro inesperado"$/);
+  const testng = ler('appium-testng-surefire');
+  assert.deepEqual(testng.map(x => x.status), ['pass', 'fail', 'fail']);
+  assert.equal(testng[1].erro, 'expected [E-mail ou senha inválidos] but found [Erro inesperado]');
+  assert.equal(testng[2].erro, 'NoSuchElementException: An element could not be located on the page using the given search parameters.');
+  assert.match(ler('appium-pytest')[1].erro, /TimeoutException: Message: tela de bloqueio não apareceu em 10s/);
+  assert.equal(ler('selenium-junit5')[1].erro, 'expected: <0> but was: <1>');
+  // o resultado volta para o caso pela chave no nome do método (PROJ_T51_…)
+  const r = casarResultados([{ id: 'a', nome: 'Mostra erro com senha errada' }, { id: 'b', nome: 'Bloqueia após 3 tentativas' }], { a: 'PROJ-T51', b: 'PROJ-T52' }, testng, 'app');
+  assert.deepEqual(r.map(x => x.status), ['fail', 'fail']);
+});
+
 test('JUnit: entidades, CDATA, testcase sem fechar e arquivo que não é JUnit', () => {
   assert.equal(decodificar('a &lt;b&gt; &amp; &#233; &#x41; &quot;x&quot;'), 'a <b> & é A "x"');
   const c = lerJUnit('<testsuite><testcase name="A"><failure><![CDATA[x <y>\nAssertionError: deu ruim]]></failure><testcase name="B" time="0,5"/></testsuite>');

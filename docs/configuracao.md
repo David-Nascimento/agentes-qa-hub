@@ -59,6 +59,24 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 
 Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** no repositório dos testes.
 
+## Camadas (Íris)
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `CAMADAS` | vazio (um executor só) | Camadas da story, ex.: `api,web,app` ([guia](guias/iris.md)) |
+| `EXECUTOR_<CAMADA>` | `jenkins` | Executor da camada: `jenkins`, `github`, `local` ou `junit` |
+| `EXECUTOR_<CAMADA>_JENKINS_JOB` | `JENKINS_JOB` | Job da camada |
+| `EXECUTOR_<CAMADA>_GITHUB_REPO`, `_GITHUB_WORKFLOW`, `_GITHUB_REF`, `_GITHUB_ARTEFATO` | — | Workflow da camada |
+| `EXECUTOR_<CAMADA>_LOCAL_COMANDO`, `_LOCAL_PASTA`, `_JUNIT` | — | Comando e JUnit da camada |
+
+## Mnemósine (memória e triagem)
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `MNEMOSINE_BUSCA_JIRA` | `true` | Procura no Jira bugs abertos parecidos com cada erro sem bug |
+| `MNEMOSINE_MAX_BUSCAS` | `3` | Buscas JQL por execução |
+| `MNEMOSINE_SEMELHANCA` | `0.6` | A partir de quanto (0,3 a 1) um erro guardado conta como parecido |
+
 ## Têmis (supervisora)
 
 | Variável | Padrão | Descrição |

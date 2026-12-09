@@ -1,6 +1,6 @@
 # Guia dos executores: onde o Hefesto roda os testes
 
-O Hefesto não depende mais do Jenkins. Ele roda os testes (ou só lê o resultado) num destes **executores** e devolve o resultado de cada cenário no mesmo formato. Para o Zeus, a Têmis, o Hermes e o painel, nada muda. Decisão técnica: [ADR 0014](../adr/0014-executores-e-junit.md).
+O Hefesto não depende mais do Jenkins. Para rodar várias camadas da mesma story (API, web e app), cada uma num executor, veja a [Íris](iris.md). Ele roda os testes (ou só lê o resultado) num destes **executores** e devolve o resultado de cada cenário no mesmo formato. Para o Zeus, a Têmis, o Hermes e o painel, nada muda. Decisão técnica: [ADR 0014](../adr/0014-executores-e-junit.md).
 
 | `EXECUTOR` | O que faz | Bom para |
 | --- | --- | --- |

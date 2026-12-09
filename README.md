@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.14.0](https://img.shields.io/badge/vers%C3%A3o-0.14.0-4C9A2A)
+![Versão 0.15.0](https://img.shields.io/badge/vers%C3%A3o-0.15.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -16,9 +16,11 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | --- | --- |
 | **Atena** | Avalia a **qualidade dos critérios de aceite**, gera cenários BDD (Gherkin pt-BR) por regras ou com IA e lê o `.feature` revisado pelo QA. |
 | **Hermes** | Jira + Zephyr Scale **Server/DC**: lê a story, cria os casos ligados a ela e grava o resultado de cada caso no ciclo. |
-| **Hefesto** | Executa os testes no Jenkins, no GitHub Actions, na máquina ou só lê um JUnit de qualquer pipeline; explica o motivo de cada falha e faz a **triagem**: nova, recorrente, conhecida ou instável. [Executores](docs/guias/executores.md) · [Triagem](docs/guias/triagem.md). |
+| **Hefesto** | Executa os testes no Jenkins, no GitHub Actions, na máquina ou só lê um JUnit de qualquer pipeline (Karate, Playwright, Cypress, Selenium, Appium, RSpec, pytest, k6) e explica o motivo de cada falha. [Executores](docs/guias/executores.md). |
 | **Zeus** | Orquestra o fluxo, casa cada resultado com o caso certo e gera `.feature`, resumo e relatório. |
 | **Argos** | Agente fixo, **só leitura**: a cada 5 minutos, sozinho, vigia as pipelines do Jenkins e do GitHub Actions e o tempo dos cenários no Zephyr. Avisa de falha, lentidão e cenário instável. [Guia](docs/guias/argos.md). |
+| **Íris** | Cobertura por camada: a mesma story em **API, web e app**, cada camada no seu executor; junta o resultado por cenário e mostra o que cada camada cobriu e o que faltou. [Guia](docs/guias/iris.md). |
+| **Mnemósine** | Memória dos testes: faz a **triagem** de cada falha (nova, recorrente, conhecida, instável), reconhece o **mesmo erro** já visto e o bug ligado a ele e **busca no Jira** bugs abertos parecidos. [Guia](docs/guias/mnemosine.md). |
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
 
 **Sem dependências** (só Node.js 22.9+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
@@ -29,7 +31,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 121 testes
+npm test                      # 136 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -50,9 +52,9 @@ O [QA Automation Kit](docs/guias/qa-automation-kit.md) projeta e escreve os test
 
 ![Agentes e kit trocam arquivos em saida/<STORY>/](docs/img/integracao-kit.png)
 
-## Qualquer executor, falhas com triagem
+## API, web e app, com memória das falhas
 
-O Hefesto roda os testes onde eles já rodam e traz o resultado para o caso certo no Zephyr:
+O Hefesto roda os testes onde eles já rodam, a Íris junta as camadas e a Mnemósine diz o que olhar primeiro:
 
 ```powershell
 # Playwright no GitHub Actions: dispara o workflow, espera e lê o JUnit do artefato
@@ -63,16 +65,19 @@ npm run zeus -- PROJ-101
 npm run zeus -- PROJ-101 --junit E:\resultados\junit.xml
 ```
 
-Cada falha sai com um tipo, para você saber o que olhar primeiro: 🆕 **nova** (passava antes), 🔁 **recorrente** (já falhava e não tem bug), 📌 **conhecida** (bug aberto ligado ao caso no Zephyr) ou 🎲 **instável** (alterna entre passar e falhar).
+Com `CAMADAS=api,web,app`, a mesma story roda no Karate (Jenkins), no Playwright (GitHub Actions) e no Appium (emulador), e a **Íris** mostra a cobertura de cada camada e o que as tags `@api`/`@web`/`@app` pediam e não veio. Cada falha sai com a triagem da **Mnemósine**: 🆕 **nova**, 🔁 **recorrente**, 📌 **conhecida** (bug aberto ligado ao caso ou ao mesmo erro numa falha anterior) ou 🎲 **instável**, mais o **possível bug** que ela achou no Jira.
 
 ```
-[Zeus] Triagem: PROJ-T3 nova · PROJ-T4 conhecida (PROJ-88)
-[Zeus] Pronto: 2 ok, 2 falha (1 nova, 1 conhecida), 0 sem resultado → saida/PROJ-101
+[Íris] Cobertura: 4/4 cenário(s) com resultado · api 3 ok/1 falha · web 3 ok/1 falha · app 1 ok/1 falha/1 sem cenário
+[Mnemósine] Triagem: PROJ-T3 nova no api (possível PROJ-88)
+[Zeus] Pronto: 3 ok, 1 falha (1 nova), 0 sem resultado → saida/PROJ-101
 ```
 
-![O Hefesto avisa o Zeus da falha nova](docs/img/triagem.png)
+| A Mnemósine lembra do erro e aponta o bug | A Íris mostra a cobertura de cada camada |
+| --- | --- |
+| ![Triagem](docs/img/triagem.png) | ![Cobertura](docs/img/cobertura.png) |
 
-[Guia dos executores](docs/guias/executores.md) · [Guia da triagem](docs/guias/triagem.md).
+[Executores](docs/guias/executores.md) · [Íris: camadas](docs/guias/iris.md) · [Mnemósine: memória e triagem](docs/guias/mnemosine.md).
 
 ## Têmis: supervisão e revisão antes de gravar
 
@@ -188,15 +193,15 @@ agentes-qa-hub/
 | [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
-| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, triagem, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (15 decisões) |
+| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (17 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (121 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (136 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
@@ -204,8 +209,9 @@ agentes-qa-hub/
 | Integração com o QA Automation Kit | ✅ `story.json` e `casos.json` · ⏳ primeiro uso num repositório real |
 | Têmis: prazos, nova tentativa segura, portão e aprovação | ✅ no mock · ⏳ primeira aprovação no Jira corporativo |
 | Executores: GitHub Actions, comando local e JUnit (Playwright, Cypress, RSpec, Karate, pytest, k6) | ✅ no mock · ⏳ primeiro workflow real |
-| Triagem das falhas (nova, recorrente, conhecida, instável) | ✅ no mock · ⏳ bugs ligados no Zephyr corporativo |
-| Pacote do Antigravity | ✅ 8 skills e 2 rules |
+| Íris: API + web + app na mesma story, cobertura por camada (Appium e Selenium no formato JUnit) | ✅ no mock · ⏳ primeiro app real |
+| Mnemósine: triagem, memória de erros e busca de bug no Jira | ✅ no mock · ⏳ Jira corporativo |
+| Pacote do Antigravity | ✅ 10 skills e 2 rules |
 
 ## Próximos passos
 

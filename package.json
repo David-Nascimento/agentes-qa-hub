@@ -1,7 +1,7 @@
 {
   "name": "agentes-qa-hub",
-  "version": "0.14.0",
-  "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins), Zeus (orquestrador), Argos (monitor contínuo) e Têmis (supervisora).",
+  "version": "0.15.0",
+  "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins), Zeus (orquestrador), Argos (monitor contínuo) e Têmis (supervisora), Mnemósine (memória e triagem) e Íris (cobertura por camada).",
   "type": "module",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
@@ -16,6 +16,8 @@
     "zeus": "node --env-file-if-exists=.env src/cli/index.js zeus",
     "argos": "node --env-file-if-exists=.env src/cli/index.js argos",
     "temis": "node --env-file-if-exists=.env src/cli/index.js temis",
+    "mnemosine": "node --env-file-if-exists=.env src/cli/index.js mnemosine",
+    "iris": "node --env-file-if-exists=.env src/cli/index.js iris",
     "test": "node --test \"test/**/*.test.js\"",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:integracao": "node --test \"test/integracao/*.test.js\"",

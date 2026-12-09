@@ -1,7 +1,7 @@
 // Triagem das falhas: regras puras.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classificar, contarTriagem, frase, historicoDoArgos, juntarHistoricos, trocas, triagemMarkdown, triar } from '../../src/agentes/triagem.js';
+import { classificar, contarTriagem, frase, historicoDoArgos, juntarHistoricos, trocas, triagemMarkdown, triar } from '../../src/agentes/mnemosine.js';
 
 const tipo = (status, anteriores, bugs) => classificar(status, anteriores, bugs)?.tipo ?? null;
 
@@ -62,4 +62,36 @@ test('contagem, frase e tabela do resumo', () => {
   assert.ok(md.indexOf('T2') < md.indexOf('T1'), 'nova vem antes de conhecida');
   assert.match(md, /✅ voltou/);
   assert.equal(triagemMarkdown([{ nome: 'x' }]), '');
+});
+
+// ---------------------------------------------------------------- memória de erros
+import { assinaturaDoErro, normalizarErro, palavras, palavrasChave, pontuarBug, procurarErro, registrarErro, semelhanca } from '../../src/agentes/mnemosine.js';
+
+test('assinatura: o mesmo erro com números, ids, URLs e linhas diferentes é o mesmo erro', () => {
+  const a = 'status code was: 500, expected: 401, url: https://api.x/users/123, at login.feature:12';
+  const b = 'Status code was: 503, expected: 401, url: https://api.y/users/9, at login.feature:40';
+  assert.equal(normalizarErro(a), 'status code was: #, expected: #, url: <url>, at <local>');
+  assert.equal(assinaturaDoErro(a), assinaturaDoErro(b));
+  assert.notEqual(assinaturaDoErro(a), assinaturaDoErro('expected 200 but was 401'));
+  assert.equal(normalizarErro('sessão 9f1c2a7b3d4e5f60 caiu'), 'sessao <id> caiu');
+});
+
+test('palavras pelo radical, semelhança e palavras-chave da busca', () => {
+  assert.ok(palavras('A conta bloqueada').has('bloque'));
+  assert.ok(palavras('Conta não bloqueia').has('bloque'));
+  assert.ok(!palavras('Expected error message').size, 'palavras genéricas não contam');
+  assert.equal(semelhanca('conta bloqueada login aceito', 'login aceito conta bloqueada'), 1);
+  assert.deepEqual(palavrasChave('Esperava a conta bloqueada, mas o login foi aceito'), ['bloqueada', 'aceito', 'conta', 'login']);
+  assert.deepEqual(pontuarBug('Esperava a conta bloqueada, mas o login foi aceito', { resumo: 'Conta não bloqueia após 3 senhas erradas', descricao: '' }), { pontos: 0.5, comum: 2 });
+});
+
+test('memória: registra, acha o mesmo erro e o parecido, guarda o bug', () => {
+  const mem = {};
+  registrarErro(mem, { erro: 'Timeout: tela de bloqueio não apareceu em 10s', chave: 'P-T3', ts: '2026-12-08T10:00:00Z' });
+  const sig = registrarErro(mem, { erro: 'Timeout: tela de bloqueio não apareceu em 15s', chave: 'P-T9', ts: '2026-12-09T10:00:00Z', bug: 'P-88' });
+  assert.deepEqual([mem[sig].vezes, mem[sig].cenarios, mem[sig].bugs, mem[sig].primeira], [2, ['P-T3', 'P-T9'], ['P-88'], '2026-12-08T10:00:00Z']);
+  assert.equal(procurarErro(mem, 'Timeout: tela de bloqueio não apareceu em 30s').igual, true);
+  const parecido = procurarErro(mem, 'TimeoutException: a tela de bloqueio não apareceu');
+  assert.ok(parecido && !parecido.igual && parecido.semelhanca >= 0.6);
+  assert.equal(procurarErro(mem, 'expected 200 but was 500'), null);
 });

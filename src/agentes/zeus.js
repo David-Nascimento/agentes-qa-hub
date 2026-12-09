@@ -17,11 +17,12 @@ import {
 } from './atena/index.js';
 import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from './hermes.js';
-import { criarHefesto, descreverExecutor } from './hefesto.js';
-import { contarTriagem, frase, gravarHistorico, lerJson, triagemMarkdown, triar, ROTULO } from './triagem.js';
+import { cfgDaCamada, criarHefesto, descreverExecutor } from './hefesto.js';
+import { coberturaMarkdown, criarIris } from './iris.js';
+import { criarMnemosine, frase, triagemMarkdown, ROTULO } from './mnemosine.js';
 import { logger } from '../core/log.js';
 import { emitir } from '../core/eventos.js';
-import { ErroEtapa, erroCom } from '../core/erros.js';
+import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
 import { conferirConfiguracao, criarTemis } from './temis.js';
 import { existsSync } from 'node:fs';
 
@@ -50,6 +51,8 @@ export function casarResultados(cenarios, chaves, casosJenkins, onde = 'Jenkins'
       nome: c.nome,
       chave,
       status: achado ? achado.status : 'skip',
+      encontrado: !!achado,
+      teste: achado?.nome || null,
       duracao: achado?.duracao || 0,
       erro: achado?.erro || (achado ? '' : `Cenário não encontrado no relatório do ${onde}`),
     };
@@ -75,6 +78,7 @@ export function resumoMarkdown(r) {
   ];
   const falhas = r.resultados.filter(x => x.erro);
   if (falhas.length) linhas.push('', '## Falhas', ...falhas.map(x => `- **${x.chave || x.cenario}**${x.triagem ? ` (${ROTULO[x.triagem.tipo]})` : ''}: ${x.erro}`));
+  if (r.cobertura) linhas.push(coberturaMarkdown(r.resultados, r.cobertura));
   const tri = triagemMarkdown(r.resultados);
   if (tri) linhas.push(tri);
   return linhas.join('\n') + '\n';
@@ -198,45 +202,60 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     await writeFile(join(pasta, `${storyKey}.feature`), montarFeature(gerado, chaves));
   }
 
-  const executor = descreverExecutor(cfg);
-  etapa(4, 'Hefesto', `Hefesto executando: ${executor.rotulo}`, executor.acao);
-  const build = await hefesto.executar(cfg.jenkins.job, params);
-  emitir(cfg, {
-    agente: 'Hefesto',
-    tipo: 'build',
-    story: storyKey,
-    job: build.job,
-    numero: build.numero ?? null,
-    resultado: build.simulado ? 'SIMULADO' : build.resultado,
-    pass: build.casos.filter(c => c.status === 'pass').length,
-    fail: build.casos.filter(c => c.status === 'fail').length,
-  });
+  // etapa 4: uma camada (EXECUTOR) ou várias (CAMADAS=api,web,app), cada uma no seu executor
+  const multi = (cfg.camadas || []).length > 0;
+  const camadas = multi ? cfg.camadas : [null];
+  const descricoes = camadas.map(c => descreverExecutor(cfgDaCamada(cfg, c)));
+  etapa(4, 'Hefesto',
+    multi ? `Hefesto executando ${camadas.length} camadas: ${camadas.map((c, i) => `${c.nome} (${descricoes[i].rotulo})`).join(' · ')}` : `Hefesto executando: ${descricoes[0].rotulo}`,
+    multi ? `executar as camadas ${camadas.map(c => c.nome).join(', ')}` : descricoes[0].acao);
+  const execucoes = [];
+  for (const [i, camada] of camadas.entries()) {
+    const cfgC = cfgDaCamada(cfg, camada);
+    const nome = camada?.nome || '';
+    try {
+      const b = await (multi ? criarHefesto(cfgC) : hefesto).executar(cfgC.jenkins.job, params);
+      const tipoEx = cfgC.executor?.tipo || 'jenkins';
+      const origem = tipoEx === 'github' ? `GitHub ${b.job}` : tipoEx === 'jenkins' ? `Jenkins ${b.job}` : b.job;
+      execucoes.push({ camada: nome, rotulo: descricoes[i].rotulo, onde: descricoes[i].onde, origem, ref: b.numero != null ? `#${b.numero}` : '', build: b });
+      emitir(cfg, {
+        agente: 'Hefesto', tipo: 'build', story: storyKey, ...(nome ? { camada: nome } : {}),
+        job: b.job, numero: b.numero ?? null, resultado: b.simulado ? 'SIMULADO' : b.resultado,
+        pass: b.casos.filter(c => c.status === 'pass').length, fail: b.casos.filter(c => c.status === 'fail').length,
+      });
+    } catch (e) {
+      if (!multi) throw e;
+      // uma camada fora não derruba as outras: o relatório mostra que ela não rodou e o que fazer
+      const { acao } = orientar(e, { etapa: 4, cfg: cfgC, story: storyKey });
+      const msg = `camada ${nome} não rodou: ${resumirErro(e)}`;
+      log(`${msg} → ${acao}`);
+      emitir(cfg, { agente: 'Hefesto', tipo: 'log', nivel: 'erro', story: storyKey, camada: nome, msg: `${msg} → ${acao}` });
+      execucoes.push({ camada: nome, rotulo: descricoes[i].rotulo, erro: `${resumirErro(e)} → ${acao}`, causa: e });
+    }
+  }
+  if (!execucoes.some(x => x.build)) throw execucoes[0].causa; // nenhuma camada rodou
+  const rodaram = execucoes.filter(x => x.build);
+  const simulado = rodaram.every(x => x.build.simulado);
+  const build = rodaram[0].build;
 
   etapa(5, 'Hermes', 'Hermes gravando os resultados no ciclo', `gravar os resultados no ciclo ${cfg.zephyr.cycle || '(ZEPHYR_CYCLE vazio)'}`);
-  const casados = casarResultados(gerado.cenarios, chaves, build.casos, executor.onde);
+  // Íris junta as camadas e mede a cobertura; Mnemósine faz a triagem com o histórico e a memória de erros
+  const avaliado = multi ? criarIris(cfg).avaliar(gerado.cenarios, chaves, execucoes, storyKey) : null;
+  const casados = multi ? avaliado.resultados : casarResultados(gerado.cenarios, chaves, build.casos, rodaram[0].onde);
+  const cob = avaliado?.cobertura || null;
+  const paraTriar = multi
+    ? casados.map(r => ({ ...r, execucoes: Object.entries(r.camadas).map(([camada, x]) => ({ camada, status: x.status, origem: x.origem, ref: x.ref })) }))
+    : casados;
+  const triado = await criarMnemosine(cfg, { saida }).triarExecucao(paraTriar, { origem: rodaram[0].origem, ref: rodaram[0].ref, simulado, story: storyKey });
+  const resultados = triado.resultados.map(({ execucoes: _e, encontrado: _f, teste: _t, ...r }) => r);
+  const triagem = triado.contagem;
 
-  // triagem: nova, recorrente, conhecida (bug aberto) ou instável, pelo histórico do Zeus + Argos
-  const origem = cfg.executor?.tipo === 'github' ? `GitHub ${build.job}` : cfg.executor?.tipo === 'jenkins' || !cfg.executor ? `Jenkins ${build.job}` : build.job;
-  const ref = build.numero != null ? `#${build.numero}` : '';
-  const historico = await lerJson(join(saida, 'historico', 'cenarios.json'), {});
-  const estadoArgos = await lerJson(join(cfg.argos?.pasta || join(saida, 'argos'), 'estado.json'), null);
-  const falhando = casados.filter(r => r.status === 'fail').map(r => r.chave);
-  const bugs = falhando.length ? await hermes.bugsDosCasos(falhando) : {};
-  const triado = triar(casados, { historico, estadoArgos, bugs, origem, ref });
-  const resultados = triado.resultados;
-  if (!build.simulado) await gravarHistorico(saida, triado.historico);
-  const triagem = contarTriagem(resultados);
-  const itensTriagem = resultados.filter(r => r.triagem && r.triagem.tipo !== 'voltou');
-  if (itensTriagem.length) {
-    log(`Triagem: ${itensTriagem.map(r => `${r.chave || r.nome} ${ROTULO[r.triagem.tipo]}${r.triagem.bug ? ` (${r.triagem.bug})` : ''}`).join(' · ')}`);
-    emitir(cfg, { agente: 'Hefesto', tipo: 'triagem', story: storyKey, contagem: triagem, itens: itensTriagem.slice(0, 6).map(r => ({ chave: r.chave, nome: r.nome, tipo: r.triagem.tipo, motivo: r.triagem.motivo, bug: r.triagem.bug || null })) });
-  }
-
-  if (!build.simulado) {
+  if (!simulado) {
+    const origemTexto = rodaram.map(x => `${x.camada ? `${x.camada}: ` : ''}${x.build.job}${x.build.numero != null ? ` #${x.build.numero}` : ''}`).join(' · ');
     for (const r of resultados) {
-      if (!r.chave) continue;
+      if (!r.chave || (multi && !Object.keys(r.camadas).length)) continue;
       const marca = r.triagem && r.triagem.tipo !== 'voltou' ? `[falha ${ROTULO[r.triagem.tipo]}${r.triagem.bug ? `: ${r.triagem.bug}` : ''}] ` : '';
-      const comentario = `${build.job}${build.numero != null ? ` #${build.numero}` : ''}${r.erro ? ` — ${marca}${r.erro.slice(0, 200)}` : ''}`;
+      const comentario = `${origemTexto}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
       await hermes.gravarResultado(r.chave, r, { comentario });
     }
   }
@@ -249,7 +268,10 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     ciclo: cfg.zephyr.cycle,
     cenariosPor: textoRevisado !== null ? `revisado:${feature}` : gerado.origem,
     qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
-    build: build.simulado ? null : { job: build.job, numero: build.numero, resultado: build.resultado, url: build.url },
+    build: simulado ? null : multi
+      ? { job: rodaram.map(x => x.camada).join(' + '), numero: null, resultado: rodaram.some(x => x.build.resultado !== 'SUCCESS') ? 'UNSTABLE' : 'SUCCESS' }
+      : { job: build.job, numero: build.numero, resultado: build.resultado, url: build.url },
+    ...(multi ? { execucoes: execucoes.map(x => ({ camada: x.camada, rotulo: x.rotulo, numero: x.build?.numero ?? null, resultado: x.build?.resultado || null, url: x.build?.url || '', erro: x.erro || null })), cobertura: cob } : {}),
     totais,
     triagem,
     resultados,

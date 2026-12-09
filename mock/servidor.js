@@ -217,6 +217,19 @@ export function criarMock({
     if (!req.headers.authorization) return json(res, 401, { message: 'Sem autenticação' });
 
     // ---------------- Jira ----------------
+    // busca por JQL (só o que a Mnemósine usa): bugs abertos com alguma das palavras de text ~ "…"
+    if (p === '/rest/api/2/search' && req.method === 'GET') {
+      const jql = url.searchParams.get('jql') || '';
+      const sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const termos = sem(jql.match(/text\s*~\s*"([^"]*)"/)?.[1] || '').split(/\s+/).filter(Boolean).map(t => t.slice(0, 6));
+      const soAbertos = /statusCategory\s*!=\s*Done/i.test(jql);
+      const issues = Object.entries(STORIES)
+        .filter(([, f]) => /issuetype\s*=\s*Bug/i.test(jql) ? f.issuetype?.name === 'Bug' : true)
+        .filter(([, f]) => !soAbertos || f.status?.statusCategory?.key !== 'done')
+        .filter(([, f]) => { const t = sem(`${f.summary} ${typeof f.description === 'string' ? f.description : ''}`); return termos.some(x => t.includes(x)); })
+        .map(([key, f]) => ({ key, fields: { summary: f.summary, description: f.description, status: f.status } }));
+      return json(res, 200, { total: issues.length, issues });
+    }
     let m = p.match(/^\/rest\/api\/2\/issue\/([^/]+)$/);
     if (m && req.method === 'GET') {
       const key = decodeURIComponent(m[1]);

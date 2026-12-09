@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="2" time="41.207" timestamp="2026-12-09T14:10:00" hostname="qa"><testcase classname="tests.mobile.test_login" name="test_PROJ_T50_entra_com_email_e_senha" time="19.882" /><testcase classname="tests.mobile.test_login" name="test_PROJ_T52_bloqueia_apos_3_tentativas" time="21.325"><failure message="selenium.common.exceptions.TimeoutException: Message: tela de bloqueio não apareceu em 10s">driver = &lt;appium.webdriver.webdriver.WebDriver (session="9f1c")&gt;
+
+    def test_PROJ_T52_bloqueia_apos_3_tentativas(driver):
+&gt;       WebDriverWait(driver, 10).until(EC.visibility_of_element_located((AppiumBy.ACCESSIBILITY_ID, "tela-bloqueio")))
+E       selenium.common.exceptions.TimeoutException: Message: tela de bloqueio não apareceu em 10s</failure></testcase></testsuite></testsuites>

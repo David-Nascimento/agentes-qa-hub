@@ -14,7 +14,7 @@ import { emitir } from '../core/eventos.js';
 import { sleep } from '../core/http.js';
 import { erroCom, orientar, resumirErro } from '../core/erros.js';
 import { criarClienteJenkins, linhaDeErroDoLog } from '../integracoes/jenkins.js';
-import { classificar, frase } from './triagem.js';
+import { classificar, frase } from './mnemosine.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 

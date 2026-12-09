@@ -9,7 +9,7 @@ O relatório dizia quais testes falharam, mas não separava o que quebrou agora 
 
 ## Decisão
 
-- `src/agentes/triagem.js` classifica cada falha (funções puras): **conhecida** (bug aberto ligado ao caso), **instável** (3 ou mais trocas entre passar e falhar nas últimas 6), **recorrente** (já falhava e não tem bug) ou **nova**. Quem passa depois de falhar é marcado como **voltou**.
+- `src/agentes/mnemosine.js` (agente Mnemósine, ADR 0017; antes `triagem.js`) classifica cada falha (funções puras): **conhecida** (bug aberto ligado ao caso), **instável** (3 ou mais trocas entre passar e falhar nas últimas 6), **recorrente** (já falhava e não tem bug) ou **nova**. Quem passa depois de falhar é marcado como **voltou**.
 - Histórico: `saida/historico/cenarios.json` (execuções do Zeus) somado a `saida/argos/estado.json` (builds que o Argos viu), sem contar a mesma execução duas vezes. O que o Argos lê do Zephyr fica de fora, porque espelha o que o Zeus gravou.
 - O cenário é encontrado pela chave ou pelo nome, já que sem o `.feature` revisado cada execução cria chaves novas.
 - Bug conhecido: `issueLinks` do caso no Zephyr e o status de cada issue no Jira, só para os casos que falharam, só leitura. Se falhar, a triagem segue sem essa informação.

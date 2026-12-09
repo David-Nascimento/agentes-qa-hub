@@ -45,6 +45,9 @@ export function carregarConfig(e = env) {
       local: { comando: (e.EXECUTOR_LOCAL_COMANDO || '').trim(), pasta: e.EXECUTOR_LOCAL_PASTA || '.' },
       junit: (e.EXECUTOR_JUNIT || '').trim(), // arquivo .xml, pasta (lê todos os .xml) ou pasta/*.xml
     },
+    // Camadas (ADR 0016): a mesma story testada em API, web e app, cada uma no seu executor.
+    // CAMADAS=api,web,app e, para cada uma, EXECUTOR_<CAMADA>=jenkins|github|local|junit e EXECUTOR_<CAMADA>_… (veja lerCamada)
+    camadas: lista(e.CAMADAS).map(nome => lerCamada(e, nome)),
     // Argos: monitor contínuo, só leitura. Listas separadas por vírgula.
     argos: {
       intervaloMin: Math.max(1, num(e.ARGOS_INTERVALO_MIN, 5)),
@@ -64,6 +67,12 @@ export function carregarConfig(e = env) {
       modelo: e.IA_MODELO || '',
       url: url(e.IA_URL),
       max: num(e.IA_MAX_CENARIOS, 12),
+    },
+    // Mnemósine: memória dos testes. Busca no Jira bugs abertos parecidos com cada erro novo (só leitura).
+    mnemosine: {
+      buscaJira: e.MNEMOSINE_BUSCA_JIRA !== 'false',
+      maxBuscas: Math.max(0, num(e.MNEMOSINE_MAX_BUSCAS, 3)),
+      limite: Math.min(1, Math.max(0.3, num(e.MNEMOSINE_SEMELHANCA, 0.6))),
     },
     // Têmis: supervisora. Prazos por etapa (s), nova tentativa segura e portão de revisão antes de gravar.
     temis: {
@@ -92,6 +101,21 @@ export function carregarConfig(e = env) {
   if (cfg.ia.url) exigirHttps('IA_URL', cfg.ia.url);
   exigirHttps('GITHUB_API', cfg.github.api);
   return cfg;
+}
+
+// Uma camada: EXECUTOR_WEB=github, EXECUTOR_WEB_GITHUB_REPO=…, EXECUTOR_APP_LOCAL_COMANDO=…, EXECUTOR_API_JENKINS_JOB=…
+export function lerCamada(e, nomeBruto) {
+  const nome = nomeBruto.toLowerCase();
+  const P = `EXECUTOR_${nome.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+  const v = sufixo => (e[`${P}_${sufixo}`] || '').trim();
+  return {
+    nome,
+    tipo: (e[P] || 'jenkins').trim().toLowerCase(),
+    jenkinsJob: v('JENKINS_JOB') || (e.JENKINS_JOB || '').trim(),
+    github: { repo: v('GITHUB_REPO'), workflow: v('GITHUB_WORKFLOW'), ref: v('GITHUB_REF') || 'main', artefato: v('GITHUB_ARTEFATO') },
+    local: { comando: v('LOCAL_COMANDO'), pasta: v('LOCAL_PASTA') || '.' },
+    junit: v('JUNIT'),
+  };
 }
 
 // prazo de cada etapa, em segundos: 1 story, 2 critérios, 3 casos, 4 build, 5 gravar

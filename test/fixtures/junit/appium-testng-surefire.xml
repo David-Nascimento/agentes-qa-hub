@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0" name="br.com.qa.app.LoginTest" time="63.511" tests="3" errors="1" skipped="0" failures="1">
+  <properties>
+    <property name="appium.server" value="http://127.0.0.1:4723"/>
+    <property name="platformName" value="Android"/>
+  </properties>
+  <testcase name="PROJ_T50_entraComEmailESenhaValidos" classname="br.com.qa.app.LoginTest" time="18.204"/>
+  <testcase name="PROJ_T51_mostraErroComSenhaErrada" classname="br.com.qa.app.LoginTest" time="20.117">
+    <failure message="expected [E-mail ou senha inválidos] but found [Erro inesperado]" type="java.lang.AssertionError"><![CDATA[java.lang.AssertionError: expected [E-mail ou senha inválidos] but found [Erro inesperado]
+	at org.testng.Assert.fail(Assert.java:110)
+	at br.com.qa.app.LoginTest.PROJ_T51_mostraErroComSenhaErrada(LoginTest.java:58)]]></failure>
+  </testcase>
+  <testcase name="PROJ_T52_bloqueiaApos3Tentativas" classname="br.com.qa.app.LoginTest" time="25.190">
+    <error message="An element could not be located on the page using the given search parameters." type="org.openqa.selenium.NoSuchElementException"><![CDATA[org.openqa.selenium.NoSuchElementException: An element could not be located on the page using the given search parameters.
+For documentation on this error, please visit: https://selenium.dev/exceptions/#no_such_element
+Build info: version: '4.15.0'
+	at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)]]></error>
+  </testcase>
+</testsuite>

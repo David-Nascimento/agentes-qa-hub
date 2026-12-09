@@ -20,6 +20,10 @@
 | `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar | Não (só grava a aprovação em `saida/`) |
 | `npm run temis -- relatorio [DIA]` | Relatório do dia | Não |
 | `npm run temis -- incidentes` | Erros escalados | Não |
+| `npm run mnemosine -- erros` | Erros já vistos e seus bugs | Não |
+| `npm run mnemosine -- buscar "<erro>"` | O erro na memória e bugs abertos parecidos no Jira | Não |
+| `npm run mnemosine -- ligar <CASO> <BUG>` | Liga um bug aos erros de um caso (memória local) | Não (só `saida/`) |
+| `npm run iris -- <STORY>` | Cobertura por camada da última execução | Não |
 | `npm run painel` | Coworking dos agentes em `localhost:4848` (somente leitura) | Não |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
 | `npm run check` | Sintaxe + varredura de segredos | Não |
@@ -41,7 +45,8 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `saida/eventos.jsonl` | Todos os passos de todos os agentes, para o painel (sem segredos) |
 | `revisao-temis.md` / `.json` | Revisão da Têmis: o que bloqueia, avisos e impressão digital dos cenários |
 | `aprovacao-temis.json` | Quem aprovou, quando e a impressão digital aprovada |
-| `saida/historico/cenarios.json` | Histórico de cada cenário para a triagem (nova, recorrente, conhecida, instável) |
+| `saida/historico/cenarios.json` | Histórico de cada cenário (por camada) para a triagem da Mnemósine |
+| `saida/historico/erros.json` | Memória de erros da Mnemósine: assinatura, vezes, casos e bugs |
 | `saida/temis/` | `tempos.jsonl` (tempo de cada etapa), `incidentes.md` (erros escalados) e `relatorio-<dia>.md` |
 | `<STORY>.dry-run.feature` | Com `--feature` e `DRY_RUN=true`: como o arquivo revisado ficaria, sem tocar nele |
 

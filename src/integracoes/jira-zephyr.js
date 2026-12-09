@@ -5,7 +5,8 @@
 //   POST {ZEPHYR_API}/testcase
 //   POST {ZEPHYR_API}/testrun/{ciclo}/testcase/{caso}/testresult
 //   GET  {ZEPHYR_API}/testrun/{ciclo}/testresults            (Argos: execuções do ciclo, com executionTime)
-//   GET  {ZEPHYR_API}/testcase/{caso}                        (triagem: bugs ligados ao caso, issueLinks)
+//   GET  {ZEPHYR_API}/testcase/{caso}                        (Mnemósine: bugs ligados ao caso, issueLinks)
+//   GET  /rest/api/2/search?jql=…                            (Mnemósine: bugs abertos parecidos com o erro)
 import { criarCliente } from '../core/http.js';
 
 export const STATUS_ZEPHYR = { pass: 'Pass', fail: 'Fail', blocked: 'Blocked', skip: 'Not Executed' };
@@ -19,6 +20,9 @@ export function criarClienteJira(cfg) {
     // todos os campos com o nome de exibição de cada um (para descobrir o id de um campo próprio)
     lerCampos: key => http(`/rest/api/2/issue/${encodeURIComponent(key)}?expand=names`),
     criarCasoTeste: corpo => http(`${api}/testcase`, { method: 'POST', body: corpo }),
+    // só leitura: busca por JQL (Mnemósine: bugs abertos parecidos com um erro)
+    buscarIssues: (jql, campos = ['summary', 'status'], max = 10) =>
+      http(`/rest/api/2/search?jql=${encodeURIComponent(jql)}&fields=${campos.join(',')}&maxResults=${max}`),
     // só leitura: o caso de teste com as issues ligadas (issueLinks)
     lerCasoTeste: caso => http(`${api}/testcase/${encodeURIComponent(caso)}`),
     gravarResultado: (ciclo, caso, corpo) =>

@@ -47,7 +47,7 @@
   section.caixa { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; min-width: 0; }
   section.caixa h2 { margin: 0; font-size: 14px; padding: 10px 14px; background: var(--folha); color: #fff; letter-spacing: .3px; }
   #feed, #historico { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-size: 13px; }
-  #feed li { padding: 7px 14px; border-bottom: 1px solid #F0F5EC; display: grid; grid-template-columns: 62px 64px 1fr; gap: 6px; }
+  #feed li { padding: 7px 14px; border-bottom: 1px solid #F0F5EC; display: grid; grid-template-columns: 62px 84px 1fr; gap: 6px; }
   #feed li time { color: var(--suave); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
   #feed li .ag { font-weight: 700; }
   #feed li.erro { background: #FDF1EF; }
@@ -167,9 +167,11 @@ const CONHECIDOS = {
   Zeus:    { cor: '#2E6B16', papel: 'orquestração',        cabelo: '#ECECEC', pele: '#EDC29A', calca: '#2B3A55', extra: 'zeus' },
   Atena:   { cor: '#4C9A2A', papel: 'critérios + cenários', cabelo: '#5B3A1E', pele: '#F2C9A0', calca: '#33415C', extra: 'atena' },
   Hermes:  { cor: '#2E86AB', papel: 'Jira + Zephyr',        cabelo: '#2B2B2B', pele: '#C98F63', calca: '#33415C', extra: 'hermes' },
-  Hefesto: { cor: '#D9731A', papel: 'Jenkins',              cabelo: '#7A2E12', pele: '#E0AC7E', calca: '#3B3B3B', extra: 'hefesto' },
+  Hefesto: { cor: '#D9731A', papel: 'execução dos testes',              cabelo: '#7A2E12', pele: '#E0AC7E', calca: '#3B3B3B', extra: 'hefesto' },
   Argos:   { cor: '#6D4C9F', papel: 'monitoramento',        cabelo: '#1F1F2E', pele: '#D9A77E', calca: '#2B3A55', extra: 'argos' },
   'Têmis': { cor: '#1F7A75', papel: 'supervisão',           cabelo: '#3B2A1A', pele: '#E8B98F', calca: '#2B3A55', extra: 'temis' },
+  'Mnemósine': { cor: '#8E3B5E', papel: 'memória e triagem', cabelo: '#C9C3BA', pele: '#E3B48C', calca: '#3A2E4A', extra: 'mnemosine' },
+  'Íris':    { cor: '#2E86C1', papel: 'cobertura por camada', cabelo: '#5A3A22', pele: '#B9825A', calca: '#2B3A55', extra: 'iris' },
 };
 const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
 const MAX_AGENTES = 30;
@@ -253,7 +255,13 @@ function aplicar(e, recente) {
     case 'cenarios': if (fluxo) { fluxo.cenarios = e.total; fluxo.origem = e.origem; } break;
     case 'casos': if (fluxo) { fluxo.casosNovos = e.novos; fluxo.casosReuso = e.reaproveitados; } break;
     case 'build':
-      if (fluxo) fluxo.build = { job: e.job, numero: e.numero, resultado: e.resultado, pass: e.pass, fail: e.fail };
+      if (fluxo) {
+        // com camadas (api, web, app) chega um build por camada: o placar soma e o quadro lista as camadas
+        const antes = e.camada && fluxo.build?.camadas ? fluxo.build : null;
+        fluxo.build = antes
+          ? { ...antes, pass: antes.pass + e.pass, fail: antes.fail + e.fail, camadas: [...antes.camadas, e.camada], resultado: e.fail > 0 ? 'UNSTABLE' : antes.resultado }
+          : { job: e.job, numero: e.numero, resultado: e.resultado, pass: e.pass, fail: e.fail, camadas: e.camada ? [e.camada] : null };
+      }
       marcar(e.agente || 'Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 8000);
       break;
     case 'fluxo_fim':
@@ -322,7 +330,11 @@ function aplicar(e, recente) {
   }
   if (e.tipo === 'triagem') {
     const rot = { nova: 'nova', recorrente: 'recorrente', conhecida: 'conhecida', instavel: 'instável' };
-    feed.unshift({ ts, agente: 'Hefesto', msg: `Triagem: ${(e.itens || []).map(i => `${i.chave || i.nome} ${rot[i.tipo] || i.tipo}${i.bug ? ` (${i.bug})` : ''}`).join(' · ')}`, erro: (e.contagem?.nova || 0) > 0 });
+    feed.unshift({ ts, agente: e.agente || 'Mnemósine', msg: `Triagem: ${(e.itens || []).map(i => `${i.chave || i.nome} ${rot[i.tipo] || i.tipo}${i.camada ? ` no ${i.camada}` : ''}${i.bug ? ` (${i.bug})` : i.provavel ? ` (possível ${i.provavel})` : ''}`).join(' · ')}`, erro: (e.contagem?.nova || 0) > 0 });
+    feed.splice(80);
+  }
+  if (e.tipo === 'cobertura') {
+    feed.unshift({ ts, agente: 'Íris', msg: `Cobertura: ${e.cobertos}/${e.total} cenário(s) · ${(e.camadas || []).map(c => (c.erro ? `${c.nome} não rodou` : `${c.nome} ${c.pass} ok/${c.fail} falha`)).join(' · ')}${e.faltando ? ` · ${e.faltando} esperada(s) faltando` : ''}`, erro: (e.camadas || []).some(c => c.erro) });
     feed.splice(80);
   }
   const DA_TEMIS = { revisao: 1, aguardando_aprovacao: 1, aprovacao: 1, tentativa: 1, prazo: 1, lenta: 1, escalada: 1 };
@@ -735,7 +747,7 @@ async function cena(e, r) {
     case 'build': {
       const falhou = e.fail > 0 || e.resultado === 'FAILURE';
       const simulado = e.resultado === 'SIMULADO';
-      await r.falar(quem, simulado ? 'Build simulado (DRY_RUN)' : `${e.job} #${e.numero}: ${e.resultado}`, simulado ? 'alerta' : falhou ? 'erro' : 'ok', 1800);
+      await r.falar(quem, simulado ? 'Build simulado (DRY_RUN)' : `${e.camada ? `${e.camada}: ` : ''}${e.job}${e.numero != null ? ` #${e.numero}` : ''}: ${e.resultado}`, simulado ? 'alerta' : falhou ? 'erro' : 'ok', 1800);
       const para = tem('Hermes') ? 'Hermes' : 'Zeus';
       r.pegar(quem, 'relatorio');
       await r.andar(quem, `visita:${para}`);
@@ -747,7 +759,7 @@ async function cena(e, r) {
       break;
     }
     case 'triagem': {
-      // o Hefesto separa o que olhar primeiro do que já se sabe
+      // a Mnemósine lembra: separa o que olhar primeiro do que já se sabe
       const itens = e.itens || [];
       if (!itens.length) break;
       await r.andar(quem, 'visita:Zeus');
@@ -758,6 +770,10 @@ async function cena(e, r) {
       if (nova) await r.falar(quem, `Falha nova: ${nova.chave || nova.nome}!`, 'erro', 1700);
       if (recorrente) await r.falar(quem, `${recorrente.chave || recorrente.nome} de novo, sem bug`, 'alerta', 1600);
       if (conhecida) await r.falar(quem, `${conhecida.chave || conhecida.nome}: bug ${conhecida.bug}`, 'fala', 1500);
+      const provavel = itens.find(i => i.provavel && i.tipo !== 'conhecida');
+      if (provavel) await r.falar(quem, `Parece o bug ${provavel.provavel}`, 'alerta', 1500);
+      const visto = itens.find(i => i.jaVisto && i.tipo !== 'conhecida');
+      if (visto) await r.falar(quem, `Esse erro já vi ${visto.jaVisto}x`, 'fala', 1300);
       if (instavel) await r.falar(quem, `${instavel.chave || instavel.nome} instável de novo`, 'alerta', 1500);
       await r.falar('Zeus', nova ? 'Prioridade: a falha nova' : recorrente ? 'Abre um bug para ela' : 'Nada novo: segue', nova ? 'alerta' : 'fala', 1500);
       await r.andar(quem, `mesa:${quem}`);
@@ -793,6 +809,17 @@ async function cena(e, r) {
       await Promise.all(idas);
       await r.falar('Zeus', 'Sala de incidente: o que houve?', 'alerta', 1500);
       await r.falar(quem, motivo, 'erro', 2400);
+      break;
+    }
+    case 'cobertura': {
+      // a Íris mostra o arco-íris das camadas: o que cada uma cobriu
+      if (!tem('Íris')) break;
+      await r.andar('Íris', 'quadro');
+      for (const c of (e.camadas || []).slice(0, 3)) {
+        await r.falar('Íris', c.erro ? `${c.nome}: não rodou` : `${c.nome}: ${c.pass} ok · ${c.fail} falha`, c.erro ? 'erro' : c.fail ? 'alerta' : 'ok', 1200);
+      }
+      await r.falar('Íris', e.faltando ? `${e.cobertos}/${e.total} cobertos · ${e.faltando} faltando` : `${e.cobertos}/${e.total} cenários cobertos`, e.faltando || e.cobertos < e.total ? 'alerta' : 'ok', 1600);
+      await r.andar('Íris', 'mesa:Íris');
       break;
     }
     case 'revisao': {
@@ -1011,6 +1038,12 @@ const QUADROS = {
 // acessórios: [x, y, cor, é da cabeça?] — 'H' usa a cor do cabelo
 const linha = (y, x0, x1, cor, cab = 1) => Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y, cor, cab]);
 const ACESSORIOS = {
+  mnemosine: [ // óculos e coque grisalho: a memória do time
+    ...linha(6, 5, 7, '#2B2B2B'), ...linha(6, 9, 11, '#2B2B2B'), [8, 6, '#2B2B2B', 1], [7, 0, '#C9C3BA', 1], [8, 0, '#C9C3BA', 1], [9, 0, '#C9C3BA', 1],
+  ],
+  iris: [ // faixa de arco-íris no cabelo: uma cor por camada
+    [4, 3, '#E74C3C', 1], [5, 3, '#F39C12', 1], [6, 3, '#F1C40F', 1], [7, 3, '#2ECC71', 1], [8, 3, '#3498DB', 1], [9, 3, '#9B59B6', 1],
+  ],
   temis: [ // tiara dourada
     ...linha(3, 4, 11, '#E8C547'), [7, 2, '#E8C547', 1], [8, 2, '#E8C547', 1], [7, 1, '#FFF2A8', 1],
   ],
@@ -1229,6 +1262,16 @@ function objetoDaMesa(extra, cx, y, t) {
         px(cx - 32 + i * 6, y - 6, 3, 3, cores[i] || (Math.floor(t / 700 + i) % 3 ? '#2E4A2A' : '#7BD36B'));
       }
       px(cx - 33, y - 2, 17, 2, '#3A3F47'); break;
+    }
+    case 'mnemosine': { // fichário de erros: cada ficha é um erro já visto
+      px(cx - 34, y - 8, 14, 10, '#6B4F3A'); px(cx - 33, y - 7, 12, 8, '#8E6B4E');
+      for (let k = 0; k < 4; k++) px(cx - 32 + k * 3, y - 10 + (k % 2), 2, 4, ['#FFF7E0', '#F6D7E4', '#FFF7E0', '#D6E9F8'][k]);
+      break;
+    }
+    case 'iris': { // prisma: a luz entra branca e sai nas cores das camadas
+      px(cx - 31, y - 9, 2, 10, '#D6EAF8'); px(cx - 33, y - 3, 6, 4, '#AED6F1');
+      ['#E74C3C', '#F1C40F', '#2ECC71', '#3498DB'].forEach((c, k) => px(cx - 27, y - 8 + k * 2, 6, 1, c));
+      break;
     }
     case 'temis': { // balança da justiça: pende para o lado do erro
       const pende = incidente && !incidente.oculto ? 1 : fluxo?.revisao === 'bloqueada' ? 1 : 0;
@@ -1747,7 +1790,7 @@ async function demo() {
     [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T2 → Pass no ciclo PROJ-C1' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T3 → Fail no ciclo PROJ-C1' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T4 → Pass no ciclo PROJ-C1' }],
-    [0, { agente: 'Hefesto', tipo: 'triagem', story: 'PROJ-101', contagem: { nova: 1, recorrente: 0, conhecida: 0, instavel: 0, voltou: 0 }, itens: [{ chave: 'PROJ-T3', nome: 'Conta bloqueada após 3 tentativas', tipo: 'nova', motivo: 'passava na execução anterior', bug: null }] }],
+    [0, { agente: 'Mnemósine', tipo: 'triagem', story: 'PROJ-101', contagem: { nova: 1, recorrente: 0, conhecida: 0, instavel: 0, voltou: 0 }, itens: [{ chave: 'PROJ-T3', nome: 'Conta bloqueada após 3 tentativas', tipo: 'nova', motivo: 'passava na execução anterior', bug: null, provavel: 'PROJ-88', jaVisto: 2 }] }],
     [0, { agente: 'Zeus', tipo: 'log', msg: 'Pronto: 3 ok, 1 falha (1 nova), 0 sem resultado → saida/PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-101', titulo: 'Login com e-mail e senha', totais: { pass: 3, fail: 1, skip: 0 }, triagem: { nova: 1, recorrente: 0, conhecida: 0, instavel: 0, voltou: 0 }, pontos: 88, build: 'karate-api-tests #12' }],
     [2500, { agente: 'Argos', tipo: 'monitor_inicio' }],
@@ -1767,7 +1810,10 @@ async function demo() {
     [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T6 criado: O link expira em 30 minutos' }],
     [0, { agente: 'Hermes', tipo: 'casos', novos: 2, reaproveitados: 1 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
-    [4000, { agente: 'Hefesto', tipo: 'build', job: 'karate-api-tests', numero: 13, resultado: 'SUCCESS', pass: 3, fail: 0 }],
+    [4000, { agente: 'Hefesto', tipo: 'build', camada: 'api', job: 'karate-api-tests', numero: 13, resultado: 'SUCCESS', pass: 3, fail: 0 }],
+    [0, { agente: 'Hefesto', tipo: 'build', camada: 'web', job: 'playwright · e2e.yml', numero: 8, resultado: 'SUCCESS', pass: 3, fail: 0 }],
+    [0, { agente: 'Hefesto', tipo: 'build', camada: 'app', job: 'appium · android', numero: null, resultado: 'SUCCESS', pass: 2, fail: 0 }],
+    [0, { agente: 'Íris', tipo: 'cobertura', story: 'PROJ-102', cobertos: 3, total: 3, faltando: 1, camadas: [{ nome: 'api', pass: 3, fail: 0, semCenario: 0 }, { nome: 'web', pass: 3, fail: 0, semCenario: 0 }, { nome: 'app', pass: 2, fail: 0, semCenario: 1 }] }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T5 → Pass no ciclo PROJ-C1' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-102', titulo: 'Recuperar senha', totais: { pass: 3, fail: 0, skip: 0 }, pontos: 95, build: 'karate-api-tests #13' }],

@@ -9,6 +9,7 @@ const PASSO = /^\s*(Dad[oa]s?|Quando|Ent[ãa]o|E|Mas|Given|When|Then|And|But|\*)
 const EXEMPLOS = /^\s*(?:Exemplos|Cen[áa]rios|Examples):/i;
 const BLOCO = /^\s*(?:Contexto|Cen[áa]rio de Fundo|Background|Regra|Rule):/i;
 const CHAVE_CASO = /^@([A-Z][A-Z0-9_]*-T\d+)$/;
+const CAMADA_TAG = { '@api': 'api', '@web': 'web', '@app': 'app', '@mobile': 'app' };
 
 export function lerFeature(texto, storyKey) {
   const linhas = String(texto).replace(/\r\n/g, '\n').split('\n');
@@ -60,6 +61,8 @@ export function lerFeature(texto, storyKey) {
       const chave = tags.map(x => x.match(CHAVE_CASO)?.[1]).find(Boolean) || null;
       const nome = chave && m[1].startsWith(chave) ? m[1].slice(chave.length).trim() : m[1];
       const tipo = tags.includes('@negativo') ? 'negativo' : tags.includes('@borda') ? 'borda' : 'positivo';
+      // cobertura esperada: @api, @web, @app (@mobile vale como app), no cenário ou na Funcionalidade
+      const camadas = [...new Set([...tagsDaFeature, ...tags].map(x => CAMADA_TAG[x.toLowerCase()]).filter(Boolean))];
       const idTag = tags.find(x => x.startsWith(`@${storyKey}-`));
       atual = {
         id: idTag ? idTag.slice(1) : null,
@@ -70,6 +73,7 @@ export function lerFeature(texto, storyKey) {
         criterio: '(cenário revisado)',
         revisar: false,
         origem: 'revisado',
+        ...(camadas.length ? { camadas } : {}),
         linhaCenario: i,
         linhaTags: tagsPendentes.length ? linhaTags : -1,
       };

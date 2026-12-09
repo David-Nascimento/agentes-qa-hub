@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Login no app" timestamp="2026-12-09T14:00:00" time="48.2" tests="3" failures="1" errors="0" skipped="0">
+    <properties>
+      <property name="specId" value="0"/>
+      <property name="suiteName" value="Login no app"/>
+      <property name="capabilities" value="Android.13.emulator-5554"/>
+      <property name="file" value="file:///work/test/specs/login.e2e.ts"/>
+    </properties>
+    <testcase classname="Android.13.emulator-5554.Login_no_app" name="PROJ-T50 entra com e-mail e senha válidos" time="14.8"/>
+    <testcase classname="Android.13.emulator-5554.Login_no_app" name="PROJ-T51 mostra erro com senha errada" time="12.1">
+      <failure message="Error: Expected element &lt;~mensagem-erro&gt; to have text &quot;E-mail ou senha inválidos&quot;"><![CDATA[Error: Expect $(`~mensagem-erro`) to have text
+
+Expected: "E-mail ou senha inválidos"
+Received: "Erro inesperado"
+    at Context.<anonymous> (/work/test/specs/login.e2e.ts:31:41)]]></failure>
+      <system-out><![CDATA[COMMAND: POST /session/abc/element - {"using":"accessibility id","value":"mensagem-erro"}]]></system-out>
+    </testcase>
+    <testcase classname="Android.13.emulator-5554.Login_no_app" name="PROJ-T52 bloqueia após 3 tentativas" time="21.3"/>
+  </testsuite>
+</testsuites>

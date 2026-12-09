@@ -20,6 +20,7 @@ import { criarHefesto } from '../agentes/hefesto.js';
 import { executarFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
 import { aprovar, relatorioDoDia } from '../agentes/temis.js';
+import { criarMnemosine } from '../agentes/mnemosine.js';
 import { readFile } from 'node:fs/promises';
 import { ErroEtapa, erroCom, orientar } from '../core/erros.js';
 
@@ -42,6 +43,10 @@ Uso:
   npm run temis   -- aprovar <STORY>         aprova os cenários para o Zeus gravar no Zephyr
   npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
   npm run temis   -- incidentes              erros escalados pela Têmis
+  npm run mnemosine -- erros                 erros já vistos: quantas vezes, em que casos e com que bug
+  npm run mnemosine -- buscar "<ERRO>"       o mesmo erro na memória e bugs abertos parecidos no Jira
+  npm run mnemosine -- ligar <CASO> <BUG>    liga um bug aos erros de um caso (só na memória local)
+  npm run iris    -- <STORY>                 cobertura por camada da última execução da story
 
 Exemplo com o mock:  npm run mock   (em outro terminal)  →  npm run zeus -- PROJ-101
 `;
@@ -148,6 +153,34 @@ async function main() {
       await vigiar(cfg, { uma: resto[0] === 'uma', parar: () => parar });
       break;
     }
+    case 'mnemosine': {
+      const m = criarMnemosine(cfg);
+      const [acao, ...alvo] = resto;
+      if (acao === 'erros') {
+        const lista = await m.erros();
+        if (!lista.length) console.log('Nenhum erro guardado ainda. Rode o Zeus para a Mnemósine aprender.');
+        for (const e of lista.slice(0, 20)) console.log(`${String(e.vezes).padStart(3)}x  ${e.assinatura}  ${e.bugs.length ? `[${e.bugs.join(', ')}] ` : ''}${e.exemplo.slice(0, 110)}\n       casos: ${e.cenarios.join(', ')} · desde ${e.primeira.slice(0, 10)}`);
+      } else if (acao === 'buscar' && alvo.length) {
+        const { memoria, jira } = await m.buscar(alvo.join(' '));
+        console.log(memoria ? `Memória: ${memoria.igual ? 'mesmo erro' : `erro parecido (${Math.round(memoria.semelhanca * 100)}%)`} visto ${memoria.vezes}x desde ${memoria.primeira.slice(0, 10)} em ${memoria.cenarios.join(', ')}${memoria.bugs.length ? ` · bug ${memoria.bugs.join(', ')}` : ''}` : 'Memória: nada parecido.');
+        console.log(jira.length ? `Jira (bugs abertos):\n${jira.slice(0, 5).map(b => `  ${b.chave} ${Math.round(b.pontos * 100)}% · ${b.resumo} (${b.status})`).join('\n')}` : 'Jira: nenhum bug aberto parecido.');
+      } else if (acao === 'ligar' && alvo.length === 2) {
+        const ligados = await m.ligar(alvo[0], alvo[1]);
+        console.log(ligados.length ? `${alvo[1]} ligado a ${ligados.length} erro(s) de ${alvo[0]}: daqui em diante o mesmo erro vira "conhecida".` : `Nenhum erro guardado para ${alvo[0]}. Use a chave do caso (PROJ-T3) ou a assinatura de "npm run mnemosine -- erros".`);
+      } else console.log(AJUDA);
+      break;
+    }
+    case 'iris': {
+      const r = JSON.parse(await readFile(join('saida', resto[0] || '', 'relatorio.json'), 'utf8').catch(() => 'null'));
+      if (!r) { console.log(`Sem relatório da ${resto[0] || '(story)'}. Rode: npm run zeus -- <STORY>`); break; }
+      if (!r.cobertura) { console.log(`A ${r.story} rodou numa camada só (${r.build?.job || 'simulado'}). Para medir API, web e app juntas, defina CAMADAS no .env (docs/guias/camadas.md).`); break; }
+      const c = r.cobertura;
+      console.log(`${r.story}: ${c.cobertos}/${c.total} cenário(s) com resultado`);
+      console.table(c.camadas.map(x => ({ camada: x.nome, execucao: x.rotulo, ok: x.pass ?? '—', falha: x.fail ?? '—', semCenario: x.semCenario ?? '—', erro: x.erro || '' })));
+      if (c.faltando.length) console.log(`Esperadas pelas tags e sem resultado: ${c.faltando.map(f => `${f.chave || f.nome}@${f.camada}`).join(', ')}`);
+      if (c.semCobertura.length) console.log(`Sem resultado em nenhuma camada: ${c.semCobertura.map(f => f.chave || f.nome).join(', ')}`);
+      break;
+    }
     case 'temis': {
       const [acao, alvo] = resto;
       if (acao === 'aprovar' && alvo) {
@@ -188,6 +221,8 @@ function descreverComando(agente, resto, cfg) {
     case 'hermes': return { agente: 'Hermes', story: resto[1], ref: { story: 1, campos: 1, resultado: 5 }[resto[0]], acao: { story: `ler a story ${resto[1]}`, campos: `listar os campos da ${resto[1]}`, resultado: `gravar o resultado do ${resto[1]}` }[resto[0]] || 'ler o Jira' };
     case 'hefesto': return { agente: 'Hefesto', ref: resto[0] === 'jobs' ? undefined : 4, acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
     case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
+    case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };
+    case 'iris': return { agente: 'Íris', acao: `mostrar a cobertura da ${resto[0] || '?'}` };
     case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia' }[resto[0]] || 'supervisionar' };
     default: return { agente: 'Zeus', acao: `executar o fluxo da ${resto[0] || '?'}` };
   }
