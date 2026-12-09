@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.10.0](https://img.shields.io/badge/vers%C3%A3o-0.10.0-4C9A2A)
+![Versão 0.11.0](https://img.shields.io/badge/vers%C3%A3o-0.11.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -28,7 +28,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 75 testes
+npm test                      # 76 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -73,6 +73,17 @@ npm run painel        # http://localhost:4848 — ou ?demo=1 para a demonstraç�
 Um coworking em pixel art onde cada evento vira uma cena entre os agentes: o Zeus passa o bilhete da etapa, o Hermes busca a story no quiosque do Jira e entrega à Atena, a Atena manda os cenários, o Hefesto roda o build no rack do Jenkins e leva o relatório. Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço) e descem de elevador quando são chamados. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
 
 ![Coworking completo: escritório, atividade, monitoramento e histórico](docs/img/painel-completo.png)
+
+Recursos para acompanhar o time:
+
+| Recurso | O que faz |
+| --- | --- |
+| ⏱️ Cronômetro e gargalo | O quadro mostra quanto durou cada etapa e destaca em laranja a mais lenta ("gargalo: build 31%") |
+| 🚨 Sala de incidente | Quando uma etapa falha, o agente e o Zeus vão para a mesa de reunião, a luz vermelha pisca e um cartão mostra a etapa e o motivo |
+| ▶ Replay | No histórico, "Rever" reapresenta uma story, com pausa, 1x/2x/4x e barra de posição; os eventos ao vivo esperam e entram ao sair |
+| 📺 Modo TV | `?tv=1` para o telão do time: placar grande, legenda do que acontece agora e troca de andar sozinha |
+
+![Sala de incidente: Hefesto e Zeus na mesa de reunião depois do erro 401 no Jenkins](docs/img/sala-incidente.gif)
 
 ## Na empresa: gerar → revisar → executar
 
@@ -143,7 +154,7 @@ agentes-qa-hub/
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (75 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (76 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |

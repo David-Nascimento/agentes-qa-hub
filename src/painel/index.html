@@ -60,6 +60,34 @@
   .pill.ok { background: var(--folha-claro); color: var(--folha-escuro); }
   .pill.falha { background: #FBE9E7; color: var(--erro); }
   .pill.bloq { background: #FFF4D6; color: #8A6100; }
+  .palco { position: relative; }
+  #replay { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; background: #1C3312; color: #fff; font-size: 13px; }
+  #replay[hidden] { display: none; }
+  #replay b { font-size: 14px; }
+  #replay button { font: inherit; font-weight: 600; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  #replay button.ativo { background: #4C9A2A; border-color: #4C9A2A; }
+  #replay input[type=range] { flex: 1; min-width: 160px; accent-color: #9BE15D; }
+  #replay .contador { font-family: ui-monospace, Consolas, monospace; color: #CDEFB8; }
+  #incidente { position: absolute; top: 14px; right: 14px; width: min(360px, 46%); background: #fff; border: 3px solid #C0392B; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 13px; }
+  #incidente[hidden] { display: none; }
+  #incidente .tit { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #C0392B; font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
+  #incidente .onde { margin-top: 6px; font-weight: 700; }
+  #incidente .msg { margin-top: 4px; color: #3B2420; line-height: 1.35; }
+  #incidente .quando { margin-top: 6px; color: var(--suave); font-size: 12px; }
+  #incidente button { font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  #historico .rever { margin-left: 8px; font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #fff; color: var(--folha-escuro); border-radius: 99px; padding: 1px 9px; cursor: pointer; }
+  #historico .rever:hover { border-color: var(--folha); }
+  #legenda-tv { display: none; }
+  #tela-cheia { display: none; }
+  body.tv header .somente-leitura, body.tv footer, body.tv .paineis { display: none; }
+  body.tv main { max-width: none; padding: 8px 12px; }
+  body.tv .palco { width: min(100%, calc((100vh - 250px) * 1.6)); margin: 0 auto; }
+  body.tv #coworking { width: 100%; }
+  body.tv .chip b { font-size: 22px; }
+  body.tv #legenda-tv { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-top: 8px; padding: 10px; border-radius: 10px; background: #2E6B16; color: #fff; font-weight: 700; font-size: 19px; }
+  body.tv #legenda-tv.erro { background: #C0392B; }
+  body.tv #tela-cheia { display: inline-block; font: inherit; font-size: 13px; border: 1px solid var(--borda); background: #fff; border-radius: 99px; padding: 4px 12px; cursor: pointer; margin-left: auto; }
+  body.tv #incidente { width: min(460px, 46%); font-size: 16px; }
   footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1500px; margin: 0 auto; }
   @media (max-width: 1200px) { .paineis { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) { .paineis { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
@@ -70,6 +98,7 @@
   <h1><span class="logo"></span>agentes-qa-hub · coworking</h1>
   <span id="status">conectando…</span>
   <span class="somente-leitura">Somente leitura: o painel só observa os eventos dos agentes.</span>
+  <button type="button" id="tela-cheia">Tela cheia</button>
 </header>
 
 <div id="placar">
@@ -79,13 +108,31 @@
   <div class="chip"><small>Cenários</small><b id="p-cenarios">—</b></div>
   <div class="chip"><small>Casos</small><b id="p-casos">—</b></div>
   <div class="chip"><small>Build</small><b id="p-build">—</b></div>
+  <div class="chip"><small>Gargalo</small><b id="p-gargalo">—</b></div>
   <div class="chip ok"><small>Aprovados</small><b id="p-ok">—</b></div>
   <div class="chip falha"><small>Reprovados</small><b id="p-falha">—</b></div>
 </div>
 
 <main>
   <nav id="andares" hidden aria-label="Andares do prédio"></nav>
-  <canvas id="coworking" aria-label="Coworking dos agentes em pixel art"></canvas>
+  <div id="replay" hidden>
+    <b id="replay-titulo">Replay</b>
+    <button type="button" id="replay-pausa">Pausar</button>
+    <button type="button" data-vel="1" class="ativo">1x</button><button type="button" data-vel="2">2x</button><button type="button" data-vel="4">4x</button>
+    <input type="range" id="replay-barra" min="0" max="1" value="0" aria-label="Posição no replay">
+    <span class="contador" id="replay-contador">0/0</span>
+    <button type="button" id="replay-sair">Sair do replay</button>
+  </div>
+  <div class="palco">
+    <canvas id="coworking" aria-label="Coworking dos agentes em pixel art"></canvas>
+    <div id="incidente" hidden role="alert">
+      <div class="tit"><span>Sala de incidente</span><button type="button" id="incidente-fechar">Fechar</button></div>
+      <div class="onde" id="incidente-onde"></div>
+      <div class="msg" id="incidente-msg"></div>
+      <div class="quando" id="incidente-quando"></div>
+    </div>
+  </div>
+  <div id="legenda-tv" aria-live="polite"></div>
   <div class="paineis">
     <section class="caixa">
       <h2>Atividade</h2>
@@ -101,7 +148,7 @@
     </section>
   </div>
 </main>
-<footer>Os agentes gravam cada passo em <code>saida/eventos.jsonl</code>; este painel só lê esse arquivo. Demonstração: <a href="?demo=1">?demo=1</a></footer>
+<footer>Os agentes gravam cada passo em <code>saida/eventos.jsonl</code>; este painel só lê esse arquivo. Demonstração: <a href="?demo=1">?demo=1</a> · Modo TV: <a href="?tv=1">?tv=1</a> (com demonstração: <a href="?demo=1&amp;tv=1">?demo=1&amp;tv=1</a>)</footer>
 
 <script>
 'use strict';
@@ -126,6 +173,26 @@ const MAX_AGENTES = 30;
 const AGENTES = {}, ORDEM = [], estado = {}, atores = {}, MESAS = {};
 let fluxo = null;
 let monitor = null; // último resumo do Argos
+let incidente = null; // último erro de um fluxo: abre a sala de incidente
+let replay = null;    // { eventos, i, pausado, vel, story } quando revendo uma story
+const todos = [];     // todos os eventos recebidos (para o replay)
+const NOMES_ETAPA = ['story', 'critério', 'casos', 'build', 'grava'];
+
+// cronômetro: fecha a etapa aberta no instante ts
+function fecharEtapa(f, ts) {
+  const aberta = f?.tempos?.[f.etapa];
+  if (aberta && aberta.fim == null) aberta.fim = ts;
+}
+function duracoes(f) {
+  return Object.entries(f?.tempos || {}).filter(([, v]) => v.fim != null).map(([n, v]) => ({ n: +n, s: Math.max(0, (v.fim - v.inicio) / 1000) }));
+}
+function gargalo(f) {
+  const d = duracoes(f);
+  const total = d.reduce((a, b) => a + b.s, 0);
+  if (d.length < 2 || total <= 0) return null;
+  const maior = d.reduce((a, b) => (b.s > a.s ? b : a));
+  return { n: maior.n, nome: NOMES_ETAPA[maior.n - 1] || `etapa ${maior.n}`, s: maior.s, pct: Math.round((maior.s / total) * 100) };
+}
 const feed = [], historico = [];
 
 function garantirAgente(nome) {
@@ -162,12 +229,16 @@ function aplicar(e, recente) {
   const t = recente ? agora() : ts;
   switch (e.tipo) {
     case 'fluxo_inicio':
-      fluxo = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, job: e.job, fim: false };
+      fluxo = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, job: e.job, fim: false, tempos: {} };
+      incidente = null;
       for (const n of ORDEM) marcar(n, 'ocioso', t);
       marcar('Zeus', 'trabalhando', t);
       break;
     case 'etapa':
-      if (!fluxo) fluxo = { story: e.story, etapa: 0 };
+      if (!fluxo) fluxo = { story: e.story, etapa: 0, tempos: {} };
+      fecharEtapa(fluxo, ts);
+      fluxo.tempos ||= {};
+      fluxo.tempos[e.etapa] = { inicio: ts, fim: null };
       fluxo.etapa = e.etapa;
       fluxo.ativo = e.ativo;
       for (const n of ORDEM) if (n !== 'Zeus' && n !== e.ativo && estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
@@ -183,15 +254,26 @@ function aplicar(e, recente) {
       marcar(e.agente || 'Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 8000);
       break;
     case 'fluxo_fim':
-      if (fluxo) { fluxo.fim = true; fluxo.totais = e.totais; fluxo.etapa = e.bloqueado ? fluxo.etapa : 5; fluxo.ativo = null; fluxo.bloqueado = !!e.bloqueado; }
-      historico.unshift({ story: e.story, titulo: e.titulo || fluxo?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? fluxo?.pontos, build: e.build, bloqueado: !!e.bloqueado, ts });
-      historico.splice(30);
+      if (fluxo) { fecharEtapa(fluxo, ts); fluxo.fim = true; fluxo.totais = e.totais; fluxo.etapa = e.bloqueado ? fluxo.etapa : 5; fluxo.ativo = null; fluxo.bloqueado = !!e.bloqueado; }
+      if (!replay) {
+        historico.unshift({ story: e.story, titulo: e.titulo || fluxo?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? fluxo?.pontos, build: e.build, bloqueado: !!e.bloqueado, ts, gargalo: gargalo(fluxo), ref: e });
+        historico.splice(30);
+      }
       for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;
       marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) ? 'erro' : 'ok', t, 9000);
       break;
     case 'erro':
       marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);
-      if (fluxo) fluxo.fim = true;
+      incidente = { agente: estado[e.agente] ? e.agente : 'Zeus', etapa: e.etapa || null, msg: e.msg || 'Erro', ts, story: fluxo && !fluxo.fim ? fluxo.story : null, oculto: false };
+      if (fluxo && !fluxo.fim) {
+        fecharEtapa(fluxo, ts);
+        fluxo.fim = true;
+        fluxo.erro = true;
+        if (!replay) {
+          historico.unshift({ story: fluxo.story, titulo: fluxo.titulo || '', totais: {}, pontos: fluxo.pontos, build: '', erro: true, etapaErro: e.etapa || fluxo.etapa, ts, gargalo: gargalo(fluxo), ref: e });
+          historico.splice(30);
+        }
+      }
       break;
     case 'monitor_inicio':
       marcar('Argos', 'trabalhando', t);
@@ -241,8 +323,12 @@ function atualizarPainel() {
   texto($('p-build'), f.build ? (f.build.numero ? `#${f.build.numero} ${f.build.resultado}` : f.build.resultado) : '—');
   texto($('p-ok'), f.totais ? f.totais.pass : (f.build ? f.build.pass : '—'));
   texto($('p-falha'), f.totais ? f.totais.fail : (f.build ? f.build.fail : '—'));
+  const gg = gargalo(f);
+  texto($('p-gargalo'), gg ? `${gg.nome} ${gg.pct}%` : '—');
+  atualizarIncidente();
+  atualizarLegendaTV();
 
-  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}|${monitor?.ts}`;
+  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}|${monitor?.ts}|${todos.length > 0}`;
   if (assinatura === assinaturaListas) return;
   assinaturaListas = assinatura;
   const ulFeed = $('feed');
@@ -288,14 +374,49 @@ function atualizarPainel() {
     const l1 = document.createElement('div'); l1.className = 'linha1';
     const nome = document.createElement('span'); nome.textContent = h.story;
     const pill = document.createElement('span');
-    if (h.bloqueado) { pill.className = 'pill bloq'; pill.textContent = 'bloqueada'; }
+    if (h.erro) { pill.className = 'pill falha'; pill.textContent = `erro na etapa ${h.etapaErro || '?'}`; }
+    else if (h.bloqueado) { pill.className = 'pill bloq'; pill.textContent = 'bloqueada'; }
     else if (h.totais.fail > 0) { pill.className = 'pill falha'; pill.textContent = `${h.totais.pass} ok · ${h.totais.fail} falha`; }
     else { pill.className = 'pill ok'; pill.textContent = `${h.totais.pass ?? 0} ok`; }
+    if (h.ref && todos.includes(h.ref)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'rever'; b.textContent = '▶ Rever';
+      b.title = `Assistir de novo a ${h.story}`;
+      b.addEventListener('click', () => iniciarReplay(h.ref));
+      nome.append(b);
+    }
     l1.append(nome, pill);
     const l2 = document.createElement('div'); l2.className = 'linha2';
-    l2.textContent = `${h.titulo ? h.titulo + ' · ' : ''}critérios ${h.pontos ?? '—'}/100 · ${h.build || ''} · ${hora(h.ts)}`;
+    l2.textContent = `${h.titulo ? h.titulo + ' · ' : ''}critérios ${h.pontos ?? '—'}/100${h.build ? ' · ' + h.build : ''}${h.gargalo ? ` · gargalo: ${h.gargalo.nome} ${h.gargalo.pct}%` : ''} · ${hora(h.ts)}`;
     li.append(l1, l2); ulHist.append(li);
   }
+}
+
+function atualizarIncidente() {
+  const card = $('incidente');
+  if (!incidente || incidente.oculto) { card.hidden = true; return; }
+  card.hidden = false;
+  texto($('incidente-onde'), `${incidente.story ? incidente.story + ' · ' : ''}${incidente.etapa ? `Etapa ${incidente.etapa}/5 · ` : ''}${incidente.agente}`);
+  texto($('incidente-msg'), incidente.msg.replace(/^Etapa \d+\/5 · /, ''));
+  texto($('incidente-quando'), `às ${hora(incidente.ts)} · o fluxo parou aqui`);
+}
+$('incidente-fechar').addEventListener('click', () => { if (incidente) incidente.oculto = true; atualizarIncidente(); });
+
+// legenda do modo TV: o que está acontecendo agora, em uma linha
+function atualizarLegendaTV() {
+  if (!document.body.classList.contains('tv')) return;
+  const el = $('legenda-tv');
+  const f = fluxo || {};
+  let frase = 'Aguardando a próxima story';
+  if (incidente && !incidente.oculto) frase = `Incidente · ${incidente.agente}${incidente.etapa ? ` na etapa ${incidente.etapa}/5` : ''}: ${incidente.msg.replace(/^Etapa \d+\/5 · /, '')}`;
+  else if (f.story && !f.fim) frase = `${f.story} · ${{ 1: '1/5 Hermes busca a story no Jira', 2: '2/5 Atena avalia os critérios e gera os cenários', 3: '3/5 Hermes cadastra os casos no Zephyr', 4: '4/5 Hefesto roda os testes no Jenkins', 5: '5/5 Hermes grava os resultados no ciclo' }[f.etapa] || 'Zeus recebe a story'}`;
+  else if (f.story && f.fim) {
+    const gg = gargalo(f);
+    frase = `${f.story} ${f.bloqueado ? 'bloqueada: critérios vagos' : `concluída: ${f.totais?.pass ?? 0} ok · ${f.totais?.fail ?? 0} falha`}${gg ? ` · gargalo: ${gg.nome} (${gg.pct}%)` : ''}`;
+  }
+  if (replay) frase = `Replay · ${frase}`;
+  texto(el, frase);
+  el.className = incidente && !incidente.oculto ? 'erro' : '';
 }
 
 // ================================================================== planta do coworking (unidades de arte: 640 x 400)
@@ -309,6 +430,8 @@ const ESTACOES = {
   jenkins: { visita: { x: 572, y: 206 } },
   cafe:    { visita: { x: 552, y: 388 } },
   cafe2:   { visita: { x: 528, y: 390 } },
+  incidente1: { visita: { x: 492, y: 300 } }, // em frente à mesa de reunião (sala de incidente)
+  incidente2: { visita: { x: 528, y: 300 } },
 };
 
 const totalAndares = () => Math.max(1, Math.ceil(ORDEM.length / POR_ANDAR));
@@ -488,6 +611,8 @@ async function cena(e, r) {
   const quem = tem(e.agente) ? e.agente : 'Zeus';
   switch (e.tipo) {
     case 'fluxo_inicio': {
+      // quem estava na sala de incidente volta para a mesa
+      for (const n of ORDEM) if (atores[n].local.startsWith('incidente')) r.andar(n, `mesa:${n}`);
       for (const n of ORDEM) r.emote(n, '!', 1000);
       await r.esperar(500);
       await r.andar('Zeus', 'quadro');
@@ -591,9 +716,17 @@ async function cena(e, r) {
       else if (e.bloqueado && tem('Atena')) await r.falar('Atena', 'Mando os pontos vagos pro PO', 'alerta', 1500);
       break;
     }
-    case 'erro':
-      await r.falar(quem, e.msg || 'Erro', 'erro', 2600);
+    case 'erro': {
+      // sala de incidente: quem falhou e o Zeus vão para a mesa de reunião
+      const motivo = (e.msg || 'Erro').replace(/^Etapa \d+\/5 · [^:]+: /, '');
+      await r.falar(quem, motivo, 'erro', 2200);
+      const idas = [r.andar(quem, 'incidente1')];
+      if (quem !== 'Zeus') idas.push(r.andar('Zeus', 'incidente2'));
+      await Promise.all(idas);
+      await r.falar('Zeus', 'Sala de incidente: o que houve?', 'alerta', 1500);
+      await r.falar(quem, motivo, 'erro', 2400);
       break;
+    }
     case 'monitor_inicio':
       await r.falar('Argos', 'Conferindo pipelines…', 'fala', 900);
       break;
@@ -657,7 +790,7 @@ async function processar() {
   processando = true;
   while (fila.length) {
     const e = fila.shift();
-    vel = Math.min(4, 1 + fila.length * 0.4);
+    vel = Math.min(8, Math.min(4, 1 + fila.length * 0.4) * (replay?.vel || 1));
     aplicar(e, true);
     if (!pular) await rodarCena(e);
   }
@@ -874,22 +1007,35 @@ function quadroBranco(t) {
   px(x + 100, y + h + 2, 30, 2, '#9AA3AD'); px(x + 104, y + h, 6, 2, '#C0392B'); px(x + 112, y + h, 6, 2, '#2E86AB'); px(x + 120, y + h, 6, 2, '#4C9A2A');
   txt(f.story ? `FLUXO · ${f.story}` : 'QUADRO DO ZEUS', x + 4, y + 3, '#2E6B16', 5.5);
   if (f.titulo) txt(curto(f.titulo, 40), x + 4, y + 11, '#5D7651', 4.2, 'normal');
-  const nomes = ['story', 'critério', 'casos', 'build', 'grava'];
+  const nomes = NOMES_ETAPA;
   for (let i = 0; i < 5; i++) {
     const bx = x + 4 + i * 28.5, by = y + 19;
     const feito = f.etapa > i + 1 || (f.fim && !f.bloqueado && f.etapa >= i + 1);
     const atual = f.etapa === i + 1 && !f.fim;
     const travou = f.fim && f.bloqueado && f.etapa === i + 1;
     const cor = travou ? '#E8A33D' : feito ? '#4C9A2A' : atual ? (Math.floor(t / 400) % 2 ? '#FFD54A' : '#E9C84A') : '#E3E7EC';
-    px(bx, by, 25, 11, cor);
-    txt(nomes[i], bx + 12.5, by + 3.2, feito || travou ? '#FFFFFF' : '#1C3312', 3.8, 'bold', 'center');
+    const gg = gargalo(f);
+    const ehGargalo = gg && gg.n === i + 1;
+    const erroAqui = f.erro && f.etapa === i + 1;
+    if (ehGargalo || erroAqui) px(bx - 1, by - 1, 27, 13, erroAqui ? '#C0392B' : '#E8A33D');
+    px(bx, by, 25, 11, erroAqui ? '#E74C3C' : cor);
+    txt(nomes[i], bx + 12.5, by + 3.2, feito || travou || erroAqui ? '#FFFFFF' : '#1C3312', 3.8, 'bold', 'center');
     if (i < 4) px(bx + 25, by + 5, 3.5, 1, '#9AA3AD');
+    // cronômetro: tempo de cada etapa (a aberta conta ao vivo)
+    const tt = f.tempos?.[i + 1];
+    if (tt) {
+      const fim = tt.fim ?? (f.fim ? tt.inicio : agora());
+      const s = Math.max(0, (fim - tt.inicio) / 1000);
+      txt(s < 60 ? `${s.toFixed(1).replace('.', ',')}s` : `${(s / 60).toFixed(1).replace('.', ',')}min`, bx + 12.5, by + 12.4, ehGargalo ? '#B7791F' : '#5D7651', 3.4, ehGargalo ? 'bold' : 'normal', 'center');
+    }
   }
   const status = f.fim ? (f.bloqueado ? 'BLOQUEADA' : f.totais && f.totais.fail ? 'COM FALHAS' : 'CONCLUÍDA') : f.etapa ? 'EM ANDAMENTO' : 'AGUARDANDO STORY';
   const corStatus = f.fim ? (f.bloqueado ? '#B7791F' : f.totais && f.totais.fail ? '#C0392B' : '#2E6B16') : '#1C3312';
-  txt(status, x + 4, y + 34, corStatus, 5);
-  const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.cenarios != null ? `${f.cenarios} cen.` : null, f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null].filter(Boolean).join(' · ');
-  if (resumo) txt(resumo, x + 4, y + 43, '#5D7651', 4.2, 'normal');
+  const status2 = f.erro ? 'ERRO · SALA DE INCIDENTE' : status;
+  txt(status2, x + 4, y + 37.5, f.erro ? '#C0392B' : corStatus, 5);
+  const gg = gargalo(f);
+  const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null, gg ? `gargalo: ${gg.nome} ${gg.pct}%` : null].filter(Boolean).join(' · ');
+  if (resumo) txt(resumo, x + 4, y + 45, gg ? '#8A5A00' : '#5D7651', 4, 'normal');
 }
 // cada andar tem um ambiente próprio; do 4º andar em diante os temas se repetem
 const TEMAS = [
@@ -999,8 +1145,15 @@ function rackJenkins(t) {
   const b = fluxo && fluxo.build;
   px(x + 10, y + 80, 20, 5, b ? (b.fail > 0 || b.resultado === 'FAILURE' ? '#E74C3C' : '#7BD36B') : '#3A3F47');
 }
-function mesaReuniao() {
+function mesaReuniao(t) {
   const x = 470, y = 238;
+  if (incidente && !incidente.oculto) {
+    // luz vermelha piscando e placa de incidente
+    const pisca = Math.floor(t / 450) % 2;
+    px(x - 8, y - 14, 92, 56, pisca ? 'rgba(231,76,60,.20)' : 'rgba(231,76,60,.10)');
+    px(x + 14, y - 26, 48, 10, '#C0392B'); txt('INCIDENTE', x + 38, y - 24.4, '#FFFFFF', 4.6, 'bold', 'center');
+    px(x + 36, y - 16, 4, 3, pisca ? '#FF6B5B' : '#8B1E14');
+  }
   px(x + 10, y - 9, 12, 8, '#55606E'); px(x + 52, y - 9, 12, 8, '#55606E');
   px(x + 6, y, 64, 24, '#A8743F'); px(x, y + 4, 76, 16, '#C08A55'); px(x + 6, y + 1, 64, 2, '#D9A673');
   px(x + 30, y + 8, 14, 6, '#FFFFFF'); px(x + 32, y + 9, 8, 1, '#9AA3AD'); px(x + 32, y + 11, 6, 1, '#9AA3AD');
@@ -1165,7 +1318,7 @@ function moveisDoAndar(piso, t, objs) {
   const estilo = piso % TEMAS.length;
   if (piso === 0) {
     objs.push([100, () => quiosqueJira(t)], [100, () => arquivoZephyr(t)], [212, () => rackJenkins(t)],
-      [270, mesaReuniao], [364, sofa], [360, () => cafe(t)], [226, () => planta(456, 226)], [310, () => planta(616, 310)]);
+      [270, () => mesaReuniao(t)], [364, sofa], [360, () => cafe(t)], [226, () => planta(456, 226)], [310, () => planta(616, 310)]);
   } else if (estilo === 1) {
     objs.push([172, maquinaLanches], [266, pingPong], [364, puffs], [360, () => balcao('SNACKS', '#0F766E', '#CCFBF1')], [226, () => planta(616, 226)]);
   } else if (estilo === 2) {
@@ -1314,12 +1467,103 @@ if (parametros.has('demo')) {
 } else {
   const fonteEventos = new EventSource('/eventos');
   fonteEventos.addEventListener('historico', m => {
-    for (const e of JSON.parse(m.data)) aplicar(e, false);   // o passado entra sem animação
-    setStatus('ao vivo');
+    for (const e of JSON.parse(m.data)) { guardar(e); aplicar(e, false); }   // o passado entra sem animação
+    setStatus(document.body.classList.contains('tv') ? 'ao vivo · modo TV' : 'ao vivo');
   });
-  fonteEventos.onmessage = m => receber(JSON.parse(m.data));
+  fonteEventos.onmessage = m => {
+    const e = guardar(JSON.parse(m.data));
+    if (replay) aoVivoEmEspera.push(e); else receber(e);
+  };
   fonteEventos.onerror = () => setStatus('sem conexão · tentando de novo', 'off');
   fonteEventos.onopen = () => setStatus('ao vivo');
+}
+
+// ================================================================== replay de uma story (só muda a visão)
+const aoVivoEmEspera = [];
+function guardar(e) { todos.push(e); if (todos.length > 5000) todos.splice(0, todos.length - 5000); return e; }
+const dormirReal = ms => new Promise(r => setTimeout(r, ms));
+
+function limparVisao() {
+  geracao++; fila.length = 0; casaTodos();
+  fluxo = null; incidente = null; feed.length = 0;
+  for (const n of ORDEM) { estado[n].situacao = 'ocioso'; estado[n].badgeAte = 0; estado[n].ultimo = agora(); }
+  assinaturaListas = '';
+}
+function iniciarReplay(ref) {
+  const fim = todos.indexOf(ref);
+  if (fim < 0) return;
+  let ini = fim;
+  while (ini > 0 && !(todos[ini].tipo === 'fluxo_inicio' && todos[ini].story === (ref.story || fluxoDoErro(fim)))) ini--;
+  const eventos = todos.slice(ini, fim + 1);
+  limparVisao();
+  replay = { eventos, i: 0, pausado: false, vel: 1, story: eventos[0]?.story || ref.story };
+  $('replay').hidden = false;
+  $('replay-barra').max = String(eventos.length);
+  texto($('replay-titulo'), `Replay · ${replay.story}`);
+  atualizarBarra();
+  rodarReplay(replay);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function fluxoDoErro(idx) {
+  for (let i = idx; i >= 0; i--) if (todos[i].tipo === 'fluxo_inicio') return todos[i].story;
+  return null;
+}
+async function rodarReplay(meu) {
+  while (replay === meu && meu.i < meu.eventos.length) {
+    if (meu.pausado) { await dormirReal(200); continue; }
+    while ((fila.length || processando) && replay === meu) await dormirReal(100);
+    if (replay !== meu || meu.pausado) continue;
+    receber(meu.eventos[meu.i++]);
+    atualizarBarra();
+    await dormirReal(150 / meu.vel);
+  }
+  atualizarBarra();
+}
+function irPara(k) {
+  if (!replay) return;
+  const meu = replay;
+  limparVisao();
+  replay = meu;
+  for (let j = 0; j < k; j++) aplicar(meu.eventos[j], false);
+  meu.i = k;
+  atualizarBarra();
+}
+function sairDoReplay() {
+  replay = null;
+  limparVisao();
+  historico.length = 0; monitor = null;
+  for (const e of todos) aplicar(e, false);      // volta ao estado ao vivo
+  $('replay').hidden = true;
+  for (const e of aoVivoEmEspera.splice(0)) receber(e);
+}
+function atualizarBarra() {
+  if (!replay) return;
+  $('replay-barra').value = String(replay.i);
+  texto($('replay-contador'), `${replay.i}/${replay.eventos.length}${replay.i >= replay.eventos.length && !fila.length ? ' · fim' : ''}`);
+  texto($('replay-pausa'), replay.pausado ? 'Continuar' : 'Pausar');
+}
+$('replay-pausa').addEventListener('click', () => { if (replay) { replay.pausado = !replay.pausado; atualizarBarra(); } });
+$('replay-sair').addEventListener('click', sairDoReplay);
+$('replay-barra').addEventListener('input', ev => irPara(Number(ev.target.value)));
+for (const b of document.querySelectorAll('#replay [data-vel]')) {
+  b.addEventListener('click', () => {
+    if (!replay) return;
+    replay.vel = Number(b.dataset.vel);
+    for (const o of document.querySelectorAll('#replay [data-vel]')) o.classList.toggle('ativo', o === b);
+  });
+}
+
+// ================================================================== modo TV (?tv=1): telão do time, só a visão muda
+if (parametros.has('tv')) {
+  document.body.classList.add('tv');
+  $('tela-cheia').addEventListener('click', () => document.documentElement.requestFullscreen?.().catch(() => {}));
+  // sem nada acontecendo, alterna os andares sozinho
+  setInterval(() => {
+    if (!seguir || totalAndares() < 2 || processando || fila.length) return;
+    if (performance.now() - ultimaTroca < 12000) return;
+    pisoVisivel = (pisoVisivel + 1) % totalAndares();
+    ultimaTroca = performance.now();
+  }, 1000);
 }
 
 async function demo() {
@@ -1386,7 +1630,17 @@ async function demo() {
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T5 → Pass no ciclo PROJ-C1' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-102', titulo: 'Recuperar senha', totais: { pass: 3, fail: 0, skip: 0 }, pontos: 95, build: 'karate-api-tests #13' }],
-    [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-104', job: 'karate-api-tests' }],
+    [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-105', job: 'karate-api-tests' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-105' }],
+    [600, { agente: 'Hermes', tipo: 'story', titulo: 'Atualizar endereço de entrega', story: 'PROJ-105' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+    [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 90, vagos: 0, total: 3 }],
+    [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
+    [0, { agente: 'Hermes', tipo: 'casos', novos: 3, reaproveitados: 0 }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
+    [2500, { agente: 'Hefesto', tipo: 'erro', etapa: 4, msg: 'Etapa 4/5 · executar o job karate-api-tests no Jenkins: Jenkins: login recusado: confira o usuário e o token no .env (HTTP 401)' }],
+    [9000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-104', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-104' }],
     [600, { agente: 'Hermes', tipo: 'story', titulo: 'Cadastro de produtos', story: 'PROJ-104' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
@@ -1420,7 +1674,8 @@ async function demo() {
     const [espera, ev] = roteiroDemo[i];
     await dormir(espera);
     while (fila.length || processando) await dormir(150);   // na demonstração, cada cena termina antes da próxima
-    if (ev) receber({ ...ev, ts: new Date().toISOString() });
+    if (ev) { const e = guardar({ ...ev, ts: new Date().toISOString() }); if (replay) aoVivoEmEspera.push(e); else receber(e); }
+    while (replay) await dormir(300);
   }
 }
 </script>

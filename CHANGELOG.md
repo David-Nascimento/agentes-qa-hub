@@ -2,6 +2,15 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.11.0] - 2026-12-08
+
+### Adicionado
+- Coworking: **cronômetro por etapa** no quadro e destaque do **gargalo** (etapa mais lenta e % do tempo), também no placar e no histórico.
+- **Sala de incidente**: no erro de uma etapa, o agente e o Zeus vão à mesa de reunião, a luz vermelha pisca e um cartão mostra etapa, agente e motivo resumido. O histórico registra "erro na etapa N".
+- **Replay** de uma story pelo histórico ("▶ Rever"), com pausa, 1x/2x/4x e barra de posição; os eventos ao vivo esperam e entram ao sair.
+- **Modo TV** (`?tv=1`): placar grande, legenda do momento, troca automática de andar e botão de tela cheia.
+- A demonstração ganhou a PROJ-105, que falha no Jenkins (401) para mostrar a sala de incidente.
+
 ## [0.10.0] - 2026-12-08
 
 ### Alterado

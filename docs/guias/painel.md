@@ -58,6 +58,38 @@ Os eventos chegam mais rápido que as cenas (o mock termina em segundos). Por is
 
 ![Laboratório no 1º andar](../img/painel-andares.png)
 
+## Cronômetro e gargalo
+
+Cada etapa do quadro mostra quanto durou (a etapa aberta conta ao vivo). Quando há duas ou mais etapas fechadas, a mais demorada ganha moldura laranja e o resumo diz quanto ela pesou no total, por exemplo **gargalo: build 31%**. O placar tem um chip **Gargalo** e cada linha do histórico guarda o gargalo daquela story.
+
+![Quadro com o tempo de cada etapa e o gargalo no build](../img/painel-gargalo.png)
+
+## Sala de incidente
+
+Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido, vai com o Zeus para a mesa de reunião e explica de novo. A mesa ganha luz vermelha piscando e a placa **INCIDENTE**; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). Na próxima story, todos voltam para a mesa. O histórico registra a story como "erro na etapa N".
+
+![Sala de incidente depois do 401 no Jenkins](../img/sala-incidente.png)
+
+## Replay de uma story
+
+Cada linha do histórico tem **▶ Rever**. O replay limpa a visão e reapresenta só os eventos daquela story, do `fluxo_inicio` ao fim (ou ao erro), com as mesmas cenas:
+
+- **Pausar/Continuar**, velocidade **1x, 2x, 4x** e uma **barra** para pular para qualquer ponto;
+- enquanto o replay roda, os eventos ao vivo ficam guardados; **Sair do replay** volta ao estado atual e aplica o que chegou nesse meio tempo;
+- o replay usa os eventos já recebidos pela página (o histórico de `saida/eventos.jsonl` mais o que chegou ao vivo). Não lê nem grava nada no servidor.
+
+![Replay da PROJ-105 com a barra de controle](../img/painel-replay.png)
+
+## Modo TV
+
+Abra `http://localhost:4848/?tv=1` (ou `?demo=1&tv=1`) no telão do time:
+
+- esconde rodapé e painéis laterais, aumenta o placar e ajusta o escritório à altura da tela;
+- uma legenda grande diz o que está acontecendo agora (vermelha durante um incidente);
+- sem atividade, troca de andar sozinha a cada 12 s; o botão **Tela cheia** usa o modo de tela cheia do navegador.
+
+![Modo TV durante um incidente](../img/painel-tv.png)
+
 ## Estados de cada agente
 
 | Estado | Como aparece |

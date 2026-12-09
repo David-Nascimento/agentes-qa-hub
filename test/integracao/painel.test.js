@@ -117,3 +117,22 @@ test('página do painel: script válido e somente leitura (só EventSource, nenh
   // cada sala comporta 10 agentes; o resto sobe de andar
   assert.match(script, /const POR_ANDAR = 10;/);
 });
+
+test('painel: replay, cronômetro com gargalo, sala de incidente e modo TV só mudam a visão', async () => {
+  const { Script, createContext } = await import('node:vm');
+  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const script = html.split('<script>')[1].split('</script>')[0];
+  for (const marca of [/function iniciarReplay\(/, /function sairDoReplay\(/, /function gargalo\(/, /incidente1:/, /parametros\.has\('tv'\)/]) {
+    assert.match(script, marca);
+  }
+  // o gargalo é a etapa mais demorada, em % do tempo das etapas fechadas
+  const ini = script.indexOf('const NOMES_ETAPA');
+  const codigo = script.slice(ini, script.indexOf('\n}\n', script.indexOf('function gargalo(')) + 3);
+  const ctx = createContext({});
+  new Script(codigo + '; this.gargalo = gargalo; this.fecharEtapa = fecharEtapa;').runInContext(ctx);
+  const f = { etapa: 3, tempos: { 1: { inicio: 0, fim: 2000 }, 2: { inicio: 2000, fim: 3000 }, 3: { inicio: 3000, fim: null } } };
+  ctx.fecharEtapa(f, 10000);
+  const g = ctx.gargalo(f);
+  assert.equal(g.nome, 'casos');
+  assert.equal(g.pct, 70);
+});
