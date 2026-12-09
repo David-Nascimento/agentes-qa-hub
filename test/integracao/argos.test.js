@@ -47,16 +47,46 @@ test('rodada: pipelines do Jenkins e do GitHub, cenários com tempo e nenhuma es
   assert.equal(r2.alertas.length, 0);
 });
 
+test('rodada: falha explicada, PR de fora, builds entre rodadas e log quando não há relatório', async () => {
+  mock.reset();
+  const r1 = await rodada(config(), estadoVazio(), silencio);
+  // a falha do Jenkins já vem com o cenário e o motivo
+  assert.match(r1.alertas[0].msg, /#6 terminou FAILURE · 1 cenário\(s\) falharam: "PROJ-T902 Senha inválida" \(status code was: 500/);
+  // o PR com falha na branch de feature não entra; a pipeline acompanhada é a branch padrão
+  assert.equal(r1.estado.pipelines['github:org/app:CI'].numero, 47);
+  assert.match(r1.estado.pipelines['github:org/app:CI'].nome, /\(main\)/);
+
+  // dois builds entre as rodadas: #7 falha sem relatório JUnit (só o log explica), #8 passa
+  const e = mock.estado();
+  const agora = Date.now();
+  e.builds.push(
+    { job: 'karate-api-tests', numero: 7, casos: [], resultado: 'FAILURE', semRelatorio: true, log: ['ERROR: Could not resolve host: github.com'], leituras: 9, duracao: 20000, timestamp: agora - 120000 },
+    { job: 'karate-api-tests', numero: 8, casos: [], resultado: 'SUCCESS', leituras: 9, duracao: 190000, timestamp: agora - 60000 },
+  );
+  // e uma execução nova com falha no GitHub (main)
+  e.github.unshift({ id: 99999, name: 'CI', run_number: 49, head_branch: 'main', event: 'push', status: 'completed', conclusion: 'failure', run_started_at: new Date(agora - 200000).toISOString(), created_at: new Date(agora - 200000).toISOString(), updated_at: new Date(agora - 100000).toISOString() });
+  const escritas = e.escritas;
+  const r2 = await rodada(config(), r1.estado, silencio);
+  const msgs = r2.alertas.map(a => a.msg);
+  assert.ok(msgs.some(m => /Jenkins karate-api-tests #7 terminou FAILURE · log: ERROR: Could not resolve host: github\.com/.test(m)), msgs.join('\n'));
+  assert.ok(msgs.some(m => /#8 voltou a passar/.test(m)));
+  assert.ok(msgs.some(m => /CI \(main\) #49 terminou failure · job "test" falhou no passo "npm test"/.test(m)), msgs.join('\n'));
+  assert.equal(mock.estado().escritas, escritas, 'continua só leitura');
+});
+
 test('fonte fora do ar: avisa uma vez, as outras fontes seguem', async () => {
   const cfg = config({ GITHUB_API: 'http://127.0.0.1:9' });
   const r1 = await rodada(cfg, estadoVazio(), silencio);
-  assert.ok(r1.alertas.some(a => a.tipo === 'fonte_erro' && a.chave === 'github:org/app'));
+  const fora = r1.alertas.find(a => a.tipo === 'fonte_erro' && a.chave === 'github:org/app');
+  assert.ok(fora);
+  assert.match(fora.acao, /mock/); // o que fazer, uma vez só no resumo
   assert.ok(r1.estado.pipelines['jenkins:karate-api-tests']);
   const r2 = await rodada(cfg, r1.estado, silencio);
   assert.ok(!r2.alertas.some(a => a.tipo === 'fonte_erro'));
 });
 
 test('vigiar (uma rodada): grava estado, resumo e eventos para o painel, sem tokens', async () => {
+  mock.reset();
   const eventos = join(pasta, 'eventos.jsonl');
   await vigiar(config({ EVENTOS_ARQUIVO: eventos }), { uma: true, clientes: silencio });
   const resumo = await readFile(join(pasta, 'resumo.md'), 'utf8');
@@ -74,6 +104,6 @@ test('vigiar (uma rodada): grava estado, resumo e eventos para o painel, sem tok
 test('vigiar sem nada configurado explica o que falta', async () => {
   await assert.rejects(
     vigiar(carregarConfig({ ARGOS_PASTA: pasta }), { uma: true, clientes: silencio }),
-    /ARGOS_JENKINS_JOBS.*ARGOS_GITHUB_REPOS.*ARGOS_CICLOS/
+    e => /nada para vigiar/.test(e.message) && /ARGOS_JENKINS_JOBS.*ARGOS_GITHUB_REPOS.*ARGOS_CICLOS/.test(e.acao)
   );
 });

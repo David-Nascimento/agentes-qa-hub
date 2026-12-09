@@ -46,24 +46,36 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 
 ## Como os agentes avisam um erro
 
-Quando algo falha, o terminal mostra **só a etapa que falhou**, em duas linhas: a etapa, o agente e a ação; depois o motivo resumido e o que fazer. Sem pilha de chamadas.
+Quando algo falha, o terminal mostra **só a etapa que falhou**, em três linhas, sem pilha de chamadas:
+
+1. **onde:** a etapa, o agente e a ação;
+2. **o que aconteceu:** o motivo resumido, com o detalhe do servidor;
+3. **o que fazer:** a orientação da Têmis, que conhece a etapa e o `.env`.
 
 ```
-✗ Etapa 1/5 · Hermes · ler a story PROJ-999 no Jira
-  Jira: não encontrado: confira a chave, o job ou a URL (HTTP 404) · Issue PROJ-999 não existe
+✗ Etapa 4/5 · Hefesto · executar o job nao-existe no Jenkins
+  Jenkins: não encontrado (HTTP 404)
+  → O job "nao-existe" não existe: rode npm run hefesto -- jobs e ajuste o JENKINS_JOB.
 ```
 
-| Motivo | O que aparece |
-| --- | --- |
-| Sem conexão | `sem conexão com <endereço> (ECONNREFUSED)`; em `localhost`, lembra de abrir o `npm run mock` |
-| HTTP 401 / 403 | login recusado / sem permissão: confira o token e o perfil dele |
-| HTTP 404 | não encontrado, com o detalhe do servidor (ex.: "Issue PROJ-999 não existe") |
-| HTTP 400 | pedido recusado (campos obrigatórios do Zephyr?) |
-| HTTP 5xx | o servidor respondeu com erro: tente de novo |
+**Antes de começar**, a Têmis confere o `.env` (job, ciclo, tokens fora da máquina local, chave da IA, arquivo do `--feature`) e para tudo de uma vez, sem ler nem criar nada:
 
-Logo depois, a Têmis escala o erro: diz a categoria (`acesso`, `configuracao`, `dados`, `instabilidade`, `fluxo`), o que fazer e registra em `saida/temis/incidentes.md`. Antes de chegar aqui, ela já tentou de novo o que era seguro repetir ([guia da Têmis](guias/temis.md)).
+```
+✗ Têmis · conferir o .env antes de começar
+  Falta configurar: JENKINS_JOB vazio (…); ZEPHYR_CYCLE vazio (…)
+  → Ajuste o .env (veja docs/configuracao.md) e rode de novo. Nada foi lido, criado ou executado.
+```
 
-Comandos de um agente só (`atena`, `hermes`, `hefesto`, `argos`) mostram o agente e a ação, sem número de etapa. O mesmo resumo vai para o painel, no balão do agente que falhou. Precisa da pilha completa? `$env:DEBUG="1"` antes do comando.
+| Motivo | Linha 2 (o que aconteceu) | Linha 3 (o que fazer) |
+| --- | --- | --- |
+| Sem conexão | `sem conexão com <endereço> (ECONNREFUSED)` | `localhost`: suba o mock. Fora: confira a URL do `.env`, a VPN e o proxy |
+| HTTP 401 | `login recusado` | Renove o token daquele sistema (`JIRA_TOKEN`, `JENKINS_TOKEN`, `GITHUB_TOKEN`…) |
+| HTTP 403 | `sem permissão para esta ação` | A permissão que falta (perfil no Zephyr, Job/Build no Jenkins); no GitHub, limite de consultas |
+| HTTP 404 | `não encontrado` + detalhe do servidor | Pela etapa: story (1), projeto/API do Zephyr (3), job (4), ciclo (5) |
+| HTTP 400 / 409 | `pedido recusado` / `conflito` | Veja o detalhe: campo obrigatório no projeto? |
+| HTTP 5xx | `o servidor respondeu com erro` | Leitura: tentei N vezes, tente mais tarde. Escrita: não foi repetida para não duplicar, confira no sistema |
+
+A mesma regra vale para os comandos de um agente só (`atena`, `hermes`, `hefesto`, `argos`), que mostram o agente e a ação, sem número de etapa. No `zeus`, a Têmis também registra o erro em `saida/temis/incidentes.md` e leva a orientação ao cartão da sala de incidente no painel. Antes de chegar aqui, ela já tentou de novo o que era seguro repetir ([guia da Têmis](guias/temis.md)). Precisa da pilha completa? `$env:DEBUG="1"` antes do comando.
 
 ## Problemas comuns
 

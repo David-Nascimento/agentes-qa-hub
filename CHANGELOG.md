@@ -2,6 +2,25 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.13.0] - 2026-12-09
+
+### Alterado
+- Erro em três linhas: onde, o que aconteceu e **o que fazer** (linha "→"), na ordem certa e sem contradição. A orientação conhece o sistema, a etapa e o `.env` (ex.: 404 na etapa 4 → "o job X não existe: rode npm run hefesto -- jobs"). Vale para o Zeus, os comandos avulsos, o Argos e o painel (ADR 0013).
+- Uma escrita que falhou com 5xx avisa que não foi repetida e pede para conferir no sistema antes de rodar de novo.
+- Novas tentativas: "Jira não respondeu (ECONNREFUSED)" no lugar de "respondeu sem resposta".
+- Argos:
+  - analisa **todas** as execuções desde a última rodada (uma falha no meio não se perde; várias viram um alerta);
+  - **explica a falha**: cenário e mensagem do JUnit, ou a linha de erro do log do console (Jenkins), ou o job e o passo (GitHub);
+  - acompanha a **branch padrão** do repositório, sem PRs (`ARGOS_GITHUB_BRANCH` muda);
+  - cancelado/pulado não é falha nem entra no % de sucesso; a média usa só execuções que passaram;
+  - avisa **build travado** (3× a média, mínimo 10 min);
+  - na primeira rodada já lê os últimos 5 builds, para os cenários terem média;
+  - cenário do Zephyr aparece com o título do Jenkins; fonte com erro diz o que fazer uma vez só; a Têmis não polui mais o terminal dele.
+
+### Adicionado
+- A Têmis confere o `.env` **antes da etapa 1** (job, ciclo, tokens fora da máquina local, chave da IA, arquivo do `--feature`) e para com a lista do que falta, sem ler nem criar nada.
+- Mock: job `nao-existe…` responde 404; `consoleText` dos builds; jobs das execuções e branch padrão no GitHub; um PR com falha no histórico.
+
 ## [0.12.0] - 2026-12-08
 
 ### Adicionado

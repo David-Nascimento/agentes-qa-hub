@@ -171,12 +171,14 @@ test('cenário já existente no Karate casa pelo nome, sem acento nem caixa', ()
   assert.equal(r[0].duracao, 0.59);
 });
 
-test('sem conexão: o erro diz para onde tentou ir e lembra do mock', async () => {
+test('sem conexão: o erro diz para onde tentou ir; a orientação lembra do mock', async () => {
   const { criarCliente } = await import('../../src/core/http.js');
+  const { orientar } = await import('../../src/core/erros.js');
   const req = criarCliente('Jira', 'http://127.0.0.1:59999', {}, carregarConfig({}), { tentativas: 1 });
   await assert.rejects(req('/rest/api/2/issue/PROJ-1'), e => {
     assert.match(e.message, /Jira: sem conexão com http:\/\/127\.0\.0\.1:59999 \(ECONNREFUSED\)/);
-    assert.match(e.message, /npm run mock/);
+    assert.match(orientar(e).acao, /npm run mock/);
+    assert.equal(orientar(e).categoria, 'instabilidade');
     assert.ok(!e.message.includes('/rest/api'));
     return true;
   });
@@ -187,7 +189,20 @@ test('erro no fluxo diz só a etapa que falhou e o agente', async () => {
     assert.equal(e.name, 'ErroEtapa');
     assert.equal(e.etapa, 1);
     assert.equal(e.agente, 'Hermes');
-    assert.match(e.texto, /^✗ Etapa 1\/5 · Hermes · ler a story PROJ-999 no Jira\n {2}Jira: não encontrado.*Issue PROJ-999 não existe/);
+    assert.match(e.texto, /^✗ Etapa 1\/5 · Hermes · ler a story PROJ-999 no Jira\n {2}Jira: não encontrado \(HTTP 404\) · Issue PROJ-999 não existe\n {2}→ A story PROJ-999 não existe/);
+    assert.equal(e.categoria, 'configuracao');
     return true;
   });
+});
+
+test('antes de começar: falta no .env para tudo, sem ler nem criar nada', async () => {
+  const antes = mock.estado();
+  await assert.rejects(executarFluxo(cfgPara({ ZEPHYR_CYCLE: '', JENKINS_JOB: '' }), 'PROJ-101', { saida: pasta, feature: 'nao/existe.feature' }), e => {
+    assert.equal(e.agente, 'Têmis');
+    assert.match(e.texto, /^✗ Têmis · conferir o \.env antes de começar\n {2}Falta configurar: JENKINS_JOB vazio.*; ZEPHYR_CYCLE vazio.*; o arquivo nao\/existe\.feature não existe\n {2}→ Ajuste o \.env/);
+    assert.equal(e.categoria, 'configuracao');
+    return true;
+  });
+  const depois = mock.estado();
+  assert.equal(depois.casos.length + depois.builds.length, antes.casos.length + antes.builds.length);
 });

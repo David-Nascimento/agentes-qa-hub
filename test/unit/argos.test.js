@@ -1,7 +1,8 @@
 // Argos: regras de análise (funções puras, sem rede).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analisarPipeline, avaliarDuracao, formatarDuracao, instavel, maisLentos, media, registrarCenarios } from '../../src/agentes/argos.js';
+import { analisarPipeline, avaliarDuracao, formatarDuracao, instavel, maisLentos, media, nomeCompleto, registrarCenarios } from '../../src/agentes/argos.js';
+import { linhaDeErroDoLog } from '../../src/integracoes/jenkins.js';
 
 const build = (numero, resultado, duracaoS, rodando = false) => ({ numero, resultado, duracaoS, rodando, url: '' });
 
@@ -49,4 +50,47 @@ test('registrarCenarios: histórico, lento, instável avisado uma vez e primeira
   assert.equal(a.length, 0);                                                            // continua instável: não repete
   assert.equal(cenarios.c1.historico.length, 5);
   assert.deepEqual(maisLentos(cenarios)[0], { nome: 'Login', origem: 'Jenkins x', duracaoS: 1, mediaS: 1.4, instavel: true });
+});
+
+test('analisarPipeline: vê todas as execuções desde a última rodada, não só a mais nova', () => {
+  const b = (n, r, d = 100) => ({ numero: n, resultado: r, duracaoS: d });
+  const antes = { numero: 10, resultado: 'SUCCESS' };
+  // #11 falhou e #12 passou entre as rodadas: a falha não pode sumir
+  let r = analisarPipeline('j', 'Jenkins x', [b(12, 'SUCCESS'), b(11, 'FAILURE'), b(10, 'SUCCESS')], antes, 1.5);
+  assert.deepEqual(r.alertas.map(a => a.tipo), ['pipeline_falhou', 'pipeline_voltou']);
+  assert.match(r.alertas[0].msg, /#11 terminou FAILURE/);
+  assert.deepEqual(r.novas.map(x => x.numero), [11, 12]);
+  // várias falhas viram um alerta só
+  r = analisarPipeline('j', 'Jenkins x', [b(13, 'FAILURE'), b(12, 'UNSTABLE'), b(11, 'SUCCESS')], { numero: 11, resultado: 'SUCCESS' }, 1.5);
+  assert.equal(r.alertas.length, 1);
+  assert.match(r.alertas[0].msg, /2 execuções falharam desde a última rodada \(#12, #13\)/);
+});
+
+test('analisarPipeline: cancelado não é falha nem entra no % de sucesso; média só dos que passaram', () => {
+  const b = (n, r, d) => ({ numero: n, resultado: r, duracaoS: d });
+  const r = analisarPipeline('g', 'GitHub ci', [b(4, 'cancelled', 5), b(3, 'success', 100), b(2, 'failure', 10), b(1, 'success', 100)], { numero: 3, resultado: 'success' }, 1.5);
+  assert.equal(r.alertas.length, 0);
+  assert.equal(r.resumo.sucesso, 67);
+  assert.equal(r.resumo.mediaS, 100);
+});
+
+test('analisarPipeline: execução travada avisa uma vez', () => {
+  const agora = Date.parse('2026-12-09T12:00:00Z');
+  const lista = [{ numero: 9, rodando: true, inicio: '2026-12-09T10:00:00Z' }, ...[8, 7, 6].map(n => ({ numero: n, resultado: 'SUCCESS', duracaoS: 300 }))];
+  const r = analisarPipeline('j', 'Jenkins x', lista, { numero: 8, resultado: 'SUCCESS' }, 1.5, { agora });
+  assert.equal(r.alertas[0].tipo, 'pipeline_travada');
+  assert.match(r.alertas[0].msg, /#9 rodando há 2,0 min|#9 rodando há 120,0 min/);
+  assert.equal(analisarPipeline('j', 'Jenkins x', lista, r.resumo, 1.5, { agora }).alertas.length, 0);
+});
+
+test('nomeCompleto: chave do Zephyr ganha o título que o Jenkins conhece', () => {
+  const nome = nomeCompleto({ a: { nome: 'PROJ-T903 Conta bloqueada' }, b: { nome: 'PROJ-T903' } });
+  assert.equal(nome('PROJ-T903'), 'PROJ-T903 Conta bloqueada');
+  assert.equal(nome('PROJ-T1'), 'PROJ-T1');
+});
+
+test('linhaDeErroDoLog: a linha que explica a falha, sem o rodapé do Maven nem o Finished', () => {
+  assert.equal(linhaDeErroDoLog('[INFO] x\n[ERROR] Tests run: 4, Failures: 1\n[ERROR] status code was: 500, expected: 200\n[Pipeline] }\nFinished: UNSTABLE'), '[ERROR] status code was: 500, expected: 200');
+  assert.equal(linhaDeErroDoLog('\x1b[31m12:00:01 ERROR: Could not resolve host github.com\x1b[0m\nFinished: FAILURE'), 'ERROR: Could not resolve host github.com');
+  assert.equal(linhaDeErroDoLog('ok\nFinished: SUCCESS'), '');
 });

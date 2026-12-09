@@ -2,6 +2,8 @@
 // Sem regra de negócio nem DRY_RUN: isso fica no agente Hefesto (src/agentes/hefesto.js).
 // Com usuário + API token o Jenkins dispensa o crumb (CSRF).
 import { criarCliente, sleep } from '../core/http.js';
+import { erroCom } from '../core/erros.js';
+import { mascarar } from '../core/config.js';
 
 export const caminhoJob = job =>
   job
@@ -25,6 +27,26 @@ export function motivo(c) {
   return [util, posicao].filter(Boolean).join('  ') || linhas[0] || '';
 }
 
+// Linha que explica a falha no log do console (de trás para frente, antes do "Finished:"). Puro.
+const RUIDO = /^\[Pipeline\]|^Finished:|^\+ |^\s*at |^\[INFO\]|^\[WARNING\]/;
+const ERRO_LOG = [
+  /\b\w*(Exception|Error)\b:\s*\S/,                 // java.net.UnknownHostException: x
+  /status code was|expected:|mismatch|match failed/i, // Karate
+  /^\[ERROR\](?!\s*(Tests run|Failures:|-|$|Re-run|To see|For more|Run \d))/, // Maven, sem o rodapé
+  /\bERROR\b|\berro\b|\bfailed\b|FAILURE|exit code [1-9]|script returned exit code/i,
+];
+export function linhaDeErroDoLog(texto = '') {
+  const linhas = String(texto)
+    .replace(/\x1b\[[0-9;]*m/g, '')
+    .split(/\r?\n/)
+    .map(l => l.replace(/^\d{2}:\d{2}:\d{2}(\.\d+)?\s+/, '').trim())
+    .filter(l => l && !RUIDO.test(l));
+  for (const padrao of ERRO_LOG) {
+    for (let i = linhas.length - 1; i >= 0; i--) if (padrao.test(linhas[i])) return linhas[i].slice(0, 200);
+  }
+  return '';
+}
+
 const STATUS_CASO = { PASSED: 'pass', FIXED: 'pass', FAILED: 'fail', REGRESSION: 'fail', SKIPPED: 'skip' };
 
 export function criarClienteJenkins(cfg, log = () => {}) {
@@ -34,7 +56,7 @@ export function criarClienteJenkins(cfg, log = () => {}) {
   // O crumb vale para a sessão em que foi emitido: devolve também o cookie dela.
   async function crumb() {
     const res = await jenkins('/crumbIssuer/api/json', { raw: true }).catch(e => {
-      throw new Error(`Hefesto: não consegui o crumb do Jenkins (${e.message}). Use um API token.`);
+      throw erroCom(`Hefesto: o Jenkins pediu o crumb (CSRF) e não o entregou (${e.message})`, 'acesso', 'Use um API token no JENKINS_TOKEN em vez da senha: com token o Jenkins dispensa o crumb.');
     });
     const d = await res.json();
     const cookie = (res.headers.getSetCookie?.() || [])
@@ -57,7 +79,7 @@ export function criarClienteJenkins(cfg, log = () => {}) {
       res = await jenkins(rota, { method: 'POST', raw: true, headers: await crumb() });
     }
     const fila = res.headers.get('location');
-    if (!fila) throw new Error('Hefesto: o Jenkins não devolveu o item da fila (Location)');
+    if (!fila) throw erroCom('Hefesto: o Jenkins não devolveu o item da fila (Location)', 'fluxo', 'Confira se o JENKINS_URL aponta para o Jenkins (e não para um proxy que remove cabeçalhos).');
     log(`Build de ${job} na fila`);
     return relativo(fila);
   }
@@ -66,11 +88,11 @@ export function criarClienteJenkins(cfg, log = () => {}) {
     const limite = Date.now() + cfg.buildTimeoutMs;
     while (Date.now() < limite) {
       const q = await jenkins(`${fila.replace(/\/$/, '')}/api/json`);
-      if (q.cancelled) throw new Error('Hefesto: build cancelado na fila');
+      if (q.cancelled) throw erroCom('Hefesto: o build foi cancelado na fila do Jenkins', 'fluxo', 'Alguém (ou uma regra do Jenkins) cancelou o build: rode de novo.');
       if (q.executable?.number) return q.executable.number;
       await sleep(cfg.pollMs);
     }
-    throw new Error('Hefesto: tempo esgotado esperando o build sair da fila');
+    throw erroCom(`Hefesto: o build não saiu da fila em ${Math.round(cfg.buildTimeoutMs / 1000)} s`, 'instabilidade', 'Sem executor livre no Jenkins: veja a fila e os agentes, ou aumente o BUILD_TIMEOUT_S.');
   }
 
   async function aguardarFim(job, numero) {
@@ -84,7 +106,7 @@ export function criarClienteJenkins(cfg, log = () => {}) {
       }
       await sleep(cfg.pollMs);
     }
-    throw new Error(`Hefesto: tempo esgotado esperando ${job} #${numero}`);
+    throw erroCom(`Hefesto: ${job} #${numero} não terminou em ${Math.round(cfg.buildTimeoutMs / 1000)} s`, 'instabilidade', `Veja o build #${numero} no Jenkins (travado?) ou aumente o BUILD_TIMEOUT_S. Nada foi gravado no ciclo.`);
   }
 
   async function lerResultados(job, numero) {
@@ -140,5 +162,20 @@ export function criarClienteJenkins(cfg, log = () => {}) {
     }));
   }
 
-  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs, ultimosBuilds };
+  // Final do log do console de um build (até 64 KB), lido em fluxo para não guardar logs enormes. Só leitura.
+  async function finalDoLog(job, numero, limite = 65536) {
+    const res = await jenkins(`${caminhoJob(job)}/${numero}/consoleText`, { raw: true, headers: { Accept: 'text/plain' } });
+    let fim = '';
+    const leitor = res.body?.getReader();
+    if (!leitor) return (await res.text()).slice(-limite);
+    const dec = new TextDecoder();
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      fim = (fim + dec.decode(value, { stream: true })).slice(-limite);
+    }
+    return mascarar(fim, cfg);
+  }
+
+  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs, ultimosBuilds, finalDoLog };
 }

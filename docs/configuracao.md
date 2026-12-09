@@ -68,6 +68,7 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | `ARGOS_INTERVALO_MIN` | `5` | Minutos entre as consultas (mínimo 1) |
 | `ARGOS_BUILDS` | `10` | Quantos builds recentes entram na média (3 a 50) |
 | `ARGOS_FATOR_LENTO` | `1.5` | Lento = acima da média × este fator |
+| `ARGOS_GITHUB_BRANCH` | branch padrão do repositório | Branch do GitHub acompanhada; `*` = todas (PRs sempre de fora) |
 | `ARGOS_PASTA` | `saida/argos` | Onde ficam `estado.json` e `resumo.md` |
 | `GITHUB_TOKEN` | — | Token fine-grained com *Actions: Read-only* (obrigatório para repositório privado) |
 | `GITHUB_API` | `https://api.github.com` | Outra URL (GitHub Enterprise ou o mock) |

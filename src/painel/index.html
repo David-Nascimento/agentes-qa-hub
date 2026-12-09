@@ -267,7 +267,7 @@ function aplicar(e, recente) {
       break;
     case 'erro':
       marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);
-      incidente = { agente: estado[e.agente] ? e.agente : 'Zeus', etapa: e.etapa || null, msg: e.msg || 'Erro', ts, story: fluxo && !fluxo.fim ? fluxo.story : null, oculto: false };
+      incidente = { agente: estado[e.agente] ? e.agente : 'Zeus', etapa: e.etapa || null, msg: e.msg || 'Erro', ts, story: fluxo && !fluxo.fim ? fluxo.story : (e.story || null), oculto: false, acao: e.acao || '', categoria: e.acao ? 'orientação' : '' };
       if (fluxo && !fluxo.fim) {
         fecharEtapa(fluxo, ts);
         fluxo.fim = true;

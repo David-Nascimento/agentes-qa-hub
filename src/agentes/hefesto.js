@@ -2,6 +2,7 @@
 // As chamadas à API ficam em src/integracoes/jenkins.js.
 import { criarClienteJenkins, caminhoJob, motivo } from '../integracoes/jenkins.js';
 import { logger } from '../core/log.js';
+import { erroCom } from '../core/erros.js';
 
 export { caminhoJob, motivo };
 
@@ -10,7 +11,7 @@ export function criarHefesto(cfg) {
   const jenkins = criarClienteJenkins(cfg, log);
 
   async function executar(job = cfg.jenkins.job, extras = {}) {
-    if (!job) throw new Error('Hefesto: defina JENKINS_JOB');
+    if (!job) throw erroCom('Hefesto: nenhum job para rodar', 'configuracao', 'Defina JENKINS_JOB no .env (npm run hefesto -- jobs lista os nomes).');
     const params = { ...(cfg.jenkins.params || {}), ...extras };
     if (cfg.dryRun) {
       const q = Object.keys(params).length ? '?' + new URLSearchParams(params) : '';

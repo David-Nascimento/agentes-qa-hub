@@ -17,8 +17,10 @@ export function criarCliente(nome, base, auth, cfg, { tentativas, esperaMs = 500
   const maximo = tentativas ?? cfg?.temis?.tentativas ?? 3;
   // a Têmis registra cada nova tentativa: no terminal e no painel
   const avisar = (n, motivo, ms, method) => {
-    const msg = `${nome} respondeu ${motivo} em ${method}; nova tentativa ${n + 1}/${maximo} em ${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+    const quando = `nova tentativa ${n + 1}/${maximo} em ${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+    const msg = /^HTTP/.test(motivo) ? `${nome} respondeu ${motivo} em ${method}; ${quando}` : `${nome} não respondeu (${motivo}); ${quando}`;
     if (cfg?.temis?.silenciosa !== true) console.error(`[Têmis] ${mascarar(msg, cfg)}`);
+    if (cfg?.temis?.semEventos) return;
     emitir(cfg, { agente: 'Têmis', tipo: 'tentativa', sistema: nome, n: n + 1, de: maximo, motivo, msg });
   };
   async function req(caminho, { method = 'GET', body, headers = {}, raw = false } = {}) {
@@ -40,6 +42,7 @@ export function criarCliente(nome, base, auth, cfg, { tentativas, esperaMs = 500
         });
       } catch (e) {
         ultimoErro = e;
+        e.tentativas = i;
         if (i < maximo && podeTentarDeNovo({ metodo: method, erro: e, idempotente })) {
           const ms = esperaAntes(i, { baseMs: esperaMs });
           avisar(i, motivoCurto({ erro: e }), ms, method);
@@ -75,13 +78,13 @@ export function criarCliente(nome, base, auth, cfg, { tentativas, esperaMs = 500
     if (!ultimoErro?.status && /fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|timeout|aborted/i.test(`${mensagem} ${ultimoErro?.cause?.code || ''}`)) {
       const origem = (() => { try { return new URL(url).origin; } catch { return base; } })();
       const codigo = ultimoErro?.cause?.code || ultimoErro?.cause?.errors?.[0]?.code || ultimoErro?.cause?.message || ultimoErro?.name || 'sem resposta';
-      const local = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(origem);
-      mensagem = `${nome}: sem conexão com ${origem} (${codigo}).` +
-        (local ? ' O mock está rodando? Abra outro terminal com "npm run mock" e deixe aberto.' : ' Confira a URL no .env, a VPN e o proxy da empresa (docs/configuracao.md).');
+      mensagem = `${nome}: sem conexão com ${origem} (${codigo})`;
     }
     const erro = new Error(mascarar(mensagem, cfg));
     erro.status = ultimoErro?.status;
     erro.rede = !ultimoErro?.status;
+    erro.tentativas = ultimoErro?.tentativas;
+    erro.escrita = !['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase());
     throw erro;
   }
   return req;

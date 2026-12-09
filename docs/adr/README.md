@@ -16,3 +16,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0010](0010-argos-monitor-somente-leitura.md) | Argos: monitor contínuo, somente leitura e sem IA | Aceito |
 | [0011](0011-integracao-com-o-kit-por-arquivos.md) | Integração com o QA Automation Kit por arquivos | Aceito |
 | [0012](0012-temis-supervisora.md) | Têmis: prazos, nova tentativa segura e portão antes de gravar | Aceito |
+| [0013](0013-erro-em-tres-linhas-e-argos-explica.md) | Erro em três linhas e o Argos explica a falha | Aceito |

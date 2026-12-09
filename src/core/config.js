@@ -42,6 +42,8 @@ export function carregarConfig(e = env) {
       builds: Math.min(50, Math.max(3, num(e.ARGOS_BUILDS, 10))),
       fatorLento: Math.max(1.1, num(e.ARGOS_FATOR_LENTO, 1.5)),
       pasta: e.ARGOS_PASTA || 'saida/argos',
+      // branch do GitHub acompanhada: vazio = a padrão de cada repositório; * = todas (PRs ficam sempre de fora)
+      branch: (e.ARGOS_GITHUB_BRANCH || '').trim(),
     },
     // IA da Atena: desligada por padrão (IA_PROVIDER vazio = cenários por regras)
     ia: {
@@ -115,7 +117,7 @@ export function exigirHttps(nome, valor) {
   const u = new URL(valor);
   const local = ['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal'].includes(u.hostname);
   if (u.protocol !== 'https:' && !local) {
-    throw new Error(`${nome} precisa ser https:// fora da máquina local (recebido: ${u.origin})`);
+    throw Object.assign(new Error(`${nome} precisa ser https:// fora da máquina local (recebido: ${u.origin})`), { categoria: 'configuracao', acao: `Troque o ${nome} no .env para https://: o token nunca trafega sem criptografia.` });
   }
 }
 

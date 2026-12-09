@@ -1,5 +1,6 @@
 // Hermes: agente do Jira e do Zephyr Scale. Lê a story, cria os casos de teste e grava o resultado de cada caso.
 // Decide o conteúdo dos casos e o DRY_RUN; as chamadas à API ficam em src/integracoes/jira-zephyr.js.
+import { erroCom } from '../core/erros.js';
 import { criarClienteJira, STATUS_ZEPHYR as STATUS } from '../integracoes/jira-zephyr.js';
 import { criteriosDoCampo } from './atena/index.js';
 import { logger } from '../core/log.js';
@@ -63,7 +64,7 @@ export function criarHermes(cfg) {
 
   async function gravarResultado(caso, resultado, { ciclo = cfg.zephyr.cycle, comentario = '' } = {}) {
     const status = STATUS[resultado.status] || 'Not Executed';
-    if (!ciclo) throw new Error('Hermes: defina ZEPHYR_CYCLE para gravar resultados');
+    if (!ciclo) throw erroCom('Hermes: sem ciclo para gravar o resultado', 'configuracao', 'Defina ZEPHYR_CYCLE no .env (ou passe o ciclo no comando).');
     if (cfg.dryRun) {
       log(`[dry-run] ${caso} → ${status} no ciclo ${ciclo}`);
       return { simulado: true };

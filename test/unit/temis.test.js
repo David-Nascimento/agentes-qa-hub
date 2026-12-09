@@ -58,7 +58,7 @@ test('escalada: cada erro vai para quem resolve', () => {
   assert.equal(classificarErro({ status: 401 }).categoria, 'acesso');
   assert.equal(classificarErro({ status: 404 }).categoria, 'configuracao');
   assert.equal(classificarErro({ status: 400 }).categoria, 'dados');
-  assert.match(classificarErro({ status: 503, cause: { tentativas: 3 } }).acao, /depois de 3 tentativa/);
+  assert.match(classificarErro({ status: 503, tentativas: 3, message: 'Jira: HTTP 503 em GET /x' }).acao, /tentei 3 vezes/);
   assert.equal(classificarErro({ message: 'Jira: sem conexão com https://x' }).categoria, 'instabilidade');
   assert.equal(classificarErro({ message: 'outra coisa' }).categoria, 'fluxo');
 });

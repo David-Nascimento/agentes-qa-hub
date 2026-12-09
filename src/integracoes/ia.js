@@ -1,6 +1,7 @@
 // Cliente mínimo de modelos de IA (Gemini ou Claude), sem dependências.
 // Desligado por padrão: só liga com IA_PROVIDER=gemini|anthropic e IA_API_KEY no .env.
 import { criarCliente } from '../core/http.js';
+import { erroCom } from '../core/erros.js';
 
 const PADRAO = {
   gemini: { url: 'https://generativelanguage.googleapis.com', modelo: 'gemini-3.6-flash' },
@@ -28,8 +29,8 @@ export function extrairJSON(texto) {
 export function criarIA(cfg) {
   const { provider, key, modelo, url } = cfg.ia || {};
   if (!provider) return null;
-  if (!PADRAO[provider]) throw new Error(`IA_PROVIDER inválido: ${provider} (use gemini ou anthropic)`);
-  if (!key) throw new Error('IA_API_KEY não definida no .env');
+  if (!PADRAO[provider]) throw erroCom(`IA_PROVIDER inválido: ${provider}`, 'configuracao', 'Use IA_PROVIDER=gemini ou anthropic, ou deixe vazio para gerar por regras.');
+  if (!key) throw erroCom('IA_API_KEY vazia', 'configuracao', 'Defina IA_API_KEY no .env ou deixe IA_PROVIDER vazio para gerar por regras.');
   const base = url || PADRAO[provider].url;
   const nomeModelo = modelo || PADRAO[provider].modelo;
   const http = criarCliente('IA', base, {}, cfg, { tentativas: 2, esperaMs: 1500, idempotente: true });

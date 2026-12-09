@@ -109,8 +109,23 @@ export function criarMock({
     let gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/runs$/);
     if (gh && req.method === 'GET') {
       const n = Math.min(100, +(url.searchParams.get('per_page') || 30));
-      return json(res, 200, { total_count: estado.github?.length || 0, workflow_runs: (estado.github || []).slice(0, n).map(r => ({ ...r, html_url: `https://github.com/${gh[1]}/${gh[2]}/actions/runs/${r.id}` })) });
+      const branch = url.searchParams.get('branch');
+      const semPR = url.searchParams.get('exclude_pull_requests') === 'true';
+      const runs = (estado.github || []).filter(r => (!branch || r.head_branch === branch) && (!semPR || r.event !== 'pull_request'));
+      return json(res, 200, { total_count: runs.length, workflow_runs: runs.slice(0, n).map(r => ({ ...r, html_url: `https://github.com/${gh[1]}/${gh[2]}/actions/runs/${r.id}` })) });
     }
+    gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)\/jobs$/);
+    if (gh && req.method === 'GET') {
+      const run = (estado.github || []).find(r => r.id === +gh[3]);
+      if (!run) return json(res, 404, { message: 'Not Found' });
+      const falhou = run.conclusion === 'failure';
+      return json(res, 200, { total_count: 2, jobs: [
+        { name: 'lint', status: 'completed', conclusion: 'success', steps: [{ name: 'Checkout', conclusion: 'success' }, { name: 'npm run check', conclusion: 'success' }] },
+        { name: 'test', status: 'completed', conclusion: falhou ? 'failure' : 'success', steps: [{ name: 'Checkout', conclusion: 'success' }, { name: 'npm test', conclusion: falhou ? 'failure' : 'success' }] },
+      ] });
+    }
+    gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)$/);
+    if (gh && req.method === 'GET') return json(res, 200, { full_name: `${gh[1]}/${gh[2]}`, default_branch: 'main' });
     // ---------------- IA (Gemini e Claude) ----------------
     const rotaGemini = /^\/v1beta\/models\/[^/]+:generateContent$/.test(p);
     if ((rotaGemini || p === '/v1/messages') && req.method === 'POST') {
@@ -198,7 +213,8 @@ export function criarMock({
     }
     if (p.startsWith('/job/')) {
       const { job, resto } = lerJob(p.split('/').filter(Boolean));
-      if (!job) return json(res, 404, {});
+      // job "nao-existe…" imita o 404 do Jenkins para nome errado no JENKINS_JOB
+      if (!job || /^nao-existe/.test(job)) return json(res, 404, {});
       if (req.method === 'POST' && (resto[0] === 'build' || resto[0] === 'buildWithParameters')) {
         const fila = ++estado.seq.fila;
         const numero = ++estado.seq.build;
@@ -244,7 +260,17 @@ export function criarMock({
           url: `${base}/job/${job}/${build.numero}/`,
         });
       }
-      if (resto[1] === 'testReport') return json(res, 200, { suites: [{ cases: build.casos }] });
+      if (resto[1] === 'testReport') return build.semRelatorio ? json(res, 404, {}) : json(res, 200, { suites: [{ cases: build.casos }] });
+      if (resto[1] === 'consoleText') {
+        const falhou = (build.resultado && build.resultado !== 'SUCCESS') || build.casos.some(c => c.status === 'FAILED');
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end([
+          'Started by timer', '[Pipeline] stage', '[Pipeline] { (Testes)', '+ mvn test -Dkarate.options=--tags @smoke',
+          ...Array.from({ length: 50 }, (_, i) => `[INFO] linha ${i + 1} do log`),
+          ...(build.log || (falhou ? ['[ERROR] Tests run: 4, Failures: 1', '[ERROR] status code was: 500, expected: 200'] : ['[INFO] Tests run: 4, Failures: 0'])),
+          '[Pipeline] }', `Finished: ${build.resultado || (falhou ? 'UNSTABLE' : 'SUCCESS')}`,
+        ].join('\n') + '\n');
+      }
     }
 
     json(res, 404, { message: `Rota não existe no mock: ${req.method} ${p}` });
@@ -276,6 +302,8 @@ function semearHistorico(estado) {
     estado.github.unshift({ id: ++id, name: 'CI', run_number: 40 + i, head_branch: 'main', event: 'push', status: 'completed', conclusion: conclusao, run_started_at: new Date(inicio).toISOString(), created_at: new Date(inicio).toISOString(), updated_at: new Date(inicio + 95000 + i * 3000).toISOString() });
     if (i % 3 === 0) estado.github.unshift({ id: ++id, name: 'Gitleaks', run_number: 20 + i, head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success', run_started_at: new Date(inicio).toISOString(), created_at: new Date(inicio).toISOString(), updated_at: new Date(inicio + 30000).toISOString() });
   }
+  // um PR com falha numa branch de feature: o Argos acompanha só a branch padrão e não deve avisar dele
+  estado.github.unshift({ id: ++id, name: 'CI', run_number: 48, head_branch: 'feat/novo-login', event: 'pull_request', status: 'completed', conclusion: 'failure', run_started_at: new Date(agora - 600000).toISOString(), created_at: new Date(agora - 600000).toISOString(), updated_at: new Date(agora - 480000).toISOString() });
   estado.github.sort((a, b) => b.id - a.id);
   for (let rodada = 0; rodada < 5; rodada++) {
     nomes.forEach((nome, k) => {

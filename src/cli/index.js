@@ -21,7 +21,7 @@ import { executarFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
 import { aprovar, relatorioDoDia } from '../agentes/temis.js';
 import { readFile } from 'node:fs/promises';
-import { ErroEtapa } from '../core/erros.js';
+import { ErroEtapa, erroCom, orientar } from '../core/erros.js';
 
 const AJUDA = `
 Uso:
@@ -72,7 +72,7 @@ async function main() {
     case 'atena': {
       const avaliarSo = resto[0] === 'avaliar';
       const chave = avaliarSo ? resto[1] : resto[0];
-      if (!chave) throw new Error('Informe a story. Ex.: npm run atena -- PROJ-101');
+      if (!chave) throw erroCom('Faltou a story', 'configuracao', 'Ex.: npm run atena -- PROJ-101');
       const story = await criarHermes(cfg).lerStory(chave);
       const avaliacao = avaliarCriterios(criteriosDaStory(story));
       const relatorio = relatorioAvaliacao(story, avaliacao);
@@ -126,7 +126,7 @@ async function main() {
       break;
     }
     case 'zeus': {
-      if (!resto[0]) throw new Error('Informe a story. Ex.: npm run zeus -- PROJ-101');
+      if (!resto[0]) throw erroCom('Faltou a story', 'configuracao', 'Ex.: npm run zeus -- PROJ-101');
       const r = await executarFluxo(cfg, resto[0], { params, feature });
       if (r.aguardandoAprovacao) console.log(`\nTêmis: confira saida/${resto[0]}/revisao-temis.md e aprove com: npm run temis -- aprovar ${resto[0]}`);
       else if (r.revisao && !r.revisao.aprovado) console.log(`\nTêmis: gravação bloqueada. Motivos em saida/${resto[0]}/revisao-temis.md`);
@@ -174,9 +174,10 @@ let contexto = { agente: 'Zeus', acao: 'iniciar o comando' };
 function descreverComando(agente, resto, cfg) {
   const chave = resto[0] === 'avaliar' ? resto[1] : resto[0];
   switch (agente) {
-    case 'atena': return { agente: 'Atena', acao: resto[0] === 'avaliar' ? `avaliar os critérios da ${resto[1] || '?'}` : `gerar os cenários da ${chave || '?'}` };
-    case 'hermes': return { agente: 'Hermes', acao: { story: `ler a story ${resto[1]}`, campos: `listar os campos da ${resto[1]}`, resultado: `gravar o resultado do ${resto[1]}` }[resto[0]] || 'ler o Jira' };
-    case 'hefesto': return { agente: 'Hefesto', acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
+    case 'atena': return { agente: 'Atena', story: chave, ref: 1, acao: resto[0] === 'avaliar' ? `avaliar os critérios da ${resto[1] || '?'}` : `gerar os cenários da ${chave || '?'}` };
+    // ref: a etapa do fluxo equivalente, só para a orientação saber o que costuma faltar
+    case 'hermes': return { agente: 'Hermes', story: resto[1], ref: { story: 1, campos: 1, resultado: 5 }[resto[0]], acao: { story: `ler a story ${resto[1]}`, campos: `listar os campos da ${resto[1]}`, resultado: `gravar o resultado do ${resto[1]}` }[resto[0]] || 'ler o Jira' };
+    case 'hefesto': return { agente: 'Hefesto', ref: resto[0] === 'jobs' ? undefined : 4, acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
     case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
     case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia' }[resto[0]] || 'supervisionar' };
     default: return { agente: 'Zeus', acao: `executar o fluxo da ${resto[0] || '?'}` };
@@ -185,9 +186,11 @@ function descreverComando(agente, resto, cfg) {
 
 main().catch(e => {
   // uma ou duas linhas: a etapa que falhou, o agente e o que fazer (sem pilha de chamadas)
-  const erro = e instanceof ErroEtapa ? e : new ErroEtapa({ n: 0, ...contexto }, e);
+  const erro = e instanceof ErroEtapa ? e : new ErroEtapa({ n: 0, agente: contexto.agente, acao: contexto.acao }, e);
+  // 3ª linha: o que fazer (no Zeus a Têmis já preencheu; nos outros comandos, a mesma regra)
+  if (!erro.orientacao) Object.assign(erro, { orientacao: orientar(erro, { cfg: cfgAtual || {}, story: contexto.story, etapa: contexto.ref }).acao });
   console.error(erro.texto);
   if (process.env.DEBUG) console.error(e.cause || e);
-  if (cfgAtual && !e.emitido) emitir(cfgAtual, { agente: erro.agente, tipo: 'erro', etapa: erro.etapa || null, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
+  if (cfgAtual && !e.emitido) emitir(cfgAtual, { agente: erro.agente, tipo: 'erro', etapa: erro.etapa || null, acao: erro.orientacao, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
   process.exitCode = 1;
 });

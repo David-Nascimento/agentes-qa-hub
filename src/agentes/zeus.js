@@ -20,8 +20,9 @@ import { criarHermes } from './hermes.js';
 import { criarHefesto } from './hefesto.js';
 import { logger } from '../core/log.js';
 import { emitir } from '../core/eventos.js';
-import { ErroEtapa } from '../core/erros.js';
-import { criarTemis } from './temis.js';
+import { ErroEtapa, erroCom } from '../core/erros.js';
+import { conferirConfiguracao, criarTemis } from './temis.js';
+import { existsSync } from 'node:fs';
 
 // Casa cada caso do relatório do Jenkins com a chave do Zephyr: pela chave no nome (PROJ-T12) ou pelo nome do cenário.
 const normalizar = s =>
@@ -76,6 +77,15 @@ export function resumoMarkdown(r) {
 export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   const atual = { n: 0, agente: 'Zeus', acao: `preparar o fluxo da ${storyKey}` };
   const temis = criarTemis(cfg, storyKey, { saida: opcoes.saida || 'saida' }); // supervisora: prazos, portão de revisão e escalada
+  // antes de tudo: falta no .env para aqui, sem ler, criar ou disparar nada
+  const faltas = conferirConfiguracao(cfg, { feature: opcoes.feature, existe: existsSync });
+  if (faltas.length) {
+    const erro = new ErroEtapa({ n: 0, agente: 'Têmis', acao: 'conferir o .env antes de começar' }, Object.assign(new Error(`Falta configurar: ${faltas.join('; ')}`), { categoria: 'configuracao', acao: 'Ajuste o .env (veja docs/configuracao.md) e rode de novo. Nada foi lido, criado ou executado.' }));
+    emitir(cfg, { agente: 'Têmis', tipo: 'erro', story: storyKey, etapa: null, msg: erro.message });
+    erro.emitido = true;
+    erro.escalada = temis.escalar(erro);
+    throw erro;
+  }
   try {
     const r = await fluxo(cfg, storyKey, opcoes, atual, temis);
     temis.encerrar();
@@ -127,10 +137,10 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     textoRevisado = await readFile(feature, 'utf8');
     gerado = lerFeature(textoRevisado, story.key);
     if (gerado.storyDaFeature && gerado.storyDaFeature !== story.key) {
-      throw new Error(`Zeus: o arquivo ${feature} é da story ${gerado.storyDaFeature}, não da ${story.key}`);
+      throw erroCom(`Zeus: o arquivo ${feature} é da story ${gerado.storyDaFeature}, não da ${story.key}`, 'dados', 'Use o .feature da story certa ou corrija a tag da story no arquivo.');
     }
     gerado.avisos.forEach(a => atena(`aviso: ${a}`));
-    if (!gerado.cenarios.length) throw new Error(`Zeus: nenhum cenário válido em ${feature}`);
+    if (!gerado.cenarios.length) throw erroCom(`Zeus: nenhum cenário válido em ${feature}`, 'dados', 'Cada cenário precisa de "Cenário:" e passos Dado/Quando/Então em português.');
     if (avaliacao.vagos > 0) atena('Critérios vagos na story; seguindo com os cenários revisados');
     atena(`${gerado.cenarios.length} cenário(s) do arquivo revisado; ${gerado.cenarios.filter(c => c.chave).length} já com caso no Zephyr`);
   } else {
@@ -142,7 +152,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     }
     const ia = criarIA(cfg);
     gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
-    if (!gerado.cenarios.length) throw new Error(`Zeus: a story ${storyKey} não tem "Critérios de aceite" para virar cenário`);
+    if (!gerado.cenarios.length) throw erroCom(`Zeus: a story ${storyKey} não tem critérios de aceite`, 'dados', 'Peça ao PO a seção "Critérios de aceite" na story, ou aponte o campo próprio em JIRA_CAMPO_CRITERIOS.');
     atena(`${gerado.cenarios.length} cenário(s) por ${gerado.origem}; ${gerado.cenarios.filter(c => c.revisar).length} para revisar`);
   }
 

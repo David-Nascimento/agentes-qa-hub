@@ -1,13 +1,17 @@
+// Erro com o que fazer já decidido por quem o lançou (a regra de orientar respeita).
+export const erroCom = (mensagem, categoria, acao) => Object.assign(new Error(mensagem), { categoria, acao });
+
 // Erro resumido por etapa: o QA vê em uma ou duas linhas QUAL etapa falhou, QUAL agente e o que fazer.
 // Só a etapa que falhou aparece; as que deram certo já ficaram no log.
 
+// Linha 2 do erro: O QUE aconteceu. O que fazer fica na linha 3 (orientar), que conhece a etapa e a configuração.
 const DICAS = {
-  400: 'pedido recusado: confira os dados enviados (campos obrigatórios do Zephyr?)',
-  401: 'login recusado: confira o usuário e o token no .env',
-  403: 'sem permissão para esta ação: confira o perfil do token',
-  404: 'não encontrado: confira a chave, o job ou a URL',
+  400: 'pedido recusado',
+  401: 'login recusado',
+  403: 'sem permissão para esta ação',
+  404: 'não encontrado',
   409: 'conflito: o item já existe ou mudou no meio do caminho',
-  429: 'muitas requisições: espere um pouco e tente de novo',
+  429: 'muitas requisições',
 };
 
 // detalhe útil que o servidor mandou ("Issue PROJ-999 não existe"), sem o caminho da requisição
@@ -27,7 +31,7 @@ export function resumirErro(e) {
   const status = e?.status;
   if (status && (DICAS[status] || status >= 500)) {
     const sistema = (msg.match(/^([\wÀ-ú]+):/) || [])[1];
-    const dica = DICAS[status] || 'o servidor respondeu com erro: tente de novo em instantes';
+    const dica = DICAS[status] || 'o servidor respondeu com erro';
     const detalhe = detalheDoCorpo(msg).slice(0, 120);
     return `${sistema ? `${sistema}: ` : ''}${dica} (HTTP ${status})${detalhe ? ` · ${detalhe}` : ''}`;
   }
@@ -50,6 +54,52 @@ export class ErroEtapa extends Error {
   // duas linhas para o terminal
   get texto() {
     const onde = this.etapa ? `Etapa ${this.etapa}/${this.total} · ${this.agente} · ${this.acao}` : `${this.agente} · ${this.acao}`;
-    return `✗ ${onde}\n  ${this.message}`;
+    return `✗ ${onde}\n  ${this.message}${this.orientacao ? `\n  → ${this.orientacao}` : ''}`;
   }
+}
+
+// ------------------------------------------------------------------ o que fazer (linha 3), por sistema, etapa e configuração
+const VAR_TOKEN = { Jira: 'JIRA_TOKEN', Jenkins: 'JENKINS_USER e o JENKINS_TOKEN', GitHub: 'GITHUB_TOKEN', IA: 'IA_API_KEY' };
+const VAR_URL = { Jira: 'JIRA_URL', Jenkins: 'JENKINS_URL', GitHub: 'GITHUB_API', IA: 'IA_URL' };
+
+export function sistemaDoErro(e) {
+  return (String(e?.message || '').match(/^(Jira|Jenkins|GitHub|IA|Hermes|Hefesto|Zeus|Atena|Têmis|Argos)\b/) || [])[1] || '';
+}
+
+// categoria: acesso | configuracao | dados | instabilidade | fluxo
+export function orientar(e, { etapa, story, cfg = {} } = {}) {
+  const base = e?.name === 'ErroEtapa' && e.cause ? e.cause : e; // o erro original guarda método, tentativas e URL
+  if (base?.categoria) return { categoria: base.categoria, acao: base.acao };
+  const s = e?.status ?? base?.status;
+  const msg = `${base?.message || ''} ${e?.message || ''}`;
+  const sistema = sistemaDoErro(base) || sistemaDoErro(e);
+  const escrita = /em (POST|PUT|DELETE) /.test(msg) || base?.escrita;
+  const tentativas = base?.tentativas;
+  if (s === 401) return { categoria: 'acesso', acao: `Renove o ${VAR_TOKEN[sistema] || 'token'} no .env (pode ter vencido) e rode de novo.` };
+  if (s === 403) {
+    if (sistema === 'GitHub' && /rate limit/i.test(msg)) return { categoria: 'instabilidade', acao: 'Limite de consultas do GitHub: defina um GITHUB_TOKEN (5.000/h) ou aumente o ARGOS_INTERVALO_MIN.' };
+    const permissao = { Jira: 'o perfil no projeto (criar casos e executar testes no Zephyr)', Jenkins: `Job/Read e Job/Build no job ${cfg.jenkins?.job || ''}`.trim(), GitHub: 'Actions: Read-only no token fine-grained' }[sistema];
+    return { categoria: 'acesso', acao: `O token não tem permissão${permissao ? `: peça ${permissao}` : ''}.` };
+  }
+  if (s === 404) {
+    const porEtapa = {
+      1: `A story ${story || ''} não existe ou o token não a enxerga: confira a chave e o JIRA_URL.`,
+      3: 'Projeto ou API do Zephyr não encontrados: confira JIRA_PROJECT e ZEPHYR_API_PATH.',
+      4: `O job "${cfg.jenkins?.job || ''}" não existe: rode npm run hefesto -- jobs e ajuste o JENKINS_JOB.`,
+      5: `O ciclo "${cfg.zephyr?.cycle || ''}" não existe: confira o ZEPHYR_CYCLE.`,
+    };
+    return { categoria: 'configuracao', acao: porEtapa[etapa] || `Confira o nome e o ${VAR_URL[sistema] || 'endereço'} no .env.` };
+  }
+  if (s === 400 || s === 409) {
+    return { categoria: 'dados', acao: etapa === 3 ? 'O Zephyr recusou o caso: veja o detalhe acima (campo obrigatório no projeto?).' : 'Veja o detalhe acima: o sistema recusou os dados enviados.' };
+  }
+  if (s === 429 || s >= 500) {
+    if (escrita) return { categoria: 'instabilidade', acao: `${sistema || 'O sistema'} falhou numa gravação, que não foi repetida para não duplicar: confira no sistema se ela aconteceu antes de rodar de novo.` };
+    return { categoria: 'instabilidade', acao: `${sistema || 'O sistema'} está instável${tentativas > 1 ? ` (tentei ${tentativas} vezes)` : ''}: tente em alguns minutos; se continuar, acione o time responsável.` };
+  }
+  if (/sem conexão/.test(msg)) {
+    if (/\/\/(localhost|127\.0\.0\.1)/.test(msg)) return { categoria: 'instabilidade', acao: 'Suba o mock: deixe "npm run mock" aberto em outro terminal e rode de novo.' };
+    return { categoria: 'instabilidade', acao: `Confira o ${VAR_URL[sistema] || 'endereço'} no .env, a VPN e o proxy; se estiver tudo certo, o sistema pode estar fora.` };
+  }
+  return { categoria: 'fluxo', acao: 'Rode de novo com DEBUG=1 para ver os detalhes.' };
 }

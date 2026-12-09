@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { userInfo } from 'node:os';
 import { emitir } from '../core/eventos.js';
 import { logger } from '../core/log.js';
+import { erroCom, orientar } from '../core/erros.js';
+import { ehLocal } from '../core/config.js';
 
 export const NOMES_ETAPA = { 1: 'ler a story', 2: 'critérios e cenários', 3: 'casos no Zephyr', 4: 'build no Jenkins', 5: 'gravar resultados' };
 
@@ -80,16 +82,24 @@ export function revisaoMarkdown(story, revisao, { aprovacao = 'auto', dryRun = f
 }
 
 // ------------------------------------------------------------------ erros (puro)
-export function classificarErro(erro) {
-  const s = erro?.status;
-  const tentativas = erro?.cause?.tentativas;
-  if (s === 401 || s === 403) return { categoria: 'acesso', acao: 'Confira ou renove o token no .env (ou peça a permissão a quem administra o sistema).' };
-  if (s === 404) return { categoria: 'configuracao', acao: 'Confira a chave da story, o nome do job ou a URL no .env.' };
-  if (s === 400 || s === 409) return { categoria: 'dados', acao: 'Confira os dados enviados: campos obrigatórios ou item já existente.' };
-  if (s === 429 || s >= 500 || erro?.cause?.rede || /sem conexão/.test(erro?.message || '')) {
-    return { categoria: 'instabilidade', acao: `O sistema não respondeu${tentativas ? ` depois de ${tentativas} tentativa(s)` : ''}. Tente mais tarde ou acione o time do sistema; confira VPN e proxy.` };
+// categoria e o que fazer: a regra mora em core/erros.js (orientar), compartilhada com os comandos e o Argos
+export const classificarErro = (erro, contexto) => orientar(erro, contexto);
+
+// ------------------------------------------------------------------ antes de começar (puro)
+// Confere o .env antes da etapa 1: falta de configuração não pode ser descoberta depois de criar casos e rodar build.
+export function conferirConfiguracao(cfg, { feature = null, existe = () => true } = {}) {
+  const faltas = [];
+  const local = u => ehLocal(u);
+  if (!cfg.jenkins?.job) faltas.push('JENKINS_JOB vazio (job que roda os testes; npm run hefesto -- jobs lista os nomes)');
+  if (!cfg.dryRun && !cfg.zephyr?.cycle) faltas.push('ZEPHYR_CYCLE vazio (ciclo onde os resultados são gravados)');
+  if (!local(cfg.jira?.url)) {
+    if (!cfg.jira?.token) faltas.push('JIRA_TOKEN vazio');
+    if (cfg.jira?.auth === 'basic' && !cfg.jira?.user) faltas.push('JIRA_USER vazio (JIRA_AUTH=basic)');
   }
-  return { categoria: 'fluxo', acao: 'Leia a mensagem do erro; rode com DEBUG=1 para ver os detalhes.' };
+  if (!local(cfg.jenkins?.url) && !cfg.dryRun && (!cfg.jenkins?.user || !cfg.jenkins?.token)) faltas.push('JENKINS_USER ou JENKINS_TOKEN vazio');
+  if (cfg.ia?.provider && !cfg.ia?.key && !(cfg.ia?.url && local(cfg.ia.url))) faltas.push(`IA_API_KEY vazio (IA_PROVIDER=${cfg.ia.provider})`);
+  if (feature && !existe(feature)) faltas.push(`o arquivo ${feature} não existe`);
+  return faltas;
 }
 
 // ------------------------------------------------------------------ prazos (puro)
@@ -195,17 +205,18 @@ export function criarTemis(cfg, story, { agora = () => Date.now(), saida = 'said
       return { liberado: true, aguardando: false, revisao };
     },
 
-    // erro que não se resolve sozinho: diz a categoria e o que fazer, e registra
+    // erro que não se resolve sozinho: diz a categoria e o que fazer (3ª linha do erro) e registra
     escalar(erroEtapa) {
       fechar(false);
-      const { categoria, acao } = classificarErro(erroEtapa);
-      const msg = `${erroEtapa.agente} na etapa ${erroEtapa.etapa || '?'}/5: ${acao}`;
-      log(`escalado (${categoria}): ${acao}`);
+      const { categoria, acao } = orientar(erroEtapa, { etapa: erroEtapa.etapa, story, cfg });
+      erroEtapa.orientacao = acao;
+      erroEtapa.categoria = categoria;
+      const msg = `${erroEtapa.agente}${erroEtapa.etapa ? ` na etapa ${erroEtapa.etapa}/5` : ''}: ${acao}`;
       emitir(cfg, { agente: 'Têmis', tipo: 'escalada', story, etapa: erroEtapa.etapa || null, alvo: erroEtapa.agente, categoria, acao, msg });
       try {
         mkdirSync(pasta, { recursive: true });
         appendFileSync(join(pasta, 'incidentes.md'),
-          `- ${new Date(agora()).toISOString().slice(0, 16).replace('T', ' ')} · ${story} · Etapa ${erroEtapa.etapa || '?'}/5 · ${erroEtapa.agente} · **${categoria}**: ${erroEtapa.message} → ${acao}\n`);
+          `- ${new Date(agora()).toISOString().slice(0, 16).replace('T', ' ')} · ${story} · ${erroEtapa.etapa ? `Etapa ${erroEtapa.etapa}/5` : 'Antes de começar'} · ${erroEtapa.agente} · **${categoria}**: ${erroEtapa.message} → ${acao}\n`);
       } catch {
         // registro é acessório
       }
@@ -226,8 +237,8 @@ async function lerJson(arquivo) {
 export async function aprovar(story, { saida = 'saida', por = quemSou(), agora = () => Date.now() } = {}) {
   const pastaStory = join(saida, story);
   const revisao = await lerJson(join(pastaStory, 'revisao-temis.json'));
-  if (!revisao) throw new Error(`Têmis: não há revisão da ${story}. Rode antes: npm run zeus -- ${story}`);
-  if (!revisao.aprovado) throw new Error(`Têmis: a ${story} tem bloqueios (veja ${join(pastaStory, 'revisao-temis.md')}); corrija antes de aprovar`);
+  if (!revisao) throw erroCom(`Têmis: não há revisão da ${story}`, 'fluxo', `Rode antes: npm run zeus -- ${story}`);
+  if (!revisao.aprovado) throw erroCom(`Têmis: a ${story} tem bloqueios e não pode ser aprovada`, 'dados', `Veja ${join(pastaStory, 'revisao-temis.md')}, corrija e rode o Zeus de novo.`);
   const registro = { story, hash: revisao.hash, novos: revisao.novos, por, em: new Date(agora()).toISOString() };
   await writeFile(join(pastaStory, 'aprovacao-temis.json'), JSON.stringify(registro, null, 2));
   return registro;

@@ -4,8 +4,8 @@ O Argos fica rodando e, sozinho, consulta de tempos em tempos:
 
 | Fonte | O que ele lê | De onde |
 | --- | --- | --- |
-| **Jenkins** | Últimos builds de cada job (resultado, duração, se está rodando) e o tempo de cada cenário do último build | `/job/<job>/api/json` e `testReport` |
-| **GitHub Actions** | Últimas execuções de cada workflow de cada repositório | `/repos/<dono>/<repo>/actions/runs` |
+| **Jenkins** | Últimos builds de cada job (resultado, duração, se está rodando), o tempo de cada cenário de cada build novo e, quando um build falha sem relatório JUnit, o final do log do console | `/job/<job>/api/json`, `testReport` e `consoleText` |
+| **GitHub Actions** | Últimas execuções de cada workflow na branch acompanhada (a padrão do repositório, sem PRs) e, quando uma falha, o job e o passo que falharam | `/repos/<dono>/<repo>`, `/actions/runs` e `/actions/runs/<id>/jobs` |
 | **Zephyr Scale** | Resultados lançados nos ciclos, com o tempo de execução de cada caso | `/rest/atm/1.0/testrun/<ciclo>/testresults` |
 
 ![Exemplo de saída do Argos no terminal](../img/argos-terminal.png)
@@ -16,12 +16,15 @@ Ele **só lê** (só `GET`, ADR 0010). Não dispara build, não grava no Jira e 
 
 | Alerta | Quando |
 | --- | --- |
-| Pipeline falhou | O último build (ou execução do workflow) terminou `FAILURE`, `UNSTABLE`, `ABORTED` ou `failure` |
+| Pipeline falhou | Algum build (ou execução) **desde a última rodada** terminou `FAILURE`, `UNSTABLE`, `failure` ou `timed_out`. Vem com o porquê: o cenário que falhou e a mensagem, a linha de erro do log ou o job e o passo do GitHub. Várias falhas viram um alerta só |
+| Pipeline travada | Está rodando há mais de 3× a média (e pelo menos 10 min); avisa uma vez por build |
 | Pipeline voltou | Passou de novo depois de uma falha |
-| Pipeline lenta | Levou mais que a média × `ARGOS_FATOR_LENTO` (padrão 1,5) e pelo menos 10 s a mais |
+| Pipeline lenta | Levou mais que a média × `ARGOS_FATOR_LENTO` (padrão 1,5) e pelo menos 10 s a mais. A média usa só execuções que passaram |
 | Cenário lento | Um cenário levou mais que a média dele × o fator e pelo menos 1 s a mais |
 | Cenário instável | Nos últimos 6 resultados, alternou entre passar e falhar 2 vezes ou mais (*flaky*) |
-| Fonte sem resposta | Não conseguiu ler um job, repositório ou ciclo (token vencido, VPN, URL errada); avisa quando volta |
+| Fonte sem resposta | Não conseguiu ler um job, repositório ou ciclo; avisa quando volta e diz o que fazer uma vez só (ex.: renovar o `GITHUB_TOKEN`, subir o mock) |
+
+Cancelado, pulado ou neutro (`ABORTED`, `cancelled`, `skipped`) não é falha: não gera alerta e fica fora do % de sucesso. Um cenário do Zephyr aparece com o título que o Jenkins conhece (`PROJ-T903 Conta bloqueada`).
 
 Cada alerta aparece **uma vez**: o Argos lembra o que já viu (`saida/argos/estado.json`). Na primeira rodada ele registra todo o histórico e só avisa do que está quebrado agora.
 
@@ -36,6 +39,8 @@ ARGOS_GITHUB_REPOS=David-Nascimento/agentes-qa-hub,David-Nascimento/karate-api-f
 ARGOS_CICLOS=PROJ-C1                                 # vazio = usa o ZEPHYR_CYCLE
 ARGOS_INTERVALO_MIN=5
 
+# GitHub: branch acompanhada (vazio = a padrão de cada repositório; * = todas). PRs ficam sempre de fora.
+ARGOS_GITHUB_BRANCH=
 # GitHub: opcional para repositório público, obrigatório para privado
 GITHUB_TOKEN=
 ```
@@ -88,4 +93,5 @@ A skill `argos-monitor` responde perguntas como "como estão as pipelines?" ou "
 | `Não consegui ler github:…: HTTP 404` | Repositório privado sem `GITHUB_TOKEN`, ou token sem acesso a ele |
 | `HTTP 403 … rate limit` no GitHub | Sem token e muitos repositórios: configure o `GITHUB_TOKEN` ou aumente o intervalo |
 | `Não consegui ler zephyr:…: HTTP 404` | Ciclo inexistente ou versão do Zephyr com outra rota: confira `ZEPHYR_API_PATH` |
-| Nenhum cenário do Jenkins no resumo | O job não publica JUnit (`testReport`) |
+| Nenhum cenário do Jenkins no resumo | O job não publica JUnit (`testReport`); nas falhas, o Argos usa a linha de erro do log |
+| Falha de PR não aparece | De propósito: o Argos acompanha a branch padrão. Para ver todas, `ARGOS_GITHUB_BRANCH=*` (PRs continuam de fora) |
