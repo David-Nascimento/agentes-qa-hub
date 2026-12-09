@@ -19,6 +19,7 @@ import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
 import { executarFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
+import { ErroEtapa } from '../core/erros.js';
 
 const AJUDA = `
 Uso:
@@ -59,6 +60,7 @@ async function main() {
   const cfg = carregarConfig();
   if (process.env.EVENTOS !== 'off' && !cfg.eventos.arquivo) cfg.eventos.arquivo = join('saida', 'eventos.jsonl');
   cfgAtual = cfg;
+  contexto = descreverComando(agente, resto, cfg);
 
   switch (agente) {
     case 'atena': {
@@ -136,9 +138,25 @@ async function main() {
 }
 
 let cfgAtual = null;
+let contexto = { agente: 'Zeus', acao: 'iniciar o comando' };
+
+// qual agente e qual ação, para o erro dizer só o que falhou
+function descreverComando(agente, resto, cfg) {
+  const chave = resto[0] === 'avaliar' ? resto[1] : resto[0];
+  switch (agente) {
+    case 'atena': return { agente: 'Atena', acao: resto[0] === 'avaliar' ? `avaliar os critérios da ${resto[1] || '?'}` : `gerar os cenários da ${chave || '?'}` };
+    case 'hermes': return { agente: 'Hermes', acao: { story: `ler a story ${resto[1]}`, campos: `listar os campos da ${resto[1]}`, resultado: `gravar o resultado do ${resto[1]}` }[resto[0]] || 'ler o Jira' };
+    case 'hefesto': return { agente: 'Hefesto', acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
+    case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
+    default: return { agente: 'Zeus', acao: `executar o fluxo da ${resto[0] || '?'}` };
+  }
+}
 
 main().catch(e => {
-  console.error('Erro:', e.message);
-  if (cfgAtual) emitir(cfgAtual, { agente: process.argv[2] === 'argos' ? 'Argos' : 'Zeus', tipo: 'erro', msg: e.message });
+  // uma ou duas linhas: a etapa que falhou, o agente e o que fazer (sem pilha de chamadas)
+  const erro = e instanceof ErroEtapa ? e : new ErroEtapa({ n: 0, ...contexto }, e);
+  console.error(erro.texto);
+  if (process.env.DEBUG) console.error(e.cause || e);
+  if (cfgAtual) emitir(cfgAtual, { agente: erro.agente, tipo: 'erro', etapa: erro.etapa || null, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
   process.exitCode = 1;
 });

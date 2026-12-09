@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { logger } from '../core/log.js';
 import { emitir } from '../core/eventos.js';
 import { sleep } from '../core/http.js';
+import { resumirErro } from '../core/erros.js';
 import { criarClienteJenkins } from '../integracoes/jenkins.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
@@ -144,8 +145,8 @@ export async function rodada(cfg, estado = estadoVazio(), clientes = {}) {
       if (estado.fontes[chave] && !estado.fontes[chave].ok) alertas.push({ nivel: 'ok', tipo: 'fonte_voltou', chave, msg: `${chave} voltou a responder` });
       estado.fontes[chave] = { ok: true, erro: '' };
     } catch (e) {
-      if (estado.fontes[chave]?.ok !== false) alertas.push({ nivel: 'aviso', tipo: 'fonte_erro', chave, msg: `Não consegui ler ${chave}: ${e.message}` });
-      estado.fontes[chave] = { ok: false, erro: e.message.slice(0, 200) };
+      if (estado.fontes[chave]?.ok !== false) alertas.push({ nivel: 'aviso', tipo: 'fonte_erro', chave, msg: `Não consegui ler ${chave}: ${resumirErro(e)}` });
+      estado.fontes[chave] = { ok: false, erro: resumirErro(e).slice(0, 200) };
     }
   }
 

@@ -181,3 +181,13 @@ test('sem conexão: o erro diz para onde tentou ir e lembra do mock', async () =
     return true;
   });
 });
+
+test('erro no fluxo diz só a etapa que falhou e o agente', async () => {
+  await assert.rejects(executarFluxo(cfgPara(), 'PROJ-999', { saida: pasta }), e => {
+    assert.equal(e.name, 'ErroEtapa');
+    assert.equal(e.etapa, 1);
+    assert.equal(e.agente, 'Hermes');
+    assert.match(e.texto, /^✗ Etapa 1\/5 · Hermes · ler a story PROJ-999 no Jira\n {2}Jira: não encontrado.*Issue PROJ-999 não existe/);
+    return true;
+  });
+});

@@ -2,6 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.10.0] - 2026-12-08
+
+### Alterado
+- Erros resumidos por etapa: o terminal mostra só a etapa que falhou ("✗ Etapa 1/5 · Hermes · ler a story…") e o motivo em uma linha, com o que fazer (401, 403, 404, 400, 5xx, sem conexão). O painel recebe o mesmo resumo no balão do agente que falhou.
+- O Argos usa o mesmo resumo para fontes sem resposta.
+- `DEBUG=1` mostra a pilha completa quando precisar.
+
 ## [0.9.1] - 2026-12-08
 
 ### Corrigido

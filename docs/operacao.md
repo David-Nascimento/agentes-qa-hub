@@ -37,6 +37,25 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `saida/eventos.jsonl` | Todos os passos de todos os agentes, para o painel (sem segredos) |
 | `<STORY>.dry-run.feature` | Com `--feature` e `DRY_RUN=true`: como o arquivo revisado ficaria, sem tocar nele |
 
+## Como os agentes avisam um erro
+
+Quando algo falha, o terminal mostra **só a etapa que falhou**, em duas linhas: a etapa, o agente e a ação; depois o motivo resumido e o que fazer. Sem pilha de chamadas.
+
+```
+✗ Etapa 1/5 · Hermes · ler a story PROJ-999 no Jira
+  Jira: não encontrado: confira a chave, o job ou a URL (HTTP 404) · Issue PROJ-999 não existe
+```
+
+| Motivo | O que aparece |
+| --- | --- |
+| Sem conexão | `sem conexão com <endereço> (ECONNREFUSED)`; em `localhost`, lembra de abrir o `npm run mock` |
+| HTTP 401 / 403 | login recusado / sem permissão: confira o token e o perfil dele |
+| HTTP 404 | não encontrado, com o detalhe do servidor (ex.: "Issue PROJ-999 não existe") |
+| HTTP 400 | pedido recusado (campos obrigatórios do Zephyr?) |
+| HTTP 5xx | o servidor respondeu com erro: tente de novo |
+
+Comandos de um agente só (`atena`, `hermes`, `hefesto`, `argos`) mostram o agente e a ação, sem número de etapa. O mesmo resumo vai para o painel, no balão do agente que falhou. Precisa da pilha completa? `$env:DEBUG="1"` antes do comando.
+
 ## Problemas comuns
 
 ### Jira
