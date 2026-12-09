@@ -10,6 +10,7 @@ import {
   gerarCenarios,
   gerarCenariosComIA,
   montarFeature,
+  montarStoryJson,
   relatorioAvaliacao,
 } from '../agentes/atena/index.js';
 import { criarIA } from '../integracoes/ia.js';
@@ -69,6 +70,7 @@ async function main() {
       const relatorio = relatorioAvaliacao(story, avaliacao);
       await mkdir(join('saida', story.key), { recursive: true });
       await writeFile(join('saida', story.key, 'avaliacao-criterios.md'), relatorio);
+      await writeFile(join('saida', story.key, 'story.json'), JSON.stringify(montarStoryJson(story, avaliacao), null, 2));
       if (avaliarSo) {
         console.log('\n' + relatorio);
         console.log(`Salvo em ${join('saida', story.key, 'avaliacao-criterios.md')}`);

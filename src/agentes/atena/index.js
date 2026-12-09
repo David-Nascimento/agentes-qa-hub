@@ -2,3 +2,4 @@
 export * from './cenarios.js';
 export * from './criterios.js';
 export * from './feature.js';
+export * from './pacote.js';

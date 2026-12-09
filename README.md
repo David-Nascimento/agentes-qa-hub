@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.8.1](https://img.shields.io/badge/vers%C3%A3o-0.8.1-4C9A2A)
+![Versão 0.9.0](https://img.shields.io/badge/vers%C3%A3o-0.9.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -28,7 +28,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 68 testes
+npm test                      # 70 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -42,6 +42,12 @@ Outras demonstrações do mock:
 | `PROJ-103` | Os 4 cenários `@smoke` do Karate; com o Jenkins real, 4/4 aprovados |
 | `PROJ-104` | Story mal escrita: `npm run atena -- avaliar PROJ-104` dá nota 25/100 |
 | `PROJ-105` | Critérios num campo próprio do Jira (`JIRA_CAMPO_CRITERIOS=customfield_10500`) |
+
+## Com o QA Automation Kit: da story ao teste automatizado
+
+O [QA Automation Kit](docs/guias/qa-automation-kit.md) projeta e escreve os testes no padrão do repositório de automação. Os agentes deixam em `saida/<STORY>/` o `story.json` (critérios avaliados pela Atena) e o `casos.json` (a chave de cada caso no Zephyr); o kit lê os dois, projeta os testes e põe a tag `@PROJ-T12` em cada teste automatizado, para o resultado do Jenkins voltar ao caso certo. No Antigravity, a skill `kit-automacao` conduz o fluxo.
+
+![Agentes e kit trocam arquivos em saida/<STORY>/](docs/img/integracao-kit.png)
 
 ## Argos: monitoramento contínuo
 
@@ -97,6 +103,7 @@ Abra a pasta do projeto como workspace. O Antigravity carrega `AGENTS.md`, as sk
 | `hermes-jira` | Ler story, achar campos, gravar resultado | "Em que campo ficam os critérios da PROJ-101?" |
 | `hefesto-jenkins` | Rodar job e explicar falhas | "Por que o karate-api-tests falhou?" |
 | `argos-monitor` | Situação das pipelines e cenários lentos ou instáveis | "Como estão as pipelines?" |
+| `kit-automacao` | Da story ao teste automatizado com o QA Automation Kit | "Automatize a PROJ-101 com o kit" |
 | `zeus-fluxo` | Fluxo completo gerando os cenários | "Teste a PROJ-103 de ponta a ponta" |
 | rule `cenarios-gherkin` | Padrão dos `.feature` | Ao editar `*.feature` |
 | rule `jira-jenkins-reais` | Cuidados fora do mock | Ao usar Jira ou Jenkins reais |
@@ -128,20 +135,21 @@ agentes-qa-hub/
 | [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
-| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena, painel, Argos |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (10 decisões) |
+| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena, painel, Argos, QA Automation Kit |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (11 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (68 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (70 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
 | Hermes ↔ Jira/Zephyr | ✅ no mock · ⏳ validação no Jira corporativo |
-| Pacote do Antigravity | ✅ 6 skills e 2 rules |
+| Integração com o QA Automation Kit | ✅ `story.json` e `casos.json` · ⏳ primeiro uso num repositório real |
+| Pacote do Antigravity | ✅ 7 skills e 2 rules |
 
 ## Próximos passos
 

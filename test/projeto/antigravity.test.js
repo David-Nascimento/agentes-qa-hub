@@ -16,7 +16,7 @@ const scripts = JSON.parse(await readFile('package.json', 'utf8')).scripts;
 
 test('cada skill tem SKILL.md com name igual à pasta e description', async () => {
   const pastas = await readdir('.agents/skills');
-  assert.deepEqual(pastas.sort(), ['argos-monitor', 'atena-cenarios', 'hefesto-jenkins', 'hermes-jira', 'story-revisada', 'zeus-fluxo']);
+  assert.deepEqual(pastas.sort(), ['argos-monitor', 'atena-cenarios', 'hefesto-jenkins', 'hermes-jira', 'kit-automacao', 'story-revisada', 'zeus-fluxo']);
   for (const p of pastas) {
     const texto = await readFile(join('.agents/skills', p, 'SKILL.md'), 'utf8');
     const fm = frontmatter(texto);

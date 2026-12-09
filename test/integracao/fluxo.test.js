@@ -54,6 +54,14 @@ test('fluxo completo: cria casos, executa e grava resultados no ciclo', async ()
   assert.match(feature, /@PROJ-T3 @PROJ-101-CA03/);
   const resumo = await readFile(join(pasta, 'PROJ-101', 'resumo.md'), 'utf8');
   assert.match(resumo, /3 ok · 1 falha/);
+  // pacote para o QA Automation Kit: critérios avaliados e a tag de cada caso
+  const pacote = JSON.parse(await readFile(join(pasta, 'PROJ-101', 'story.json'), 'utf8'));
+  assert.equal(pacote.story, 'PROJ-101');
+  assert.equal(pacote.criterios.length, 4);
+  assert.ok(pacote.criterios.every(c => ['ok', 'atencao', 'vago'].includes(c.nota)));
+  const casos = JSON.parse(await readFile(join(pasta, 'PROJ-101', 'casos.json'), 'utf8'));
+  assert.deepEqual(casos.casos.map(c => c.tag), ['@PROJ-T1', '@PROJ-T2', '@PROJ-T3', '@PROJ-T4']);
+  assert.equal(casos.simulado, false);
   for (const s of ['segredo-jira-123', 'segredo-jenkins-456']) {
     assert.ok(!resumo.includes(s) && !JSON.stringify(r).includes(s), 'segredo vazou no relatório');
   }
@@ -65,6 +73,10 @@ test('dry-run não cria nada nem dispara build', async () => {
   const e = mock.estado();
   assert.equal(e.casos.length + e.builds.length + e.resultados.length, 0);
   assert.equal(r.build, null);
+  // chave simulada nunca vira tag de teste
+  const casos = JSON.parse(await readFile(join(pasta, 'PROJ-101', 'casos.json'), 'utf8'));
+  assert.equal(casos.simulado, true);
+  assert.ok(casos.casos.every(c => c.tag === null && c.chave === null));
 });
 
 test('story sem critérios de aceite para o fluxo com erro claro', async () => {

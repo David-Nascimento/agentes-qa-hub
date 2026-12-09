@@ -2,6 +2,14 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.9.0] - 2026-12-08
+
+### Adicionado
+- Integração com o **QA Automation Kit** por arquivos (ADR 0011): `saida/<STORY>/story.json` (critérios avaliados pela Atena) e `casos.json` (cenário → chave e tag do caso no Zephyr), gravados pela Atena e pelo Zeus.
+- Em `DRY_RUN`, `casos.json` marca `"simulado": true` e não traz tag.
+- Skill `kit-automacao` no Antigravity: da story ao teste automatizado com o kit.
+- Guia `docs/guias/qa-automation-kit.md` com o diagrama da integração.
+
 ## [0.8.1] - 2026-12-08
 
 ### Documentação

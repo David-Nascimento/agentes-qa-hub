@@ -11,6 +11,8 @@ import {
   gerarCenariosComIA,
   lerFeature,
   montarFeature,
+  montarCasosJson,
+  montarStoryJson,
   relatorioAvaliacao,
 } from './atena/index.js';
 import { criarIA } from '../integracoes/ia.js';
@@ -89,6 +91,7 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
   const atena = logger('Atena', cfg);
   const avaliacao = avaliarCriterios(criteriosDaStory(story));
   await writeFile(join(pasta, 'avaliacao-criterios.md'), relatorioAvaliacao(story, avaliacao));
+  await writeFile(join(pasta, 'story.json'), JSON.stringify(montarStoryJson(story, avaliacao), null, 2)); // para o QA Automation Kit
   emitir(cfg, { agente: 'Atena', tipo: 'avaliacao', story: storyKey, pontos: avaliacao.pontos, vagos: avaliacao.vagos, total: avaliacao.total });
   if (!avaliacao.semCriterios) {
     atena(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.ok} ok · ${avaliacao.atencao} atenção · ${avaliacao.vagos} vago(s)`);
@@ -129,6 +132,8 @@ export async function executarFluxo(cfg, storyKey, { saida = 'saida', params = {
   const criadas = novos.length ? await hermes.criarCasos(novos, story.key) : {};
   const chaves = { ...existentes, ...criadas };
   emitir(cfg, { agente: 'Hermes', tipo: 'casos', story: storyKey, novos: Object.keys(criadas).length, reaproveitados: Object.keys(existentes).length });
+  // cenário → chave do caso: o QA Automation Kit põe a tag @PROJ-T… em cada teste automatizado
+  await writeFile(join(pasta, 'casos.json'), JSON.stringify(montarCasosJson(story.key, cfg.zephyr.cycle, gerado.cenarios, chaves, criadas), null, 2));
   if (textoRevisado !== null) {
     const anotado = anotarFeature(textoRevisado, gerado.cenarios, criadas);
     if (cfg.dryRun) {

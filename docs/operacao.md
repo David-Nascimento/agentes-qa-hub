@@ -29,6 +29,8 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | Arquivo | Conteúdo |
 | --- | --- |
 | `avaliacao-criterios.md` | Nota 0–100 e sugestão para cada critério |
+| `story.json` | Critérios avaliados, para o QA Automation Kit (`/projetar-testes`) |
+| `casos.json` | Cenário → chave e tag do caso no Zephyr, para o kit pôr nos testes automatizados |
 | `<STORY>.feature` | Cenários com as chaves dos casos, tags de tipo e avisos de revisão |
 | `resumo.md` | Tabela de resultados para colar no Jira ou no PR |
 | `relatorio.json` | Mesmo resultado em JSON, para outras ferramentas |
