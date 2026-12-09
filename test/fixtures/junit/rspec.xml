@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="rspec" tests="2" skipped="0" failures="1" errors="0" time="2,345" timestamp="2026-12-09T12:00:00-03:00" hostname="qa">
+<properties><property name="seed" value="1234"/></properties>
+<testcase classname="spec.features.carrinho_spec" name="Carrinho PROJ-T30 adiciona produto" file="./spec/features/carrinho_spec.rb" time="1.100"></testcase>
+<testcase classname="spec.features.carrinho_spec" name="Carrinho PROJ-T31 remove produto" file="./spec/features/carrinho_spec.rb" time="1.245"><failure message="expected: 0&#10;     got: 1&#10;&#10;(compared using ==)" type="RSpec::Expectations::ExpectationNotMetError">Failure/Error: expect(carrinho.itens).to eq 0
+
+  expected: 0
+       got: 1</failure></testcase>
+</testsuite>

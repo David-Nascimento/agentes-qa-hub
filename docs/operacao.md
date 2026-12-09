@@ -41,6 +41,7 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `saida/eventos.jsonl` | Todos os passos de todos os agentes, para o painel (sem segredos) |
 | `revisao-temis.md` / `.json` | Revisão da Têmis: o que bloqueia, avisos e impressão digital dos cenários |
 | `aprovacao-temis.json` | Quem aprovou, quando e a impressão digital aprovada |
+| `saida/historico/cenarios.json` | Histórico de cada cenário para a triagem (nova, recorrente, conhecida, instável) |
 | `saida/temis/` | `tempos.jsonl` (tempo de cada etapa), `incidentes.md` (erros escalados) e `relatorio-<dia>.md` |
 | `<STORY>.dry-run.feature` | Com `--feature` e `DRY_RUN=true`: como o arquivo revisado ficaria, sem tocar nele |
 

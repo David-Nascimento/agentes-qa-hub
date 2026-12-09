@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.13.1](https://img.shields.io/badge/vers%C3%A3o-0.13.1-4C9A2A)
+![Versão 0.14.0](https://img.shields.io/badge/vers%C3%A3o-0.14.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -16,7 +16,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | --- | --- |
 | **Atena** | Avalia a **qualidade dos critérios de aceite**, gera cenários BDD (Gherkin pt-BR) por regras ou com IA e lê o `.feature` revisado pelo QA. |
 | **Hermes** | Jira + Zephyr Scale **Server/DC**: lê a story, cria os casos ligados a ela e grava o resultado de cada caso no ciclo. |
-| **Hefesto** | Jenkins: dispara o job, acompanha fila e build, lê o JUnit e explica o motivo de cada falha. |
+| **Hefesto** | Executa os testes no Jenkins, no GitHub Actions, na máquina ou só lê um JUnit de qualquer pipeline; explica o motivo de cada falha e faz a **triagem**: nova, recorrente, conhecida ou instável. [Executores](docs/guias/executores.md) · [Triagem](docs/guias/triagem.md). |
 | **Zeus** | Orquestra o fluxo, casa cada resultado com o caso certo e gera `.feature`, resumo e relatório. |
 | **Argos** | Agente fixo, **só leitura**: a cada 5 minutos, sozinho, vigia as pipelines do Jenkins e do GitHub Actions e o tempo dos cenários no Zephyr. Avisa de falha, lentidão e cenário instável. [Guia](docs/guias/argos.md). |
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
@@ -29,7 +29,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 100 testes
+npm test                      # 121 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -49,6 +49,30 @@ Outras demonstrações do mock:
 O [QA Automation Kit](docs/guias/qa-automation-kit.md) projeta e escreve os testes no padrão do repositório de automação. Os agentes deixam em `saida/<STORY>/` o `story.json` (critérios avaliados pela Atena) e o `casos.json` (a chave de cada caso no Zephyr); o kit lê os dois, projeta os testes e põe a tag `@PROJ-T12` em cada teste automatizado, para o resultado do Jenkins voltar ao caso certo. No Antigravity, a skill `kit-automacao` conduz o fluxo.
 
 ![Agentes e kit trocam arquivos em saida/<STORY>/](docs/img/integracao-kit.png)
+
+## Qualquer executor, falhas com triagem
+
+O Hefesto roda os testes onde eles já rodam e traz o resultado para o caso certo no Zephyr:
+
+```powershell
+# Playwright no GitHub Actions: dispara o workflow, espera e lê o JUnit do artefato
+$env:EXECUTOR="github"; $env:EXECUTOR_GITHUB_REPO="David-Nascimento/playwright-ts-framework"; $env:EXECUTOR_GITHUB_WORKFLOW="e2e.yml"
+npm run zeus -- PROJ-101
+
+# JUnit que já existe, de qualquer pipeline (Cypress, RSpec, pytest, k6…)
+npm run zeus -- PROJ-101 --junit E:\resultados\junit.xml
+```
+
+Cada falha sai com um tipo, para você saber o que olhar primeiro: 🆕 **nova** (passava antes), 🔁 **recorrente** (já falhava e não tem bug), 📌 **conhecida** (bug aberto ligado ao caso no Zephyr) ou 🎲 **instável** (alterna entre passar e falhar).
+
+```
+[Zeus] Triagem: PROJ-T3 nova · PROJ-T4 conhecida (PROJ-88)
+[Zeus] Pronto: 2 ok, 2 falha (1 nova, 1 conhecida), 0 sem resultado → saida/PROJ-101
+```
+
+![O Hefesto avisa o Zeus da falha nova](docs/img/triagem.png)
+
+[Guia dos executores](docs/guias/executores.md) · [Guia da triagem](docs/guias/triagem.md).
 
 ## Têmis: supervisão e revisão antes de gravar
 
@@ -164,28 +188,29 @@ agentes-qa-hub/
 | [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
-| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (13 decisões) |
+| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, triagem, Atena, Têmis, painel, Argos, QA Automation Kit |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (15 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (100 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (121 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
 | Hermes ↔ Jira/Zephyr | ✅ no mock · ⏳ validação no Jira corporativo |
 | Integração com o QA Automation Kit | ✅ `story.json` e `casos.json` · ⏳ primeiro uso num repositório real |
 | Têmis: prazos, nova tentativa segura, portão e aprovação | ✅ no mock · ⏳ primeira aprovação no Jira corporativo |
+| Executores: GitHub Actions, comando local e JUnit (Playwright, Cypress, RSpec, Karate, pytest, k6) | ✅ no mock · ⏳ primeiro workflow real |
+| Triagem das falhas (nova, recorrente, conhecida, instável) | ✅ no mock · ⏳ bugs ligados no Zephyr corporativo |
 | Pacote do Antigravity | ✅ 8 skills e 2 rules |
 
 ## Próximos passos
 
 - Validar a leitura e a primeira escrita no Jira/Zephyr corporativo.
 - Suporte a "Esquema do Cenário" (tabelas de exemplos) no `.feature` revisado.
-- Outros executores além do Jenkins: importar JUnit gerado por qualquer CI, execução local e GitHub Actions.
 - Abrir bug no Jira para cada falha, como o QA HUB IA já faz.
 - Têmis avisando fora do terminal (Teams ou e-mail) quando escalar um erro ou esperar aprovação.
 

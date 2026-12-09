@@ -44,7 +44,10 @@ test('Zeus emite a sequência de eventos que o painel usa', async () => {
   }
   const eventos = await ler(arquivo);
   const tipos = eventos.filter(e => e.tipo !== 'log').map(e => e.tipo);
-  assert.deepEqual(tipos, ['fluxo_inicio', 'etapa', 'story', 'etapa', 'avaliacao', 'cenarios', 'revisao', 'etapa', 'casos', 'etapa', 'build', 'etapa', 'fluxo_fim']);
+  assert.deepEqual(tipos, ['fluxo_inicio', 'etapa', 'story', 'etapa', 'avaliacao', 'cenarios', 'revisao', 'etapa', 'casos', 'etapa', 'build', 'etapa', 'triagem', 'fluxo_fim']);
+  const tri = eventos.find(e => e.tipo === 'triagem');
+  assert.deepEqual(tri.contagem, { nova: 1, recorrente: 0, conhecida: 0, instavel: 0, voltou: 0 });
+  assert.equal(tri.itens[0].tipo, 'nova');
   assert.deepEqual(eventos.filter(e => e.tipo === 'etapa').map(e => e.ativo), ['Hermes', 'Atena', 'Hermes', 'Hefesto', 'Hermes']);
   const fim = eventos.find(e => e.tipo === 'fluxo_fim');
   assert.deepEqual([fim.totais.pass, fim.totais.fail], [3, 1]);

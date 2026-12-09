@@ -1,0 +1,92 @@
+// JUnit de cada ferramenta, ZIP do GitHub e regras puras do executor.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { lerJUnit, decodificar } from '../../src/core/junit.js';
+import { criarZip, lerZip } from '../../src/core/zip.js';
+import { arquivosJUnit, descreverExecutor, resultadoGeral } from '../../src/agentes/hefesto.js';
+import { casarResultados } from '../../src/agentes/zeus.js';
+import { conferirConfiguracao } from '../../src/agentes/temis.js';
+import { carregarConfig } from '../../src/core/config.js';
+
+const ler = nome => lerJUnit(readFileSync(new URL(`../fixtures/junit/${nome}.xml`, import.meta.url), 'utf8'));
+const resumo = casos => casos.map(c => `${c.status}:${c.nome}`);
+
+test('Playwright: describe no nome, skip e o motivo com Expected/Received', () => {
+  const c = ler('playwright');
+  assert.deepEqual(c.map(x => x.status), ['pass', 'fail', 'skip']);
+  assert.equal(c[0].duracao, 1.42);
+  assert.equal(c[1].erro, 'Error: expect(locator).toHaveText(expected) · Expected string: "E-mail ou senha inválidos" · Received string: "Erro inesperado"');
+});
+
+test('Cypress, RSpec, Karate, pytest e k6', () => {
+  assert.deepEqual(resumo(ler('cypress')), ['pass:Pedido PROJ-T20 Finalizar pedido com cartão', 'fail:Pedido PROJ-T21 Cupom expirado']);
+  const rspec = ler('rspec');
+  assert.equal(rspec[0].duracao, 1.1);
+  assert.equal(rspec[1].erro, 'expected: 0 got: 1 (compared using ==)'); // mensagem em várias linhas vira uma
+  assert.match(ler('karate')[1].erro, /^status code was: 500, expected: 401.*\{"erro":"interno"\}$/);
+  assert.deepEqual(ler('pytest').map(x => x.status), ['pass', 'fail', 'skip']); // <error> conta como falha
+  assert.deepEqual(resumo(ler('k6')), ['fail:http_req_duration - p(95)<500', 'pass:http_req_failed - rate<0.01']);
+});
+
+test('JUnit: entidades, CDATA, testcase sem fechar e arquivo que não é JUnit', () => {
+  assert.equal(decodificar('a &lt;b&gt; &amp; &#233; &#x41; &quot;x&quot;'), 'a <b> & é A "x"');
+  const c = lerJUnit('<testsuite><testcase name="A"><failure><![CDATA[x <y>\nAssertionError: deu ruim]]></failure><testcase name="B" time="0,5"/></testsuite>');
+  assert.deepEqual(c.map(x => [x.nome, x.status, x.erro, x.duracao]), [['A', 'fail', 'AssertionError: deu ruim', 0], ['B', 'pass', '', 0.5]]);
+  assert.throws(() => lerJUnit('<html>404</html>', { arquivo: 'r.xml' }), e => /r\.xml não parece um JUnit/.test(e.message) && e.categoria === 'dados');
+});
+
+test('ZIP: lê o que o GitHub entrega (deflate) e recusa o que não é ZIP', () => {
+  const zip = criarZip([{ nome: 'pasta/', dados: '' }, { nome: 'relatórios/r1.xml', dados: '<testsuite/>' }, { nome: 'b.txt', dados: 'x'.repeat(5000) }]);
+  const arqs = lerZip(zip);
+  assert.deepEqual(arqs.map(a => [a.nome, a.dados.length]), [['pasta/', 0], ['relatórios/r1.xml', 12], ['b.txt', 5000]].filter(([n]) => !n.endsWith('/')));
+  assert.throws(() => lerZip(Buffer.from('não é zip')), /não é um ZIP válido/);
+});
+
+test('arquivosJUnit: arquivo, pasta (recursiva, sem node_modules) e padrão *.xml', async () => {
+  const pasta = await mkdtemp(join(tmpdir(), 'junit-'));
+  try {
+    await mkdir(join(pasta, 'sub'), { recursive: true });
+    await mkdir(join(pasta, 'node_modules'), { recursive: true });
+    for (const f of ['a.xml', 'b.txt', 'sub/c.xml', 'node_modules/d.xml', 'results-1.xml']) await writeFile(join(pasta, f), '<testsuite/>');
+    const nomes = l => l.map(f => f.slice(pasta.length + 1).replace(/\\/g, '/'));
+    assert.deepEqual(nomes(await arquivosJUnit(pasta)), ['a.xml', 'results-1.xml', 'sub/c.xml']);
+    assert.deepEqual(nomes(await arquivosJUnit(join(pasta, 'results-*.xml'))), ['results-1.xml']);
+    assert.deepEqual(nomes(await arquivosJUnit('a.xml', pasta)), ['a.xml']);
+    await assert.rejects(arquivosJUnit(join(pasta, 'nada')), e => e.categoria === 'configuracao');
+  } finally {
+    await rm(pasta, { recursive: true, force: true });
+  }
+});
+
+test('resultado geral e descrição do executor', () => {
+  assert.equal(resultadoGeral([{ status: 'pass' }]), 'SUCCESS');
+  assert.equal(resultadoGeral([{ status: 'pass' }, { status: 'fail' }]), 'UNSTABLE');
+  assert.equal(resultadoGeral([], false), 'FAILURE');
+  const gh = carregarConfig({ EXECUTOR: 'github', EXECUTOR_GITHUB_REPO: 'org/app', EXECUTOR_GITHUB_WORKFLOW: 'testes.yml' });
+  assert.deepEqual(descreverExecutor(gh), { rotulo: 'GitHub org/app · testes.yml', acao: 'rodar o workflow testes.yml no GitHub Actions', onde: 'GitHub Actions' });
+  assert.equal(descreverExecutor(carregarConfig({ JENKINS_JOB: 'k' })).acao, 'executar o job k no Jenkins');
+});
+
+test('casar: chave no meio do título (Playwright), chave do pytest e nome no fim do título', () => {
+  const cenarios = [{ id: 'c1', nome: 'Login com sucesso' }, { id: 'c2', nome: 'Lista usuários' }, { id: 'c3', nome: 'Cupom expirado no carrinho' }];
+  const r = casarResultados(cenarios, { c1: 'PROJ-T12', c2: 'PROJ-T40' }, [
+    { nome: 'Login › PROJ-T12 Login com sucesso @PROJ-T12', status: 'pass', duracao: 1 },
+    { nome: 'test_PROJ_T40_lista_usuarios', status: 'fail', duracao: 1, erro: 'x' },
+    { nome: 'Pedido Cupom expirado no carrinho', status: 'pass', duracao: 1 },
+  ], 'GitHub Actions');
+  assert.deepEqual(r.map(x => x.status), ['pass', 'fail', 'pass']);
+  assert.match(casarResultados([{ id: 'z', nome: 'Outro' }], {}, [], 'GitHub Actions')[0].erro, /relatório do GitHub Actions/);
+});
+
+test('Têmis confere o .env de cada executor', () => {
+  const faltas = env => conferirConfiguracao(carregarConfig({ ZEPHYR_CYCLE: 'C1', ...env }), { existe: existsSync });
+  assert.deepEqual(faltas({ EXECUTOR: 'github' }).map(f => f.split(' ')[0]), ['EXECUTOR_GITHUB_REPO', 'EXECUTOR_GITHUB_WORKFLOW', 'GITHUB_TOKEN']);
+  assert.deepEqual(faltas({ EXECUTOR: 'local' }).map(f => f.split(' ')[0]), ['EXECUTOR_LOCAL_COMANDO', 'EXECUTOR_JUNIT']);
+  assert.match(faltas({ EXECUTOR: 'junit', EXECUTOR_JUNIT: 'nao/existe.xml' }).join(), /nao\/existe\.xml não existe/);
+  assert.match(faltas({ EXECUTOR: 'gitlab' }).join(), /EXECUTOR="gitlab" não existe/);
+  assert.deepEqual(faltas({ EXECUTOR: 'junit', EXECUTOR_JUNIT: 'test/fixtures/junit' }), []); // sem Jenkins: nada de JENKINS_JOB
+});

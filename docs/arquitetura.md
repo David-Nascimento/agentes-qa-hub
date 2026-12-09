@@ -28,7 +28,8 @@ src/
 ├── agentes/      Regras do negócio de QA (o que fazer, quando parar, DRY_RUN)
 │   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado) · pacote.js (QA Automation Kit)
 │   ├── hermes.js   casos e resultados
-│   ├── hefesto.js  execução e leitura dos testes
+│   ├── hefesto.js  executores (jenkins, github, local, junit) e leitura dos testes
+│   ├── triagem.js  falha nova, recorrente, conhecida ou instável
 │   ├── zeus.js     orquestração e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada
 │   └── argos.js    agente fixo, só leitura: pipelines e tempos dos cenários
@@ -36,13 +37,16 @@ src/
 ├── integracoes/  Só chamadas HTTP aos sistemas externos
 │   ├── jira-zephyr.js
 │   ├── jenkins.js  (inclui o final do log do console, para o Argos)
-│   ├── github.js   Actions, só leitura
+│   ├── github.js   Actions, só leitura (Argos)
+│   ├── github-execucao.js  dispara workflow e baixa o JUnit (Hefesto)
 │   └── ia.js       Gemini/Claude + mascaramento de dados
 └── core/         Infraestrutura comum
     ├── config.js     .env, HTTPS obrigatório, máscara de segredos
     ├── http.js       cliente HTTP, erros sem segredo
     ├── tentativas.js nova tentativa segura (escrita não repete 5xx)
     ├── erros.js      erro em três linhas: onde, o que aconteceu, o que fazer
+    ├── junit.js      leitor de JUnit XML (Playwright, Cypress, RSpec, Karate, pytest, k6)
+    ├── zip.js        leitor de ZIP (artefatos do GitHub)
     ├── eventos.js    saida/eventos.jsonl para o painel
     └── log.js
 ```

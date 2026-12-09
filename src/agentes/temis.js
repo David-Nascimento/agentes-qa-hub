@@ -90,13 +90,23 @@ export const classificarErro = (erro, contexto) => orientar(erro, contexto);
 export function conferirConfiguracao(cfg, { feature = null, existe = () => true } = {}) {
   const faltas = [];
   const local = u => ehLocal(u);
-  if (!cfg.jenkins?.job) faltas.push('JENKINS_JOB vazio (job que roda os testes; npm run hefesto -- jobs lista os nomes)');
+  const ex = cfg.executor || { tipo: 'jenkins' };
+  if (ex.tipo === 'jenkins' && !cfg.jenkins?.job) faltas.push('JENKINS_JOB vazio (job que roda os testes; npm run hefesto -- jobs lista os nomes)');
+  if (!['jenkins', 'github', 'local', 'junit'].includes(ex.tipo)) faltas.push(`EXECUTOR="${ex.tipo}" não existe (use jenkins, github, local ou junit)`);
+  if (ex.tipo === 'github') {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(ex.github?.repo || '')) faltas.push('EXECUTOR_GITHUB_REPO vazio ou inválido (dono/repositorio)');
+    if (!ex.github?.workflow) faltas.push('EXECUTOR_GITHUB_WORKFLOW vazio (arquivo do workflow, ex.: testes.yml)');
+    if (!cfg.dryRun && !cfg.github?.token && !local(cfg.github?.api)) faltas.push('GITHUB_TOKEN vazio (disparar workflow exige token com Actions: Read and write)');
+  }
+  if (ex.tipo === 'local' && !ex.local?.comando) faltas.push('EXECUTOR_LOCAL_COMANDO vazio (ex.: npx playwright test)');
+  if ((ex.tipo === 'local' || ex.tipo === 'junit') && !ex.junit) faltas.push('EXECUTOR_JUNIT vazio (onde o executor grava o JUnit)');
+  if (ex.tipo === 'junit' && ex.junit && !existe(ex.junit.replace(/[\\/][^\\/]*[*?][^\\/]*$/, ''))) faltas.push(`EXECUTOR_JUNIT: ${ex.junit} não existe`);
   if (!cfg.dryRun && !cfg.zephyr?.cycle) faltas.push('ZEPHYR_CYCLE vazio (ciclo onde os resultados são gravados)');
   if (!local(cfg.jira?.url)) {
     if (!cfg.jira?.token) faltas.push('JIRA_TOKEN vazio');
     if (cfg.jira?.auth === 'basic' && !cfg.jira?.user) faltas.push('JIRA_USER vazio (JIRA_AUTH=basic)');
   }
-  if (!local(cfg.jenkins?.url) && !cfg.dryRun && (!cfg.jenkins?.user || !cfg.jenkins?.token)) faltas.push('JENKINS_USER ou JENKINS_TOKEN vazio');
+  if (ex.tipo === 'jenkins' && !local(cfg.jenkins?.url) && !cfg.dryRun && (!cfg.jenkins?.user || !cfg.jenkins?.token)) faltas.push('JENKINS_USER ou JENKINS_TOKEN vazio');
   if (cfg.ia?.provider && !cfg.ia?.key && !(cfg.ia?.url && local(cfg.ia.url))) faltas.push(`IA_API_KEY vazio (IA_PROVIDER=${cfg.ia.provider})`);
   if (feature && !existe(feature)) faltas.push(`o arquivo ${feature} não existe`);
   return faltas;

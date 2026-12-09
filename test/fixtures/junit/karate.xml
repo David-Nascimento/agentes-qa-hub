@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<testsuite failures="1" name="features/login.feature" skipped="0" tests="2" time="1.8">
+  <testcase classname="features.login" name="[1:7] PROJ-T1 Login com credenciais válidas retorna token Bearer" time="0.62">
+    <system-out>* url baseUrl ........ passed</system-out>
+  </testcase>
+  <testcase classname="features.login" name="[2:15] PROJ-T2 Senha inválida retorna 401" time="1.18">
+    <failure message="status code was: 500, expected: 401, response time in milliseconds: 112, url: http://api/login, response: &#10;{&quot;erro&quot;:&quot;interno&quot;}">match failed</failure>
+  </testcase>
+</testsuite>

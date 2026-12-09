@@ -14,6 +14,7 @@ import { emitir } from '../core/eventos.js';
 import { sleep } from '../core/http.js';
 import { erroCom, orientar, resumirErro } from '../core/erros.js';
 import { criarClienteJenkins, linhaDeErroDoLog } from '../integracoes/jenkins.js';
+import { classificar, frase } from './triagem.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 
@@ -120,7 +121,7 @@ export function registrarCenarios(cenarios, novos, fator, avisar = true) {
     const c = (cenarios[n.chave] ||= { nome: n.nome, origem: n.origem, historico: [], instavel: false });
     if (c.historico.some(h => h.ref === n.ref)) continue;
     const anteriores = c.historico.map(h => h.duracaoS);
-    c.historico.push({ ref: n.ref, status: normalizarStatus(n.status), duracaoS: n.duracaoS });
+    c.historico.push({ ref: n.ref, status: normalizarStatus(n.status), duracaoS: n.duracaoS, ...(n.ts ? { ts: n.ts } : {}) });
     c.historico = c.historico.slice(-HISTORICO);
     const d = avaliarDuracao(anteriores, n.duracaoS, fator, 1);
     if (avisar && d.lento) alertas.push({ nivel: 'aviso', tipo: 'cenario_lento', chave: n.chave, msg: `Cenário "${n.nome}" levou ${formatarDuracao(n.duracaoS)} (média ${formatarDuracao(d.media)})` });
@@ -222,14 +223,17 @@ export async function rodada(cfg, estado = estadoVazio(), clientes = {}) {
       for (const b of paraLer) {
         const casos = await jenkins.lerResultados(job, b.numero);
         casosPorBuild[b.numero] = casos;
-        alertas.push(...registrarCenarios(estado.cenarios, casos.map(c => ({ chave: `jenkins:${job}:${c.nome}`, nome: c.nome, origem: `Jenkins ${job}`, ref: `#${b.numero}`, status: c.status, duracaoS: c.duracao })), fatorLento, avisar));
+        alertas.push(...registrarCenarios(estado.cenarios, casos.map(c => ({ chave: `jenkins:${job}:${c.nome}`, nome: c.nome, origem: `Jenkins ${job}`, ref: `#${b.numero}`, ts: b.inicio || undefined, status: c.status, duracaoS: c.duracao })), fatorLento, avisar));
       }
       for (const al of a) {
         if (al.tipo === 'pipeline_falhou') {
           const casos = casosPorBuild[al.numero] || [];
           const falharam = casos.filter(c => c.status === 'fail');
+          // triagem pelo histórico que o próprio Argos guarda: nova, recorrente ou instável
+          const tipos = falharam.map(c => classificar('fail', (estado.cenarios[`jenkins:${job}:${c.nome}`]?.historico || []).filter(h => h.ref !== `#${al.numero}`).map(h => h.status))?.tipo);
+          const porTipo = frase(Object.fromEntries(['nova', 'recorrente', 'conhecida', 'instavel'].map(t => [t, tipos.filter(x => x === t).length])));
           const motivo = falharam.length
-            ? `${falharam.length} cenário(s) falharam: "${falharam[0].nome}"${falharam[0].erro ? ` (${falharam[0].erro.slice(0, 120)})` : ''}`
+            ? `${falharam.length} cenário(s) falharam${porTipo ? ` (${porTipo})` : ''}: "${falharam[0].nome}"${falharam[0].erro ? ` (${falharam[0].erro.slice(0, 120)})` : ''}`
             : await porque(async () => { const l = linhaDeErroDoLog(await jenkins.finalDoLog(job, al.numero)); return l && `log: ${l}`; });
           if (motivo) al.msg += ` · ${motivo}`;
         }

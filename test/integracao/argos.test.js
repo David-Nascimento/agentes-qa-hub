@@ -51,7 +51,7 @@ test('rodada: falha explicada, PR de fora, builds entre rodadas e log quando nã
   mock.reset();
   const r1 = await rodada(config(), estadoVazio(), silencio);
   // a falha do Jenkins já vem com o cenário e o motivo
-  assert.match(r1.alertas[0].msg, /#6 terminou FAILURE · 1 cenário\(s\) falharam: "PROJ-T902 Senha inválida" \(status code was: 500/);
+  assert.match(r1.alertas[0].msg, /#6 terminou FAILURE · 1 cenário\(s\) falharam \(1 nova\): "PROJ-T902 Senha inválida" \(status code was: 500/);
   // o PR com falha na branch de feature não entra; a pipeline acompanhada é a branch padrão
   assert.equal(r1.estado.pipelines['github:org/app:CI'].numero, 47);
   assert.match(r1.estado.pipelines['github:org/app:CI'].nome, /\(main\)/);

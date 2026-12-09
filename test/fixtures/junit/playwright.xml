@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites id="" name="" tests="3" failures="1" skipped="1" errors="0" time="4.21">
+<testsuite name="login.spec.ts" timestamp="2026-12-09T15:00:00.000Z" hostname="chromium" tests="3" failures="1" skipped="1" time="3.9" errors="0">
+<testcase name="Login › PROJ-T12 Login com sucesso @PROJ-T12" classname="login.spec.ts" time="1.42">
+</testcase>
+<testcase name="Login › PROJ-T13 Senha errada mostra mensagem @PROJ-T13" classname="login.spec.ts" time="2.31">
+<failure message="login.spec.ts:28:5 Senha errada mostra mensagem" type="FAILURE">
+<![CDATA[  [chromium] › login.spec.ts:28:5 › Login › PROJ-T13 Senha errada mostra mensagem
+
+    Error: expect(locator).toHaveText(expected)
+
+    Expected string: "E-mail ou senha inválidos"
+    Received string: "Erro inesperado"
+]]>
+</failure>
+</testcase>
+<testcase name="Login › PROJ-T14 Recuperar senha" classname="login.spec.ts" time="0">
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+</testsuites>

@@ -11,12 +11,13 @@ Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). A
   - **Atena · pacote** (`atena/pacote.js`): `story.json` e `casos.json` para o QA Automation Kit (ADR 0011). Funções puras; nunca pôr a descrição completa nem chave simulada como tag.
   - **Atena · critérios** (`atena/criterios.js`): qualidade dos critérios de aceite (termos vagos, sem resultado, limite sem número). Local, sem IA, funções puras.
   - **Hermes** (`hermes.js`): story, casos e resultados no Jira/Zephyr.
-  - **Hefesto** (`hefesto.js`): execução no Jenkins e resultado de cada teste.
+  - **Hefesto** (`hefesto.js`): executa os testes (`EXECUTOR`: jenkins, github, local, junit; ADR 0014) e devolve o resultado de cada um.
+  - **Triagem** (`triagem.js`): nova, recorrente, conhecida, instável (ADR 0015). Regras puras; histórico em `saida/historico/`.
   - **Zeus** (`zeus.js`): orquestra e grava `saida/<STORY>/`.
   - **Argos** (`argos.js`): agente fixo e **somente leitura** (ADR 0010). Vigia Jenkins, GitHub Actions e Zephyr em laço; regras de alerta são funções puras. Nunca adicionar escrita aqui.
   - **Têmis** (`temis.js`): supervisora (ADR 0012). Prazos por etapa, escalada de erros e portão de revisão antes de o Hermes gravar no Zephyr, com aprovação humana fora da máquina local. Regras puras. Nunca aprovar por conta própria nem afrouxar o portão para "destravar" um fluxo.
-- `src/integracoes/`: só HTTP. `jira-zephyr.js`, `jenkins.js`, `github.js` (Actions, leitura), `ia.js` (Gemini/Claude + `mascararDados`).
-- `src/core/`: `config.js` (.env, HTTPS obrigatório), `erros.js` (erro em três linhas: `ErroEtapa`, `resumirErro`, `orientar`, `erroCom`; ADR 0013), `http.js` (erros sem segredo), `tentativas.js` (nova tentativa segura: escrita só repete 429 e falha antes de conectar), `log.js`, `eventos.js` (saida/eventos.jsonl para o painel).
+- `src/integracoes/`: só HTTP. `jira-zephyr.js`, `jenkins.js`, `github.js` (Actions, leitura, usado pelo Argos), `github-execucao.js` (dispara workflow para o Hefesto), `ia.js` (Gemini/Claude + `mascararDados`).
+- `src/core/`: `config.js` (.env, HTTPS obrigatório), `erros.js` (erro em três linhas: `ErroEtapa`, `resumirErro`, `orientar`, `erroCom`; ADR 0013), `http.js` (erros sem segredo), `tentativas.js` (nova tentativa segura: escrita só repete 429 e falha antes de conectar), `junit.js` e `zip.js` (formatos, puros), `log.js`, `eventos.js` (saida/eventos.jsonl para o painel).
 - `src/painel/`: coworking em pixel art, **somente leitura** (ADR 0008 e 0009). Nunca adicionar rota que escreva ou que fale com Jira/Jenkins; a página só usa `EventSource`. Até 10 agentes por andar (`POR_ANDAR`).
 
 ## Regras

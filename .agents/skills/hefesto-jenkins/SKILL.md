@@ -3,7 +3,9 @@ name: hefesto-jenkins
 description: Dispara jobs no Jenkins, acompanha o build e mostra o resultado de cada teste com o motivo das falhas. Use para rodar uma suíte, listar jobs ou investigar por que um build de testes falhou.
 ---
 
-# Hefesto: Jenkins
+# Hefesto: Jenkins (e outros executores)
+
+O Hefesto também roda no GitHub Actions, num comando local ou só lê um JUnit (`EXECUTOR`, veja `docs/guias/executores.md`). Para ler um resultado pronto: `npm run hefesto -- junit <caminho>`. Cada falha do Zeus sai com a triagem (nova, recorrente, conhecida, instável): comece pelas **novas** (`docs/guias/triagem.md`).
 
 ## Passos
 

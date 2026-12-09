@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="Mocha Tests" time="5.12" tests="2" failures="1">
+  <testsuite name="Root Suite" timestamp="2026-12-09T15:00:00" tests="0" file="cypress/e2e/pedido.cy.js" time="0.000" failures="0">
+  </testsuite>
+  <testsuite name="Pedido" timestamp="2026-12-09T15:00:01" tests="2" time="5.120" failures="1">
+    <testcase name="Pedido PROJ-T20 Finalizar pedido com cartão" time="3.020" classname="PROJ-T20 Finalizar pedido com cartão">
+    </testcase>
+    <testcase name="Pedido PROJ-T21 Cupom expirado" time="2.100" classname="PROJ-T21 Cupom expirado">
+      <failure message="Timed out retrying after 4000ms: Expected to find element: [data-cy=erro-cupom], but never found it." type="AssertionError"><![CDATA[AssertionError: Timed out retrying after 4000ms: Expected to find element: [data-cy=erro-cupom], but never found it.
+    at Context.eval (webpack:///./cypress/e2e/pedido.cy.js:18:8)]]></failure>
+    </testcase>
+  </testsuite>
+</testsuites>

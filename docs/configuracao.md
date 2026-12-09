@@ -44,6 +44,21 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | --- | --- | --- |
 | `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
 
+## Executor (onde o Hefesto roda os testes)
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `EXECUTOR` | `jenkins` | `jenkins`, `github`, `local` ou `junit` ([guia](guias/executores.md)) |
+| `EXECUTOR_GITHUB_REPO` | — | `dono/repositorio` com o workflow de testes |
+| `EXECUTOR_GITHUB_WORKFLOW` | — | Arquivo do workflow (`e2e.yml`); precisa de `on: workflow_dispatch` |
+| `EXECUTOR_GITHUB_REF` | `main` | Branch em que o workflow roda |
+| `EXECUTOR_GITHUB_ARTEFATO` | o que tiver junit/test/result/report no nome | Artefato com o JUnit |
+| `EXECUTOR_LOCAL_COMANDO` | — | Comando que roda os testes (ex.: `npx playwright test --reporter=junit`) |
+| `EXECUTOR_LOCAL_PASTA` | `.` | Pasta onde o comando roda |
+| `EXECUTOR_JUNIT` | — | Arquivo, pasta ou `pasta/*.xml` com o JUnit (local e junit) |
+
+Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** no repositório dos testes.
+
 ## Têmis (supervisora)
 
 | Variável | Padrão | Descrição |

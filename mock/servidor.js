@@ -12,6 +12,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { criarZip } from '../src/core/zip.js';
 
 // Stories de exemplo em mock/dados/stories.json (description em linhas, para facilitar a leitura e a edição)
 const STORIES = Object.fromEntries(
@@ -45,10 +46,22 @@ function respostaIA(pedido, modo) {
   return { cenarios };
 }
 
+// "bloque=PROJ-88;cupom=PROJ-90,PROJ-91" → { bloque: ['PROJ-88'], cupom: ['PROJ-90', 'PROJ-91'] }
+function lerBugs(texto = '') {
+  const bugs = {};
+  for (const par of String(texto || '').split(';')) {
+    const [trecho, chaves] = par.split('=');
+    if (trecho?.trim() && chaves) bugs[trecho.trim()] = chaves.split(',').map(k => k.trim()).filter(Boolean);
+  }
+  return bugs;
+}
+
 export function criarMock({
   falhar = process.env.MOCK_FALHAR ?? 'bloque',
   exigirCrumb = process.env.MOCK_CRUMB === 'true', // imita o Jenkins com login por senha (CSRF ligado)
   ia = process.env.MOCK_IA || 'ok', // ok | parcial (deixa o critério 2 sem cenário) | quebrado (resposta sem JSON)
+  // bugs ligados aos casos (triagem): { bloque: ['PROJ-88'] } = caso com "bloque" no nome tem o PROJ-88 ligado
+  bugs = lerBugs(process.env.MOCK_BUGS),
   // falhas passageiras para testar a Têmis: { 'GET /rest/api/2/issue': 2 } = as 2 primeiras respostas viram 503
   instavel = {},
   historico = false, // true = builds, execuções do GitHub e resultados do Zephyr de exemplo (para o Argos ter o que mostrar)
@@ -106,7 +119,68 @@ export function criarMock({
     if (req.method !== 'GET') estado.escritas++; // o Argos é só leitura: os testes conferem que isto não muda
 
     // ---------------- GitHub Actions (público: token opcional) ----------------
-    let gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/runs$/);
+    // ---------------- GitHub Actions como executor (dispara workflow, acompanha, baixa o JUnit) ----------------
+    let gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/workflows\/([^/]+)\/dispatches$/);
+    if (gh && req.method === 'POST') {
+      const wf = decodeURIComponent(gh[3]);
+      if (/^nao-existe/.test(wf)) return json(res, 404, { message: 'Not Found' });
+      if (/^sem-dispatch/.test(wf)) return json(res, 422, { message: "Workflow does not have 'workflow_dispatch' trigger" });
+      const b = await lerCorpo(req);
+      const agora = new Date().toISOString();
+      const casos = estado.casos.map(c => {
+        const falha = falhar && c.name.toLowerCase().includes(falhar.toLowerCase());
+        return { nome: `Login › ${c.key} ${c.name}`, falha, tempo: +(0.4 + (c.name.length % 7) / 10).toFixed(2) };
+      });
+      const numero = (estado.github || []).filter(r => r.path === `.github/workflows/${wf}`).length + 1;
+      (estado.github ||= []).unshift({
+        id: 900000 + ++estado.seq.fila, name: `Testes (${wf})`, path: `.github/workflows/${wf}`, run_number: numero, head_branch: b.ref || 'main',
+        event: 'workflow_dispatch', status: 'queued', conclusion: null, created_at: agora, run_started_at: agora, updated_at: agora,
+        leituras: 0, inputs: b.inputs || {}, casos,
+      });
+      res.writeHead(204);
+      return res.end();
+    }
+    gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/workflows\/([^/]+)\/runs$/);
+    if (gh && req.method === 'GET') {
+      const wf = decodeURIComponent(gh[3]);
+      const evento = url.searchParams.get('event');
+      const branch = url.searchParams.get('branch');
+      const runs = (estado.github || []).filter(r => r.path === `.github/workflows/${wf}` && (!evento || r.event === evento) && (!branch || r.head_branch === branch));
+      return json(res, 200, { total_count: runs.length, workflow_runs: runs.map(({ casos, leituras, inputs, ...r }) => ({ ...r, html_url: `https://github.com/${gh[1]}/${gh[2]}/actions/runs/${r.id}` })) });
+    }
+    gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)$/);
+    if (gh && req.method === 'GET') {
+      const run = (estado.github || []).find(r => r.id === +gh[3]);
+      if (!run) return json(res, 404, { message: 'Not Found' });
+      // fila → rodando → concluído, como no GitHub
+      if (run.casos && run.status !== 'completed') {
+        run.leituras++;
+        if (run.leituras >= 3) {
+          Object.assign(run, { status: 'completed', conclusion: run.casos.some(c => c.falha) ? 'failure' : 'success', updated_at: new Date(Date.parse(run.run_started_at) + 95000).toISOString() });
+        } else if (run.leituras >= 1) run.status = 'in_progress';
+      }
+      const { casos, leituras, inputs, ...corpo } = run;
+      return json(res, 200, { ...corpo, html_url: `https://github.com/${gh[1]}/${gh[2]}/actions/runs/${run.id}` });
+    }
+    gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)\/artifacts$/);
+    if (gh && req.method === 'GET') {
+      const run = (estado.github || []).find(r => r.id === +gh[3]);
+      if (!run) return json(res, 404, { message: 'Not Found' });
+      const artefatos = run.casos ? [{ id: run.id, name: 'junit-results', expired: false, archive_download_url: `${base}/__artefatos/${run.id}.zip` }] : [];
+      return json(res, 200, { total_count: artefatos.length, artifacts: artefatos });
+    }
+    gh = p.match(/^\/__artefatos\/(\d+)\.zip$/);
+    if (gh && req.method === 'GET') {
+      const run = (estado.github || []).find(r => r.id === +gh[1]);
+      if (!run?.casos) return json(res, 404, { message: 'Not Found' });
+      const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const xml = ['<?xml version="1.0" encoding="UTF-8"?>', `<testsuites name="playwright" tests="${run.casos.length}">`, '<testsuite name="login.spec.ts">',
+        ...run.casos.map(c => `<testcase name="${esc(c.nome)}" classname="login.spec.ts" time="${c.tempo}">${c.falha ? '<failure message="expect(received).toBe(expected)" type="FAILURE"><![CDATA[Error: expect(received).toBe(expected)\nExpected: "bloqueada"\nReceived: "ativa"\n    at login.spec.ts:42:5]]></failure>' : ''}</testcase>`),
+        '</testsuite>', '</testsuites>'].join('\n');
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      return res.end(criarZip([{ nome: 'results.xml', dados: xml }]));
+    }
+    gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)\/actions\/runs$/);
     if (gh && req.method === 'GET') {
       const n = Math.min(100, +(url.searchParams.get('per_page') || 30));
       const branch = url.searchParams.get('branch');
@@ -165,6 +239,13 @@ export function criarMock({
       const key = `${b.projectKey}-T${++estado.seq.caso}`;
       estado.casos.push({ key, ...b });
       return json(res, 201, { key });
+    }
+    m = p.match(/^\/rest\/atm\/1\.0\/testcase\/([^/]+)$/);
+    if (m && req.method === 'GET') {
+      const caso = estado.casos.find(c => c.key === decodeURIComponent(m[1]));
+      if (!caso) return json(res, 404, { message: `Caso ${m[1]} não existe` });
+      const issueLinks = Object.entries(bugs).filter(([trecho]) => caso.name.toLowerCase().includes(trecho.toLowerCase())).flatMap(([, ks]) => ks);
+      return json(res, 200, { key: caso.key, name: caso.name, issueLinks });
     }
     m = p.match(/^\/rest\/atm\/1\.0\/testrun\/([^/]+)$/);
     if (m && req.method === 'GET') {

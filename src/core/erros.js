@@ -13,6 +13,7 @@ const DICAS = {
   403: 'sem permissão para esta ação',
   404: 'não encontrado',
   409: 'conflito: o item já existe ou mudou no meio do caminho',
+  422: 'pedido inválido',
   429: 'muitas requisições',
 };
 
@@ -80,18 +81,21 @@ export function orientar(e, { etapa, story, cfg = {} } = {}) {
   if (s === 401) return { categoria: 'acesso', acao: `Renove o ${VAR_TOKEN[sistema] || 'token'} no .env (pode ter vencido) e rode de novo.` };
   if (s === 403) {
     if (sistema === 'GitHub' && /rate limit/i.test(msg)) return { categoria: 'instabilidade', acao: 'Limite de consultas do GitHub: defina um GITHUB_TOKEN (5.000/h) ou aumente o ARGOS_INTERVALO_MIN.' };
-    const permissao = { Jira: 'o perfil no projeto (criar casos e executar testes no Zephyr)', Jenkins: `Job/Read e Job/Build no job ${cfg.jenkins?.job || ''}`.trim(), GitHub: 'Actions: Read-only no token fine-grained' }[sistema];
+    const permissao = { Jira: 'o perfil no projeto (criar casos e executar testes no Zephyr)', Jenkins: `Job/Read e Job/Build no job ${cfg.jenkins?.job || ''}`.trim(), GitHub: etapa === 4 ? 'Actions: Read and write no repositório dos testes' : 'Actions: Read-only no token fine-grained' }[sistema];
     return { categoria: 'acesso', acao: `O token não tem permissão${permissao ? `: peça ${permissao}` : ''}.` };
   }
   if (s === 404) {
     const porEtapa = {
       1: `A story ${story || ''} não existe ou o token não a enxerga: confira a chave e o JIRA_URL.`,
       3: 'Projeto ou API do Zephyr não encontrados: confira JIRA_PROJECT e ZEPHYR_API_PATH.',
-      4: `O job "${cfg.jenkins?.job || ''}" não existe: rode npm run hefesto -- jobs e ajuste o JENKINS_JOB.`,
+      4: cfg.executor?.tipo === 'github'
+        ? `O workflow "${cfg.executor.github.workflow}" não existe em ${cfg.executor.github.repo} ou o token não o enxerga: confira EXECUTOR_GITHUB_REPO e EXECUTOR_GITHUB_WORKFLOW (nome do arquivo .yml).`
+        : `O job "${cfg.jenkins?.job || ''}" não existe: rode npm run hefesto -- jobs e ajuste o JENKINS_JOB.`,
       5: `O ciclo "${cfg.zephyr?.cycle || ''}" não existe: confira o ZEPHYR_CYCLE.`,
     };
     return { categoria: 'configuracao', acao: porEtapa[etapa] || `Confira o nome e o ${VAR_URL[sistema] || 'endereço'} no .env.` };
   }
+  if (s === 422 && sistema === 'GitHub') return { categoria: 'configuracao', acao: 'O GitHub recusou o disparo: o workflow precisa de "on: workflow_dispatch", a branch do EXECUTOR_GITHUB_REF precisa existir e cada --param precisa ser um input declarado.' };
   if (s === 400 || s === 409) {
     return { categoria: 'dados', acao: etapa === 3 ? 'O Zephyr recusou o caso: veja o detalhe acima (campo obrigatório no projeto?).' : 'Veja o detalhe acima: o sistema recusou os dados enviados.' };
   }

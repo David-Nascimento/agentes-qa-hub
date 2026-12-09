@@ -32,6 +32,8 @@ Uso:
   npm run hermes  -- resultado <CASO> <pass|fail|blocked> [ciclo]
   npm run hefesto -- [JOB] [--param CHAVE=VALOR ...]
   npm run hefesto -- jobs                    lista os jobs do Jenkins (nome para o JENKINS_JOB)
+  npm run hefesto -- junit <CAMINHO>         lê um JUnit de qualquer executor (arquivo, pasta ou pasta/*.xml)
+  npm run zeus    -- <STORY> --junit <CAMINHO>   fluxo usando um JUnit já gerado (Playwright, Cypress, RSpec, pytest…)
   npm run zeus    -- <STORY> [--param CHAVE=VALOR ...]   fluxo completo
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
   npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
@@ -48,24 +50,29 @@ function separar(args) {
   const params = {};
   const resto = [];
   let feature = null;
+  let junit = null;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--feature' && args[i + 1]) {
       feature = args[++i];
+    } else if (args[i] === '--junit' && args[i + 1]) {
+      junit = args[++i];
     } else if (args[i] === '--param' && args[i + 1]?.includes('=')) {
       const [k, ...v] = args[++i].split('=');
       params[k] = v.join('=');
     } else resto.push(args[i]);
   }
-  return { params, resto, feature };
+  return { params, resto, feature, junit };
 }
 
 async function main() {
   const [agente, ...args] = process.argv.slice(2);
-  const { params, resto, feature } = separar(args);
+  const { params, resto, feature, junit } = separar(args);
   if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
   const cfg = carregarConfig();
   if (process.env.EVENTOS !== 'off' && !cfg.eventos.arquivo) cfg.eventos.arquivo = join('saida', 'eventos.jsonl');
   cfgAtual = cfg;
+  // --junit <caminho>: usa o resultado que já existe, de qualquer pipeline (EXECUTOR=junit só nesta execução)
+  if (junit) cfg.executor = { ...cfg.executor, tipo: 'junit', junit };
   contexto = descreverComando(agente, resto, cfg);
 
   switch (agente) {
@@ -115,7 +122,9 @@ async function main() {
         console.log('Use o valor da coluna "job" em JENKINS_JOB.');
         break;
       }
-      const r = await criarHefesto(cfg).executar(resto[0] || cfg.jenkins.job, params);
+      const r = resto[0] === 'junit'
+        ? await criarHefesto(cfg).lerJUnit(resto[1] || cfg.executor.junit)
+        : await criarHefesto(cfg).executar(resto[0] || cfg.jenkins.job, params);
       console.table(r.casos.map(c => ({ caso: c.nome, status: c.status, tempo: c.duracao })));
       const falhas = r.casos.filter(c => c.status === 'fail' && c.erro);
       if (falhas.length) {

@@ -33,6 +33,18 @@ export function carregarConfig(e = env) {
       api: url(e.GITHUB_API) || 'https://api.github.com',
       token: e.GITHUB_TOKEN || '',
     },
+    // Onde o Hefesto roda os testes: jenkins (padrão) | github (Actions) | local (comando na máquina) | junit (só lê o arquivo)
+    executor: {
+      tipo: (e.EXECUTOR || 'jenkins').trim().toLowerCase(),
+      github: {
+        repo: (e.EXECUTOR_GITHUB_REPO || '').trim(),
+        workflow: (e.EXECUTOR_GITHUB_WORKFLOW || '').trim(),
+        ref: (e.EXECUTOR_GITHUB_REF || 'main').trim(),
+        artefato: (e.EXECUTOR_GITHUB_ARTEFATO || '').trim(), // vazio = o que tiver "junit", "test" ou "result" no nome
+      },
+      local: { comando: (e.EXECUTOR_LOCAL_COMANDO || '').trim(), pasta: e.EXECUTOR_LOCAL_PASTA || '.' },
+      junit: (e.EXECUTOR_JUNIT || '').trim(), // arquivo .xml, pasta (lê todos os .xml) ou pasta/*.xml
+    },
     // Argos: monitor contínuo, só leitura. Listas separadas por vírgula.
     argos: {
       intervaloMin: Math.max(1, num(e.ARGOS_INTERVALO_MIN, 5)),

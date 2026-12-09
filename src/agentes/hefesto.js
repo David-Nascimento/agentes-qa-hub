@@ -1,18 +1,84 @@
-// Hefesto: agente do Jenkins. Decide o que rodar (job, parâmetros, DRY_RUN) e devolve o resultado de cada teste.
-// As chamadas à API ficam em src/integracoes/jenkins.js.
+// Hefesto: executa os testes e devolve o resultado de cada um. Decide o que rodar (DRY_RUN, parâmetros)
+// e onde (EXECUTOR, ADR 0014):
+//   jenkins  dispara o job e lê o testReport (padrão);
+//   github   dispara um workflow do GitHub Actions e lê o JUnit do artefato;
+//   local    roda um comando na máquina (npx playwright test, rspec, pytest…) e lê o JUnit gerado;
+//   junit    só lê um JUnit já gerado por qualquer pipeline.
+// As chamadas à API ficam em src/integracoes/; o formato JUnit em src/core/junit.js.
+import { spawn } from 'node:child_process';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { criarClienteJenkins, caminhoJob, motivo } from '../integracoes/jenkins.js';
+import { criarExecucaoGitHub } from '../integracoes/github-execucao.js';
+import { lerVariosJUnit } from '../core/junit.js';
+import { lerZip } from '../core/zip.js';
 import { logger } from '../core/log.js';
 import { erroCom } from '../core/erros.js';
 
 export { caminhoJob, motivo };
 
+export const EXECUTORES = ['jenkins', 'github', 'local', 'junit'];
+
+// Como o executor aparece no log, nos comentários do Zephyr e na etapa 4
+export function descreverExecutor(cfg) {
+  const ex = cfg.executor || { tipo: 'jenkins' };
+  switch (ex.tipo) {
+    case 'github': return { rotulo: `GitHub ${ex.github.repo} · ${ex.github.workflow}`, acao: `rodar o workflow ${ex.github.workflow || '(EXECUTOR_GITHUB_WORKFLOW vazio)'} no GitHub Actions`, onde: 'GitHub Actions' };
+    case 'local': return { rotulo: `local · ${ex.local.comando}`, acao: `rodar "${ex.local.comando || '(EXECUTOR_LOCAL_COMANDO vazio)'}" na máquina`, onde: 'máquina local' };
+    case 'junit': return { rotulo: `JUnit · ${basename(ex.junit || '?')}`, acao: `ler o JUnit em ${ex.junit || '(EXECUTOR_JUNIT vazio)'}`, onde: 'JUnit' };
+    default: return { rotulo: `Jenkins ${cfg.jenkins.job}`, acao: `executar o job ${cfg.jenkins.job || '(JENKINS_JOB vazio)'} no Jenkins`, onde: 'Jenkins' };
+  }
+}
+
+// Resultado geral a partir dos casos (o JUnit não diz "UNSTABLE"; o Jenkins diz)
+export function resultadoGeral(casos, sucesso = true) {
+  if (!sucesso && !casos.some(c => c.status === 'fail')) return 'FAILURE';
+  return casos.some(c => c.status === 'fail') ? 'UNSTABLE' : 'SUCCESS';
+}
+
+// arquivo.xml | pasta (todos os .xml, recursivo até 3 níveis) | pasta/*.xml
+export async function arquivosJUnit(caminho, base = process.cwd()) {
+  let alvo = isAbsolute(caminho) ? caminho : resolve(base, caminho);
+  let filtro = /\.xml$/i;
+  if (/[*?]/.test(basename(alvo))) {
+    const padrao = basename(alvo).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+    filtro = new RegExp(`^${padrao}$`, 'i');
+    alvo = dirname(alvo);
+  }
+  const info = await stat(alvo).catch(() => null);
+  if (!info) throw erroCom(`Hefesto: ${caminho} não existe`, 'configuracao', 'Confira o EXECUTOR_JUNIT: o reporter JUnit do executor está ligado e grava nesse caminho?');
+  if (info.isFile()) return [alvo];
+  const achados = [];
+  const andar = async (pasta, nivel) => {
+    for (const nome of (await readdir(pasta)).sort()) {
+      const p = join(pasta, nome);
+      const s = await stat(p);
+      if (s.isDirectory() && nivel < 3 && nome !== 'node_modules' && !nome.startsWith('.')) await andar(p, nivel + 1);
+      else if (s.isFile() && filtro.test(nome)) achados.push(p);
+    }
+  };
+  await andar(alvo, 0);
+  return achados;
+}
+
 export function criarHefesto(cfg) {
   const log = logger('Hefesto', cfg);
+  const tipo = cfg.executor?.tipo || 'jenkins';
+  if (!EXECUTORES.includes(tipo)) {
+    throw erroCom(`Hefesto: executor desconhecido "${tipo}"`, 'configuracao', `Use EXECUTOR=${EXECUTORES.join(', ')} no .env.`);
+  }
   const jenkins = criarClienteJenkins(cfg, log);
 
-  async function executar(job = cfg.jenkins.job, extras = {}) {
+  async function lerArquivos(caminho, base) {
+    const arquivos = await arquivosJUnit(caminho, base);
+    if (!arquivos.length) throw erroCom(`Hefesto: nenhum .xml em ${caminho}`, 'configuracao', 'Ligue o reporter JUnit do executor e confira o EXECUTOR_JUNIT.');
+    const textos = await Promise.all(arquivos.map(async f => ({ nome: f, texto: await readFile(f, 'utf8') })));
+    log(`JUnit: ${arquivos.length} arquivo(s) em ${caminho}`);
+    return lerVariosJUnit(textos);
+  }
+
+  async function viaJenkins(job, params) {
     if (!job) throw erroCom('Hefesto: nenhum job para rodar', 'configuracao', 'Defina JENKINS_JOB no .env (npm run hefesto -- jobs lista os nomes).');
-    const params = { ...(cfg.jenkins.params || {}), ...extras };
     if (cfg.dryRun) {
       const q = Object.keys(params).length ? '?' + new URLSearchParams(params) : '';
       log(`[dry-run] dispararia ${job}${q}`);
@@ -25,5 +91,85 @@ export function criarHefesto(cfg) {
     return { job, numero, resultado: build.result, duracaoMs: build.duration, url: build.url, casos };
   }
 
-  return { executar, listarJobs: jenkins.listarJobs };
+  async function viaGitHub(params) {
+    const { repo, workflow, artefato } = cfg.executor.github;
+    const job = `${repo} · ${workflow}`;
+    if (cfg.dryRun) {
+      log(`[dry-run] dispararia o workflow ${workflow} em ${repo} (${cfg.executor.github.ref})`);
+      return { simulado: true, job, casos: [] };
+    }
+    const gh = criarExecucaoGitHub(cfg, log);
+    const desde = await gh.disparar(params);
+    const run = await gh.acharExecucao(desde);
+    log(`${workflow} #${run.run_number} disparado${run.html_url ? `: ${run.html_url}` : ''}`);
+    const fim = await gh.aguardarFim(run.id);
+    const lista = await gh.artefatos(run.id);
+    const escolhido = artefato ? lista.find(a => a.name === artefato) : lista.find(a => /junit|test|result|report/i.test(a.name)) || lista[0];
+    let casos = [];
+    if (!escolhido) {
+      log(`${workflow} #${run.run_number} não publicou artefato${artefato ? ` "${artefato}"` : ''} com o JUnit (actions/upload-artifact)`);
+    } else {
+      const xmls = lerZip(await gh.baixar(escolhido)).filter(a => /\.xml$/i.test(a.nome));
+      casos = lerVariosJUnit(xmls.map(a => ({ nome: a.nome, texto: a.dados.toString('utf8') })));
+      log(`JUnit: ${xmls.length} arquivo(s) no artefato "${escolhido.name}"`);
+    }
+    const sucesso = fim.conclusion === 'success';
+    return {
+      job, numero: run.run_number, url: fim.html_url || run.html_url || '',
+      resultado: ['cancelled', 'timed_out'].includes(fim.conclusion) ? fim.conclusion.toUpperCase() : resultadoGeral(casos, sucesso),
+      duracaoMs: Math.max(0, Date.parse(fim.updated_at) - Date.parse(fim.run_started_at || fim.created_at)) || 0,
+      casos,
+    };
+  }
+
+  function rodarComando(comando, pasta) {
+    return new Promise((ok, falha) => {
+      const inicio = Date.now();
+      const filho = spawn(comando, { cwd: pasta, shell: true, env: process.env, windowsHide: true });
+      const fim = [];
+      const guardar = d => { fim.push(String(d)); if (fim.length > 40) fim.shift(); };
+      filho.stdout.on('data', guardar);
+      filho.stderr.on('data', guardar);
+      const relogio = setTimeout(() => filho.kill(), cfg.buildTimeoutMs);
+      filho.on('error', e => { clearTimeout(relogio); falha(e); });
+      filho.on('close', codigo => { clearTimeout(relogio); ok({ codigo, duracaoMs: Date.now() - inicio, saida: fim.join('').split(/\r?\n/).filter(Boolean).slice(-5) }); });
+    });
+  }
+
+  async function viaLocal() {
+    const { comando, pasta } = cfg.executor.local;
+    const job = `local · ${comando}`;
+    if (cfg.dryRun) {
+      log(`[dry-run] rodaria "${comando}" em ${pasta}`);
+      return { simulado: true, job, casos: [] };
+    }
+    log(`Rodando "${comando}" em ${resolve(pasta)}`);
+    const r = await rodarComando(comando, pasta);
+    let casos;
+    try {
+      casos = await lerArquivos(cfg.executor.junit, pasta);
+    } catch (e) {
+      if (r.codigo !== 0) {
+        throw erroCom(`Hefesto: o comando terminou com código ${r.codigo} e não gerou o JUnit${r.saida.length ? ` · ${r.saida.at(-1).slice(0, 160)}` : ''}`, 'fluxo', 'Rode o comando no terminal para ver o erro completo e confira o EXECUTOR_JUNIT.');
+      }
+      throw e;
+    }
+    return { job, numero: null, resultado: resultadoGeral(casos, r.codigo === 0), duracaoMs: r.duracaoMs, url: '', casos };
+  }
+
+  // só lê: vale para o resultado de qualquer pipeline (baixado ou numa pasta compartilhada)
+  async function viaJUnit(caminho = cfg.executor.junit) {
+    const casos = await lerArquivos(caminho);
+    return { job: `JUnit · ${basename(caminho)}`, numero: null, resultado: resultadoGeral(casos), duracaoMs: casos.reduce((a, c) => a + c.duracao * 1000, 0), url: '', casos, simulado: cfg.dryRun };
+  }
+
+  async function executar(job = cfg.jenkins.job, extras = {}) {
+    const params = { ...(cfg.jenkins.params || {}), ...extras };
+    if (tipo === 'github') return viaGitHub(extras); // inputs do workflow: só os pedidos com --param
+    if (tipo === 'local') return viaLocal();
+    if (tipo === 'junit') return viaJUnit();
+    return viaJenkins(job, params);
+  }
+
+  return { executar, lerJUnit: viaJUnit, listarJobs: jenkins.listarJobs };
 }

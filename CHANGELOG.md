@@ -2,6 +2,20 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.14.0] - 2026-12-09
+
+### Adicionado
+- **Executores do Hefesto** (`EXECUTOR`, ADR 0014, [guia](docs/guias/executores.md)): `jenkins` (padrão), `github` (dispara workflow do GitHub Actions, espera e baixa o JUnit do artefato), `local` (roda um comando na máquina) e `junit` (só lê um arquivo). `npm run zeus -- <STORY> --junit <caminho>` e `npm run hefesto -- junit <caminho>`.
+- Leitor de **JUnit XML** sem dependências, testado com Playwright, Cypress, RSpec, Karate, pytest e k6; leitor de ZIP para os artefatos do GitHub.
+- Casamento do resultado também pela chave no estilo do pytest (`test_PROJ_T12_…`) e pelo nome no fim do título (describe do Playwright e do Cypress).
+- **Triagem das falhas** (ADR 0015, [guia](docs/guias/triagem.md)): nova, recorrente, conhecida (bug aberto ligado ao caso no Zephyr) e instável, mais "voltou" para quem passou depois de falhar. Aparece no terminal, no `resumo.md`, no comentário do Zephyr, no painel (cena do Hefesto com o Zeus e placar) e nos alertas do Argos. Histórico em `saida/historico/cenarios.json`, somado ao do Argos.
+- A Têmis confere o `.env` de cada executor antes de começar; a orientação do erro conhece o GitHub (404 do workflow, 422 sem `workflow_dispatch`, permissão de escrita).
+- Mock: GitHub Actions como executor (disparo, execução, artefato ZIP com JUnit), casos com `issueLinks` (`MOCK_BUGS`) e os bugs PROJ-88 (aberto) e PROJ-89 (concluído).
+
+### Alterado
+- O resumo diz "Execução" no lugar de "Build", já que nem todo executor é o Jenkins.
+- O Argos guarda a data de cada execução dos cenários.
+
 ## [0.13.1] - 2026-12-09
 
 ### Manutenção
