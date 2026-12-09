@@ -2,6 +2,15 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.17.1] - 2026-12-09
+
+### Adicionado
+- `npm run demo:argos`: demonstração de 1 minuto, sem Jenkins nem `.env`. O Argos acha a pipeline nova, avisa que o #1 começou e terminou e explica a falha do #2; painel abre sozinho na porta 4849.
+
+### Corrigido
+- Job novo cujo #1 estava rodando na primeira vez: o "terminou" agora aparece.
+- Terminal mais limpo: rodadas rápidas (enquanto algo roda) só aparecem quando trazem novidade; avisos informativos com `•`.
+
 ## [0.17.0] - 2026-12-09
 
 ### Adicionado

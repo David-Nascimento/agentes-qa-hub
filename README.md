@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.17.0](https://img.shields.io/badge/vers%C3%A3o-0.17.0-4C9A2A)
+![Versão 0.17.1](https://img.shields.io/badge/vers%C3%A3o-0.17.1-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -103,7 +103,7 @@ npm run argos              # fica rodando; uma consulta a cada ARGOS_INTERVALO_M
 npm run argos -- uma       # uma consulta só
 ```
 
-Sem configurar nada, ele vigia todos os jobs do Jenkins do `JENKINS_URL`; para restringir, liste em `ARGOS_JENKINS_JOBS`. Configure também `ARGOS_GITHUB_REPOS` e `ARGOS_CICLOS` e, para repositório privado, um `GITHUB_TOKEN` só de leitura. O resultado fica em `saida/argos/resumo.md` e no coworking. Para ligar junto com o Windows, veja o [guia do Argos](docs/guias/argos.md).
+Para ver em 1 minuto, sem Jenkins nem `.env`: `npm run demo:argos`. Sem configurar nada, ele vigia todos os jobs do Jenkins do `JENKINS_URL`; para restringir, liste em `ARGOS_JENKINS_JOBS`. Configure também `ARGOS_GITHUB_REPOS` e `ARGOS_CICLOS` e, para repositório privado, um `GITHUB_TOKEN` só de leitura. O resultado fica em `saida/argos/resumo.md` e no coworking. Para ligar junto com o Windows, veja o [guia do Argos](docs/guias/argos.md).
 
 ![Exemplo de saída do Argos no terminal](docs/img/argos-terminal.png)
 

@@ -31,6 +31,14 @@ Cancelado, pulado ou neutro (`ABORTED`, `cancelled`, `skipped`) não é falha: s
 
 Cada alerta aparece **uma vez**: o Argos lembra o que já viu (`saida/argos/estado.json`). Na primeira rodada ele registra todo o histórico e só avisa do que está quebrado agora.
 
+## Ver funcionando (demonstração)
+
+```powershell
+npm run demo:argos
+```
+
+Sobe um Jenkins de mentira (porta 8098) e o painel (porta 4849, abre sozinho no navegador) e encena, em cerca de 1 minuto: o Argos vigia todos os jobs, você cria a pipeline `minha-pipe` e dispara o #1 (job novo + "#1 começou"), o #1 termina (`✓ terminou SUCCESS`) e o #2 falha num cenário (`✗ … "PROJ-T903 Conta bloqueada"` com o motivo). Não usa o seu `.env` nem o seu Jenkins; tudo fica em `saida/demo/`. Ctrl+C encerra. Portas ocupadas: `DEMO_PORTA_MOCK` e `DEMO_PORTA_PAINEL`.
+
 ## Configurar
 
 No `.env` (os tokens do Jira e do Jenkins são os mesmos dos outros agentes):

@@ -114,11 +114,11 @@ test('sem ARGOS_JENKINS_JOBS, o Argos vigia todos os jobs do Jenkins (pastas inc
   const escritas = mock.estado().escritas;
   const r1 = await rodada(cfg, estadoVazio(), silencio);
   assert.equal(mock.estado().escritas, escritas);
-  assert.deepEqual(r1.estado.jobs, ['karate-api-framework', 'qa/ruby-e2e']);
+  assert.deepEqual(r1.estado.jobs, ['karate-api-framework', 'karate-api-tests', 'qa/ruby-e2e']);
   assert.ok(r1.estado.pipelines['jenkins:qa/ruby-e2e']);
   assert.ok(!r1.alertas.some(a => a.tipo === 'job_novo')); // a primeira rodada só conhece os jobs
   // na rodada seguinte, um job criado depois aparece sozinho
-  r1.estado.jobs = ['karate-api-framework'];
+  r1.estado.jobs = r1.estado.jobs.filter(j => j !== 'qa/ruby-e2e');
   const r2 = await rodada(cfg, r1.estado, silencio);
   assert.deepEqual(r2.alertas.filter(a => a.tipo === 'job_novo').map(a => a.msg), ['Jenkins qa/ruby-e2e: job novo, passo a vigiar']);
 });

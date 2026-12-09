@@ -284,9 +284,13 @@ export function criarMock({
     // ---------------- Jenkins ----------------
     if (p === '/api/json') {
       const pipe = 'org.jenkinsci.plugins.workflow.job.WorkflowJob';
+      const fixos = ['karate-api-framework', 'qa/ruby-e2e'];
+      // os jobs que já têm build também aparecem (um job criado depois entra na lista, como no Jenkins)
+      const comBuild = [...new Set(estado.builds.map(b => b.job))].filter(j => !fixos.includes(j) && !j.includes('/'));
       return json(res, 200, {
         jobs: [
           { name: 'karate-api-framework', _class: pipe },
+          ...comBuild.map(name => ({ name, _class: pipe })),
           { name: 'qa', _class: 'com.cloudbees.hudson.plugins.folder.Folder', jobs: [{ name: 'ruby-e2e', _class: pipe }] },
         ],
       });

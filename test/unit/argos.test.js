@@ -51,6 +51,11 @@ test('analisarPipeline: acompanha a execução — começou, depois terminou, se
   r = analisarPipeline('j', 'Jenkins minha-pipe', [b(3, 'SUCCESS', 62), b(2, 'SUCCESS', 60)], r.resumo, 1.5);
   assert.deepEqual(r.alertas.map(a => [a.tipo, a.nivel]), [['pipeline_terminou', 'ok']]);
   assert.match(r.alertas[0].msg, /#3 terminou SUCCESS em 62,0 s/);
+  // job novo cujo #1 estava rodando na primeira vez: quando termina, também avisa
+  r = analisarPipeline('n', 'Jenkins nova', [b(1, null, 0, true)], undefined, 1.5);
+  assert.deepEqual(r.alertas.map(a => a.tipo), ['pipeline_comecou']);
+  r = analisarPipeline('n', 'Jenkins nova', [b(1, 'SUCCESS', 20)], r.resumo, 1.5);
+  assert.deepEqual(r.alertas.map(a => a.tipo), ['pipeline_terminou']);
 });
 
 test('registrarCenarios: histórico, lento, instável avisado uma vez e primeira rodada silenciosa', () => {

@@ -95,7 +95,8 @@ export function analisarPipeline(chave, rotulo, execucoes, anterior, fator, { ag
     alertas.push({ nivel: 'info', tipo: 'pipeline_comecou', chave, numero: rodando.numero, msg: `${rotulo} #${rodando.numero} começou${resumo.mediaS ? ` (costuma levar ${formatarDuracao(resumo.mediaS)})` : ''}` });
   }
 
-  const visto = anterior?.numero;
+  // job já visto sem nenhuma execução concluída (ex.: o #1 estava rodando): tudo que terminou é novo
+  const visto = anterior ? (anterior.numero ?? 0) : null;
   const novas = !ultima ? [] : visto == null ? [ultima] : concluidas.filter(e => e.numero > visto).reverse(); // mais antiga primeiro
   if (!novas.length) return { resumo, alertas, novas };
 
@@ -300,7 +301,7 @@ export async function rodada(cfg, estado = estadoVazio(), clientes = {}) {
 
   estado.rodadas++;
   estado.ultimaRodada = new Date(agora).toISOString();
-  for (const a of alertas) log(`${a.nivel === 'erro' ? '✗' : a.nivel === 'ok' ? '✓' : '!'} ${a.msg}`);
+  for (const a of alertas) log(`${a.nivel === 'erro' ? '✗' : a.nivel === 'ok' ? '✓' : a.nivel === 'info' ? '•' : '!'} ${a.msg}`);
   for (const acao of new Set(alertas.map(a => a.acao).filter(Boolean))) log(`  → ${acao}`);
   return { estado, alertas };
 }
@@ -336,13 +337,14 @@ function eventoResumo(estado, alertas, proxima) {
 }
 
 // Laço do agente fixo. uma=true faz uma rodada só (útil para agendador do sistema ou CI).
-export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => false } = {}) {
+// intervaloMs / rodandoMs: só para a demonstração (npm run demo:argos); no uso normal valem os do .env
+export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => false, intervaloMs = null, rodandoMs = null } = {}) {
   const log = clientes.log || logger('Argos', cfg);
   const { pasta, intervaloMin, jobs, repos, ciclos } = cfg.argos;
   if (!jobs.length && !repos.length && !ciclos.length) {
     throw erroCom('Argos: nada para vigiar', 'configuracao', 'Defina ARGOS_JENKINS_JOBS (ou JENKINS_JOB), ARGOS_GITHUB_REPOS e/ou ARGOS_CICLOS (ou ZEPHYR_CYCLE) no .env.');
   }
-  log(`Vigiando ${jobs.includes('*') ? 'todos os jobs' : `${jobs.length} job(s)`} do Jenkins, ${repos.length} repositório(s) do GitHub e ${ciclos.length} ciclo(s) do Zephyr${uma ? '' : `, a cada ${intervaloMin} min`} (só leitura)`);
+  log(`Vigiando ${jobs.includes('*') ? 'todos os jobs' : `${jobs.length} job(s)`} do Jenkins, ${repos.length} repositório(s) do GitHub e ${ciclos.length} ciclo(s) do Zephyr${uma ? '' : intervaloMs ? `, a cada ${intervaloMs / 1000} s (demonstração)` : `, a cada ${intervaloMin} min`} (só leitura)`);
   let estado = await carregarEstado(pasta);
   let ultimo;
   do {
@@ -352,12 +354,13 @@ export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => fa
     await salvar(pasta, estado, r.alertas);
     // algo rodando: volta em intervaloRodandoS para acompanhar a execução até o fim
     const rodandoAgora = Object.values(estado.pipelines).some(p => p.rodando != null);
-    const esperaMs = rodandoAgora ? (cfg.argos.intervaloRodandoS || 15) * 1000 : intervaloMin * 60000;
+    const esperaMs = rodandoAgora ? (rodandoMs ?? (cfg.argos.intervaloRodandoS || 15) * 1000) : (intervaloMs ?? intervaloMin * 60000);
     const proxima = uma ? null : new Date(Date.now() + esperaMs).toISOString();
     for (const a of r.alertas) emitir(cfg, { agente: 'Argos', tipo: 'alerta', nivel: a.nivel, categoria: a.tipo, msg: a.msg });
     emitir(cfg, eventoResumo(estado, r.alertas, proxima));
     const pipes = Object.values(estado.pipelines);
-    log(`Rodada ${estado.rodadas}: ${pipes.filter(p => SUCESSOS.has(p.resultado)).length}/${pipes.length} pipeline(s) ok, ${r.alertas.length} alerta(s) → ${join(pasta, 'resumo.md')}`);
+    // rodadas rápidas (algo rodando) só aparecem no terminal quando trazem novidade
+    if (r.alertas.length || estado.rodadas === 1 || esperaMs >= 60000 || uma) log(`Rodada ${estado.rodadas}: ${pipes.filter(p => SUCESSOS.has(p.resultado)).length}/${pipes.length} pipeline(s) ok, ${r.alertas.length} alerta(s) → ${join(pasta, 'resumo.md')}`);
     ultimo = r;
     if (uma) break;
     // espera em passos curtos para Ctrl+C e parar() responderem rápido
