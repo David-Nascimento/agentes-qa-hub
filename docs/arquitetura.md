@@ -61,6 +61,8 @@ Trocar o Zephyr por outro gerenciador de testes, por exemplo, significa escrever
 
 Com `ATENA_BLOQUEAR_VAGOS=true`, o fluxo para entre as etapas 2 e 4 se houver critério vago.
 
+A **Têmis** acompanha o fluxo inteiro: cronometra cada etapa, decide as novas tentativas no `core/http.js` e, entre as etapas 3 e 4, revisa os cenários e (com Jira real) espera a aprovação de uma pessoa antes de o Hermes gravar. Veja o [guia da Têmis](guias/temis.md) e o [ADR 0012](adr/0012-temis-supervisora.md).
+
 ## Fluxo revisado (recomendado com Jira real)
 
 ![Fluxo revisado](img/fluxo-revisado.png)

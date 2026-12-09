@@ -51,6 +51,20 @@ export function carregarConfig(e = env) {
       url: url(e.IA_URL),
       max: num(e.IA_MAX_CENARIOS, 12),
     },
+    // Têmis: supervisora. Prazos por etapa (s), nova tentativa segura e portão de revisão antes de gravar.
+    temis: {
+      tentativas: Math.min(6, Math.max(1, num(e.TEMIS_TENTATIVAS, 3))),
+      prazos: { ...PRAZOS_PADRAO, ...lerPrazos(e.TEMIS_PRAZOS) },
+      fatorLento: Math.max(1.5, num(e.TEMIS_FATOR_LENTO, 3)),
+      notaMinima: Math.min(100, Math.max(0, num(e.TEMIS_NOTA_MINIMA, 40))),
+      maxCasos: Math.max(1, num(e.TEMIS_MAX_CASOS, 25)),
+      // humana = só grava no Zephyr depois de "npm run temis -- aprovar <STORY>". Padrão: humana fora da máquina local.
+      aprovacao: ['auto', 'humana'].includes(e.TEMIS_APROVACAO) ? e.TEMIS_APROVACAO : (ehLocal(url(e.JIRA_URL) || 'http://localhost:8089') ? 'auto' : 'humana'),
+      // bloquear = critérios fracos e cenário fora do formato impedem a gravação; avisar = só avisam. Padrão: bloquear fora da máquina local.
+      rigor: ['bloquear', 'avisar'].includes(e.TEMIS_RIGOR) ? e.TEMIS_RIGOR : (ehLocal(url(e.JIRA_URL) || 'http://localhost:8089') ? 'avisar' : 'bloquear'),
+      pasta: e.TEMIS_PASTA || '', // vazio = <saida>/temis
+      silenciosa: e.TEMIS_SILENCIOSA === 'true',
+    },
     // true = o Zeus para antes de criar casos se algum critério de aceite estiver vago
     bloquearVagos: e.ATENA_BLOQUEAR_VAGOS === 'true',
     // arquivo de eventos para o painel; o CLI liga (saida/eventos.jsonl), os testes deixam desligado
@@ -64,6 +78,26 @@ export function carregarConfig(e = env) {
   if (cfg.ia.url) exigirHttps('IA_URL', cfg.ia.url);
   exigirHttps('GITHUB_API', cfg.github.api);
   return cfg;
+}
+
+// prazo de cada etapa, em segundos: 1 story, 2 critérios, 3 casos, 4 build, 5 gravar
+export const PRAZOS_PADRAO = { 1: 60, 2: 120, 3: 180, 4: 1200, 5: 300 };
+// "4=1800;5=600" → { 4: 1800, 5: 600 }
+export function lerPrazos(texto = '') {
+  const prazos = {};
+  for (const par of String(texto).split(/[;,]/)) {
+    const [n, s] = par.split('=').map(x => x?.trim());
+    if (/^[1-5]$/.test(n || '') && Number(s) > 0) prazos[n] = Number(s);
+  }
+  return prazos;
+}
+
+export function ehLocal(valor) {
+  try {
+    return ['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal'].includes(new URL(valor).hostname);
+  } catch {
+    return false;
+  }
 }
 
 // "A=1;B=x y" → { A: '1', B: 'x y' }. Separador ; porque as tags do Karate podem ter vírgula.

@@ -73,6 +73,7 @@
   #incidente .tit { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #C0392B; font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
   #incidente .onde { margin-top: 6px; font-weight: 700; }
   #incidente .msg { margin-top: 4px; color: #3B2420; line-height: 1.35; }
+  #incidente .acao { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: #E6F4F2; color: #134E4A; border-left: 4px solid #1F7A75; }
   #incidente .quando { margin-top: 6px; color: var(--suave); font-size: 12px; }
   #incidente button { font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
   #historico .rever { margin-left: 8px; font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #fff; color: var(--folha-escuro); border-radius: 99px; padding: 1px 9px; cursor: pointer; }
@@ -129,6 +130,7 @@
       <div class="tit"><span>Sala de incidente</span><button type="button" id="incidente-fechar">Fechar</button></div>
       <div class="onde" id="incidente-onde"></div>
       <div class="msg" id="incidente-msg"></div>
+      <div class="acao" id="incidente-acao" hidden></div>
       <div class="quando" id="incidente-quando"></div>
     </div>
   </div>
@@ -167,6 +169,7 @@ const CONHECIDOS = {
   Hermes:  { cor: '#2E86AB', papel: 'Jira + Zephyr',        cabelo: '#2B2B2B', pele: '#C98F63', calca: '#33415C', extra: 'hermes' },
   Hefesto: { cor: '#D9731A', papel: 'Jenkins',              cabelo: '#7A2E12', pele: '#E0AC7E', calca: '#3B3B3B', extra: 'hefesto' },
   Argos:   { cor: '#6D4C9F', papel: 'monitoramento',        cabelo: '#1F1F2E', pele: '#D9A77E', calca: '#2B3A55', extra: 'argos' },
+  'Têmis': { cor: '#1F7A75', papel: 'supervisão',           cabelo: '#3B2A1A', pele: '#E8B98F', calca: '#2B3A55', extra: 'temis' },
 };
 const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
 const MAX_AGENTES = 30;
@@ -256,7 +259,7 @@ function aplicar(e, recente) {
     case 'fluxo_fim':
       if (fluxo) { fecharEtapa(fluxo, ts); fluxo.fim = true; fluxo.totais = e.totais; fluxo.etapa = e.bloqueado ? fluxo.etapa : 5; fluxo.ativo = null; fluxo.bloqueado = !!e.bloqueado; }
       if (!replay) {
-        historico.unshift({ story: e.story, titulo: e.titulo || fluxo?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? fluxo?.pontos, build: e.build, bloqueado: !!e.bloqueado, ts, gargalo: gargalo(fluxo), ref: e });
+        historico.unshift({ story: e.story, titulo: e.titulo || fluxo?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? fluxo?.pontos, build: e.build, bloqueado: !!e.bloqueado, motivo: e.motivo || null, ts, gargalo: gargalo(fluxo), ref: e });
         historico.splice(30);
       }
       for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;
@@ -275,6 +278,31 @@ function aplicar(e, recente) {
         }
       }
       break;
+    case 'revisao':
+      if (fluxo && !fluxo.fim) fluxo.revisao = e.aprovado ? 'ok' : 'bloqueada';
+      marcar('Têmis', e.aprovado ? 'ok' : 'erro', t, 6000);
+      break;
+    case 'aguardando_aprovacao':
+      if (fluxo && !fluxo.fim) fluxo.aguardando = true;
+      marcar('Têmis', 'trabalhando', t);
+      break;
+    case 'aprovacao':
+      if (fluxo && fluxo.story === e.story) { fluxo.aguardando = false; fluxo.aprovado = e.por || true; }
+      for (const h of historico) if (h.story === e.story && h.motivo === 'aprovacao') h.aprovadoPor = e.por || '';
+      marcar('Têmis', 'ok', t, 5000);
+      break;
+    case 'tentativa':
+      marcar('Têmis', 'trabalhando', t);
+      break;
+    case 'prazo':
+    case 'lenta':
+      if (fluxo && !fluxo.fim && e.etapa) { fluxo.prazos ||= {}; fluxo.prazos[e.etapa] = e.tipo; }
+      marcar('Têmis', 'trabalhando', t);
+      break;
+    case 'escalada':
+      if (incidente) { incidente.acao = e.acao; incidente.categoria = e.categoria; }
+      marcar('Têmis', 'erro', t, 9000);
+      break;
     case 'monitor_inicio':
       marcar('Argos', 'trabalhando', t);
       break;
@@ -288,6 +316,14 @@ function aplicar(e, recente) {
     case 'log':
       if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!fluxo || fluxo.fim || e.agente === fluxo.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
       break;
+  }
+  const DA_TEMIS = { revisao: 1, aguardando_aprovacao: 1, aprovacao: 1, tentativa: 1, prazo: 1, lenta: 1, escalada: 1 };
+  if (DA_TEMIS[e.tipo]) {
+    const msg = e.tipo === 'revisao'
+      ? (e.aprovado ? `Revisão ok${e.avisos ? ` · ${e.avisos} aviso(s)` : ''}: liberado para gravar` : `Gravação bloqueada: ${e.msg || ''}`)
+      : e.tipo === 'escalada' ? `Escalado (${e.categoria}): ${e.acao || ''}` : e.msg;
+    feed.unshift({ ts, agente: 'Têmis', msg, erro: (e.tipo === 'revisao' && !e.aprovado) || e.tipo === 'escalada' });
+    feed.splice(80);
   }
   if (e.tipo === 'log' || e.tipo === 'erro' || e.tipo === 'alerta') {
     feed.unshift({ ts, agente: e.agente, msg: e.msg, erro: e.tipo === 'erro' || e.nivel === 'erro' || (e.tipo !== 'alerta' && /falh|erro|FAILURE/i.test(e.msg || '')) });
@@ -328,7 +364,7 @@ function atualizarPainel() {
   atualizarIncidente();
   atualizarLegendaTV();
 
-  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}|${monitor?.ts}|${todos.length > 0}`;
+  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}:${historico.map(h => h.aprovadoPor ?? '').join()}|${monitor?.ts}|${todos.length > 0}`;
   if (assinatura === assinaturaListas) return;
   assinaturaListas = assinatura;
   const ulFeed = $('feed');
@@ -375,6 +411,8 @@ function atualizarPainel() {
     const nome = document.createElement('span'); nome.textContent = h.story;
     const pill = document.createElement('span');
     if (h.erro) { pill.className = 'pill falha'; pill.textContent = `erro na etapa ${h.etapaErro || '?'}`; }
+    else if (h.motivo === 'aprovacao') { pill.className = h.aprovadoPor != null ? 'pill ok' : 'pill bloq'; pill.textContent = h.aprovadoPor != null ? `aprovada${h.aprovadoPor ? ' · ' + h.aprovadoPor : ''}` : 'aguardando aprovação'; }
+    else if (h.motivo === 'revisao') { pill.className = 'pill falha'; pill.textContent = 'barrada pela Têmis'; }
     else if (h.bloqueado) { pill.className = 'pill bloq'; pill.textContent = 'bloqueada'; }
     else if (h.totais.fail > 0) { pill.className = 'pill falha'; pill.textContent = `${h.totais.pass} ok · ${h.totais.fail} falha`; }
     else { pill.className = 'pill ok'; pill.textContent = `${h.totais.pass ?? 0} ok`; }
@@ -399,6 +437,9 @@ function atualizarIncidente() {
   texto($('incidente-onde'), `${incidente.story ? incidente.story + ' · ' : ''}${incidente.etapa ? `Etapa ${incidente.etapa}/5 · ` : ''}${incidente.agente}`);
   texto($('incidente-msg'), incidente.msg.replace(/^Etapa \d+\/5 · /, ''));
   texto($('incidente-quando'), `às ${hora(incidente.ts)} · o fluxo parou aqui`);
+  const acao = $('incidente-acao');
+  acao.hidden = !incidente.acao;
+  if (incidente.acao) texto(acao, `Têmis (${incidente.categoria}): ${incidente.acao}`);
 }
 $('incidente-fechar').addEventListener('click', () => { if (incidente) incidente.oculto = true; atualizarIncidente(); });
 
@@ -432,6 +473,7 @@ const ESTACOES = {
   cafe2:   { visita: { x: 528, y: 390 } },
   incidente1: { visita: { x: 492, y: 300 } }, // em frente à mesa de reunião (sala de incidente)
   incidente2: { visita: { x: 528, y: 300 } },
+  incidente3: { visita: { x: 560, y: 262 } }, // a Têmis, na cabeceira
 };
 
 const totalAndares = () => Math.max(1, Math.ceil(ORDEM.length / POR_ANDAR));
@@ -708,12 +750,12 @@ async function cena(e, r) {
         }
         voltas.push(r.andar('Hermes', 'mesa:Hermes'));
       }
-      const fala = e.bloqueado ? `${e.story} bloqueada: revisar critérios` : `${e.story}: ${tot.pass ?? 0} ok · ${tot.fail ?? 0} falha`;
+      const fala = e.motivo === 'aprovacao' ? `${e.story}: esperando aprovação` : e.motivo === 'revisao' ? `${e.story} barrada pela Têmis` : e.bloqueado ? `${e.story} bloqueada: revisar critérios` : `${e.story}: ${tot.pass ?? 0} ok · ${tot.fail ?? 0} falha`;
       await r.falar('Zeus', fala, e.bloqueado ? 'alerta' : tot.fail ? 'erro' : 'ok', 2400);
       await Promise.all(voltas);
       if (!e.bloqueado && !tot.fail) { r.comemorar(ORDEM, 2200); await r.esperar(2200); }
       else if (!e.bloqueado && tem('Hefesto')) await r.falar('Hefesto', 'Vou olhar a falha', 'alerta', 1500);
-      else if (e.bloqueado && tem('Atena')) await r.falar('Atena', 'Mando os pontos vagos pro PO', 'alerta', 1500);
+      else if (e.bloqueado && e.motivo !== 'aprovacao' && tem('Atena')) await r.falar('Atena', 'Mando os pontos vagos pro PO', 'alerta', 1500);
       break;
     }
     case 'erro': {
@@ -725,6 +767,58 @@ async function cena(e, r) {
       await Promise.all(idas);
       await r.falar('Zeus', 'Sala de incidente: o que houve?', 'alerta', 1500);
       await r.falar(quem, motivo, 'erro', 2400);
+      break;
+    }
+    case 'revisao': {
+      if (!tem('Têmis')) break;
+      const para = tem('Hermes') ? 'Hermes' : 'Zeus';
+      if (e.aprovado) {
+        await r.andar('Têmis', `visita:${para}`);
+        await r.falar('Têmis', e.avisos ? `Revisado: ${e.avisos} aviso(s), pode gravar` : 'Revisado: pode gravar ✓', 'ok', 1400);
+        await r.falar(para, 'Valeu, Têmis!', 'fala', 800);
+      } else {
+        await r.andar('Têmis', 'visita:Zeus');
+        await r.falar('Têmis', 'Barrado antes do Zephyr!', 'erro', 1400);
+        await r.falar('Têmis', e.msg || 'Revisão reprovada', 'erro', 2400);
+        await r.falar('Zeus', 'Ninguém grava nada então', 'alerta', 1300);
+      }
+      await r.andar('Têmis', 'mesa:Têmis');
+      break;
+    }
+    case 'aguardando_aprovacao': {
+      if (!tem('Têmis')) break;
+      await r.andar('Têmis', 'quadro');
+      await r.falar('Têmis', 'Pausa: preciso de um humano', 'alerta', 1600);
+      await r.falar('Têmis', `npm run temis -- aprovar ${e.story}`, 'alerta', 2200);
+      await r.andar('Têmis', 'mesa:Têmis');
+      break;
+    }
+    case 'aprovacao': {
+      if (!tem('Têmis')) break;
+      await r.falar('Têmis', `${e.story} aprovada por ${e.por || 'QA'} ✓`, 'ok', 1800);
+      if (tem('Zeus')) await r.falar('Zeus', 'Pode rodar de novo!', 'fala', 1100);
+      break;
+    }
+    case 'tentativa':
+      if (tem('Têmis')) await r.falar('Têmis', `${e.sistema} ${e.motivo}: tento de novo (${e.n}/${e.de})`, 'alerta', 1500);
+      break;
+    case 'prazo':
+    case 'lenta': {
+      if (!tem('Têmis')) break;
+      const alvo = tem(e.alvo) ? e.alvo : 'Zeus';
+      const onde = ESTACAO_DA_ETAPA[e.etapa] && atores[alvo]?.local === ESTACAO_DA_ETAPA[e.etapa] ? ESTACAO_DA_ETAPA[e.etapa] : `visita:${alvo}`;
+      await r.andar('Têmis', onde);
+      r.emote('Têmis', '!', 900);
+      await r.falar('Têmis', e.tipo === 'prazo' ? 'Passou do prazo!' : 'Bem mais lento que o normal', 'alerta', 1500);
+      await r.falar(alvo, e.tipo === 'prazo' ? 'Quase lá, o build tá pesado' : 'Vou ver o que pesou', 'fala', 1300);
+      await r.andar('Têmis', 'mesa:Têmis');
+      break;
+    }
+    case 'escalada': {
+      if (!tem('Têmis')) break;
+      await r.andar('Têmis', 'incidente3');
+      await r.falar('Têmis', `Escalado: ${e.categoria}`, 'alerta', 1400);
+      await r.falar('Têmis', e.acao || 'Precisa de uma pessoa', 'alerta', 2600);
       break;
     }
     case 'monitor_inicio':
@@ -891,6 +985,9 @@ const QUADROS = {
 // acessórios: [x, y, cor, é da cabeça?] — 'H' usa a cor do cabelo
 const linha = (y, x0, x1, cor, cab = 1) => Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y, cor, cab]);
 const ACESSORIOS = {
+  temis: [ // tiara dourada
+    ...linha(3, 4, 11, '#E8C547'), [7, 2, '#E8C547', 1], [8, 2, '#E8C547', 1], [7, 1, '#FFF2A8', 1],
+  ],
   atena: [
     ...[[4, 5], [6, 5], [4, 6], [6, 6], [9, 5], [11, 5], [9, 6], [11, 6], [7, 5], [8, 5]].map(([x, y]) => [x, y, '#2B2B2B', 1]),
     ...[[14, 3], [14, 4], [15, 5], [15, 6], [15, 7], [14, 8]].map(([x, y]) => [x, y, 'H', 1]),
@@ -1021,6 +1118,9 @@ function quadroBranco(t) {
     px(bx, by, 25, 11, erroAqui ? '#E74C3C' : cor);
     txt(nomes[i], bx + 12.5, by + 3.2, feito || travou || erroAqui ? '#FFFFFF' : '#1C3312', 3.8, 'bold', 'center');
     if (i < 4) px(bx + 25, by + 5, 3.5, 1, '#9AA3AD');
+    if (f.prazos?.[i + 1]) { // a Têmis marcou: passou do prazo ou ficou lenta
+      px(bx + 20, by - 4, 6, 6, '#FFFFFF'); px(bx + 21, by - 3, 4, 4, '#C0392B'); px(bx + 22.5, by - 2.5, 1, 2, '#FFFFFF'); px(bx + 22.5, by - 1, 1.5, 1, '#FFFFFF');
+    }
     // cronômetro: tempo de cada etapa (a aberta conta ao vivo)
     const tt = f.tempos?.[i + 1];
     if (tt) {
@@ -1031,8 +1131,12 @@ function quadroBranco(t) {
   }
   const status = f.fim ? (f.bloqueado ? 'BLOQUEADA' : f.totais && f.totais.fail ? 'COM FALHAS' : 'CONCLUÍDA') : f.etapa ? 'EM ANDAMENTO' : 'AGUARDANDO STORY';
   const corStatus = f.fim ? (f.bloqueado ? '#B7791F' : f.totais && f.totais.fail ? '#C0392B' : '#2E6B16') : '#1C3312';
-  const status2 = f.erro ? 'ERRO · SALA DE INCIDENTE' : status;
-  txt(status2, x + 4, y + 37.5, f.erro ? '#C0392B' : corStatus, 5);
+  const status2 = f.erro ? 'ERRO · SALA DE INCIDENTE'
+    : f.aguardando ? 'AGUARDANDO APROVAÇÃO'
+    : f.fim && f.revisao === 'bloqueada' ? 'BARRADA PELA TÊMIS'
+    : f.aprovado && f.fim ? `APROVADA · ${typeof f.aprovado === 'string' ? f.aprovado : ''}`
+    : status;
+  txt(status2, x + 4, y + 37.5, f.erro || f.revisao === 'bloqueada' ? '#C0392B' : f.aguardando ? '#B7791F' : corStatus, 5);
   const gg = gargalo(f);
   const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null, gg ? `gargalo: ${gg.nome} ${gg.pct}%` : null].filter(Boolean).join(' · ');
   if (resumo) txt(resumo, x + 4, y + 45, gg ? '#8A5A00' : '#5D7651', 4, 'normal');
@@ -1099,6 +1203,12 @@ function objetoDaMesa(extra, cx, y, t) {
         px(cx - 32 + i * 6, y - 6, 3, 3, cores[i] || (Math.floor(t / 700 + i) % 3 ? '#2E4A2A' : '#7BD36B'));
       }
       px(cx - 33, y - 2, 17, 2, '#3A3F47'); break;
+    }
+    case 'temis': { // balança da justiça: pende para o lado do erro
+      const pende = incidente && !incidente.oculto ? 1 : fluxo?.revisao === 'bloqueada' ? 1 : 0;
+      px(cx - 26, y - 9, 2, 11, '#B8860B'); px(cx - 29, y + 2, 8, 2, '#8B6508');
+      px(cx - 33, y - 9 + pende, 8, 1, '#E8C547'); px(cx - 24, y - 9 - pende, 8, 1, '#E8C547');
+      px(cx - 34, y - 6 + pende, 6, 2, '#E8C547'); px(cx - 22, y - 6 - pende, 6, 2, '#E8C547'); break;
     }
     default: // caneca e plantinha
       px(cx - 29, y + 1, 5, 5, '#FFFFFF'); px(cx - 24, y + 2, 2, 2, '#FFFFFF');
@@ -1590,6 +1700,7 @@ async function demo() {
     [0, { agente: 'Atena', tipo: 'log', msg: 'Critérios: 88/100 · 3 ok · 1 atenção · 0 vago(s)' }],
     [900, { agente: 'Atena', tipo: 'log', msg: '4 cenário(s) por regras; 0 para revisar' }],
     [0, { agente: 'Atena', tipo: 'cenarios', total: 4, origem: 'regras' }],
+    [0, { agente: 'Têmis', tipo: 'revisao', story: 'PROJ-101', aprovado: true, avisos: 0, novos: 4 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '3/5 Hermes criando os casos no Zephyr (4 novo(s), 0 reaproveitado(s))' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T1 criado: Deve acessar a página inicial' }],
@@ -1601,6 +1712,7 @@ async function demo() {
     [0, { agente: 'Zeus', tipo: 'log', msg: '4/5 Hefesto executando karate-api-tests' }],
     [800, { agente: 'Hefesto', tipo: 'log', msg: 'Build de karate-api-tests na fila' }],
     [1500, { agente: 'Hefesto', tipo: 'log', msg: 'Acompanhando karate-api-tests #12' }],
+    [1200, { agente: 'Têmis', tipo: 'prazo', story: 'PROJ-101', etapa: 4, alvo: 'Hefesto', prazo: 1200, msg: 'Etapa 4/5 (build no Jenkins) passou do prazo de 20,0 min: Hefesto ainda trabalhando' }],
     [4500, { agente: 'Hefesto', tipo: 'log', msg: 'karate-api-tests #12 terminou: UNSTABLE' }],
     [0, { agente: 'Hefesto', tipo: 'build', job: 'karate-api-tests', numero: 12, resultado: 'UNSTABLE', pass: 3, fail: 1 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
@@ -1617,10 +1729,12 @@ async function demo() {
     [0, { agente: 'Argos', tipo: 'monitor', rodada: 2, pipelines: pipesDemo({ numero: 48, resultado: 'success', sucesso: 88 }, { numero: 12, resultado: 'UNSTABLE', duracaoS: 4.2, sucesso: 71 }), lentos: lentosDemo, fora: [], alertas: 2 }],
     [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-102', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-102' }],
+    [300, { agente: 'Têmis', tipo: 'tentativa', sistema: 'Jira', n: 2, de: 3, motivo: 'HTTP 503', msg: 'Jira respondeu HTTP 503 em GET; nova tentativa 2/3 em 0,5 s' }],
     [600, { agente: 'Hermes', tipo: 'story', titulo: 'Recuperar senha', story: 'PROJ-102' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
     [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 95, vagos: 0, total: 3 }],
     [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
+    [0, { agente: 'Têmis', tipo: 'revisao', story: 'PROJ-102', aprovado: true, avisos: 1, novos: 2 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T5 criado: Deve receber o e-mail de recuperação' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T6 criado: O link expira em 30 minutos' }],
@@ -1636,17 +1750,29 @@ async function demo() {
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
     [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 90, vagos: 0, total: 3 }],
     [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
+    [0, { agente: 'Têmis', tipo: 'revisao', story: 'PROJ-105', aprovado: true, avisos: 0, novos: 3 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
     [0, { agente: 'Hermes', tipo: 'casos', novos: 3, reaproveitados: 0 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
     [2500, { agente: 'Hefesto', tipo: 'erro', etapa: 4, msg: 'Etapa 4/5 · executar o job karate-api-tests no Jenkins: Jenkins: login recusado: confira o usuário e o token no .env (HTTP 401)' }],
+    [0, { agente: 'Têmis', tipo: 'escalada', story: 'PROJ-105', etapa: 4, alvo: 'Hefesto', categoria: 'acesso', acao: 'Confira ou renove o token no .env (ou peça a permissão a quem administra o sistema).' }],
     [9000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-104', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-104' }],
     [600, { agente: 'Hermes', tipo: 'story', titulo: 'Cadastro de produtos', story: 'PROJ-104' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
     [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 25, vagos: 3, total: 4 }],
-    [0, { agente: 'Atena', tipo: 'log', msg: 'Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story' }],
-    [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-104', titulo: 'Cadastro de produtos', bloqueado: true, totais: { pass: 0, fail: 0, skip: 0 }, pontos: 25, build: 'não executado' }],
+    [600, { agente: 'Atena', tipo: 'cenarios', total: 4, origem: 'regras' }],
+    [0, { agente: 'Têmis', tipo: 'revisao', story: 'PROJ-104', aprovado: false, bloqueios: 4, msg: 'Critérios com 25/100 (mínimo 40): ajuste a story' }],
+    [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-104', titulo: 'Cadastro de produtos', bloqueado: true, motivo: 'revisao', totais: { pass: 0, fail: 0, skip: 0 }, pontos: 25 }],
+    [7000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-106', job: 'karate-api-tests' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-106' }],
+    [600, { agente: 'Hermes', tipo: 'story', titulo: 'Cupom de desconto no carrinho', story: 'PROJ-106' }],
+    [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
+    [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 92, vagos: 0, total: 3 }],
+    [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
+    [0, { agente: 'Têmis', tipo: 'aguardando_aprovacao', story: 'PROJ-106', novos: 3, msg: 'Aguardando aprovação: npm run temis -- aprovar PROJ-106' }],
+    [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-106', titulo: 'Cupom de desconto no carrinho', bloqueado: true, motivo: 'aprovacao', totais: { pass: 0, fail: 0, skip: 0 }, pontos: 92 }],
+    [5000, { agente: 'Têmis', tipo: 'aprovacao', story: 'PROJ-106', por: 'david', novos: 3, msg: 'Aprovado por david' }],
     [9000, null],
   ];
   // com mais de 10 agentes, uma story passa pelos agentes do andar de cima (eles descem de elevador)

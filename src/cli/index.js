@@ -19,6 +19,8 @@ import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
 import { executarFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
+import { aprovar, relatorioDoDia } from '../agentes/temis.js';
+import { readFile } from 'node:fs/promises';
 import { ErroEtapa } from '../core/erros.js';
 
 const AJUDA = `
@@ -34,6 +36,10 @@ Uso:
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
   npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
   npm run argos   -- uma                     uma rodada só (para agendador do sistema ou CI)
+  npm run temis   -- revisar <STORY>         mostra a revisão da Têmis (o que bloqueia e os avisos)
+  npm run temis   -- aprovar <STORY>         aprova os cenários para o Zeus gravar no Zephyr
+  npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
+  npm run temis   -- incidentes              erros escalados pela Têmis
 
 Exemplo com o mock:  npm run mock   (em outro terminal)  →  npm run zeus -- PROJ-101
 `;
@@ -122,6 +128,8 @@ async function main() {
     case 'zeus': {
       if (!resto[0]) throw new Error('Informe a story. Ex.: npm run zeus -- PROJ-101');
       const r = await executarFluxo(cfg, resto[0], { params, feature });
+      if (r.aguardandoAprovacao) console.log(`\nTêmis: confira saida/${resto[0]}/revisao-temis.md e aprove com: npm run temis -- aprovar ${resto[0]}`);
+      else if (r.revisao && !r.revisao.aprovado) console.log(`\nTêmis: gravação bloqueada. Motivos em saida/${resto[0]}/revisao-temis.md`);
       if (r.bloqueado || r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
       break;
     }
@@ -129,6 +137,28 @@ async function main() {
       let parar = false;
       process.once('SIGINT', () => { parar = true; console.log('\nArgos: encerrando depois desta espera…'); });
       await vigiar(cfg, { uma: resto[0] === 'uma', parar: () => parar });
+      break;
+    }
+    case 'temis': {
+      const [acao, alvo] = resto;
+      if (acao === 'aprovar' && alvo) {
+        const r = await aprovar(alvo);
+        emitir(cfg, { agente: 'Têmis', tipo: 'aprovacao', story: alvo, por: r.por, novos: r.novos, msg: `Aprovado por ${r.por}` });
+        console.log(`Têmis: ${alvo} aprovada por ${r.por} (${r.novos} caso(s) novo(s)). Agora rode: npm run zeus -- ${alvo}`);
+      } else if (acao === 'revisar' && alvo) {
+        console.log(await readFile(join('saida', alvo, 'revisao-temis.md'), 'utf8').catch(() => `Sem revisão da ${alvo}. Rode: npm run zeus -- ${alvo}`));
+      } else if (acao === 'relatorio') {
+        const dia = alvo || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const texto = await readFile(cfg.eventos.arquivo || join('saida', 'eventos.jsonl'), 'utf8').catch(() => '');
+        const eventos = texto.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+        const r = relatorioDoDia(eventos, dia);
+        const pasta = cfg.temis.pasta || join('saida', 'temis');
+        await mkdir(pasta, { recursive: true });
+        await writeFile(join(pasta, `relatorio-${dia}.md`), r.texto);
+        console.log(r.texto + `\nSalvo em ${join(pasta, `relatorio-${dia}.md`)}`);
+      } else if (acao === 'incidentes') {
+        console.log(await readFile(join(cfg.temis.pasta || join('saida', 'temis'), 'incidentes.md'), 'utf8').catch(() => 'Nenhum incidente escalado.'));
+      } else console.log(AJUDA);
       break;
     }
     default:
@@ -148,6 +178,7 @@ function descreverComando(agente, resto, cfg) {
     case 'hermes': return { agente: 'Hermes', acao: { story: `ler a story ${resto[1]}`, campos: `listar os campos da ${resto[1]}`, resultado: `gravar o resultado do ${resto[1]}` }[resto[0]] || 'ler o Jira' };
     case 'hefesto': return { agente: 'Hefesto', acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
     case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
+    case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia' }[resto[0]] || 'supervisionar' };
     default: return { agente: 'Zeus', acao: `executar o fluxo da ${resto[0] || '?'}` };
   }
 }
@@ -157,6 +188,6 @@ main().catch(e => {
   const erro = e instanceof ErroEtapa ? e : new ErroEtapa({ n: 0, ...contexto }, e);
   console.error(erro.texto);
   if (process.env.DEBUG) console.error(e.cause || e);
-  if (cfgAtual) emitir(cfgAtual, { agente: erro.agente, tipo: 'erro', etapa: erro.etapa || null, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
+  if (cfgAtual && !e.emitido) emitir(cfgAtual, { agente: erro.agente, tipo: 'erro', etapa: erro.etapa || null, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
   process.exitCode = 1;
 });

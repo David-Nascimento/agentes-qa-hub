@@ -21,6 +21,7 @@ import { criarHefesto } from './hefesto.js';
 import { logger } from '../core/log.js';
 import { emitir } from '../core/eventos.js';
 import { ErroEtapa } from '../core/erros.js';
+import { criarTemis } from './temis.js';
 
 // Casa cada caso do relatório do Jenkins com a chave do Zephyr: pela chave no nome (PROJ-T12) ou pelo nome do cenário.
 const normalizar = s =>
@@ -74,14 +75,21 @@ export function resumoMarkdown(r) {
 // Fluxo completo. Se algo falhar, o erro sai resumido e diz qual etapa e qual agente falharam (ErroEtapa).
 export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   const atual = { n: 0, agente: 'Zeus', acao: `preparar o fluxo da ${storyKey}` };
+  const temis = criarTemis(cfg, storyKey, { saida: opcoes.saida || 'saida' }); // supervisora: prazos, portão de revisão e escalada
   try {
-    return await fluxo(cfg, storyKey, opcoes, atual);
+    const r = await fluxo(cfg, storyKey, opcoes, atual, temis);
+    temis.encerrar();
+    return r;
   } catch (e) {
-    throw e instanceof ErroEtapa ? e : new ErroEtapa(atual, e);
+    const erro = e instanceof ErroEtapa ? e : new ErroEtapa(atual, e);
+    emitir(cfg, { agente: erro.agente, tipo: 'erro', story: storyKey, etapa: erro.etapa || null, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
+    erro.emitido = true;
+    erro.escalada = temis.escalar(erro);
+    throw erro;
   }
 }
 
-async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null } = {}, atual) {
+async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null } = {}, atual, temis) {
   const log = logger('Zeus', cfg);
   const hermes = criarHermes(cfg);
   const hefesto = criarHefesto(cfg);
@@ -91,6 +99,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   // etapa: diz ao painel qual agente está trabalhando agora
   const etapa = (n, agente, texto, acao) => {
     Object.assign(atual, { n, agente, acao });
+    temis.iniciarEtapa(n, agente);
     log(`${n}/5 ${texto}`);
     emitir(cfg, { agente: 'Zeus', tipo: 'etapa', story: storyKey, etapa: n, ativo: agente, msg: texto });
   };
@@ -127,7 +136,8 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   } else {
     if (cfg.bloquearVagos && avaliacao.vagos > 0) {
       atena(`Fluxo parado (ATENA_BLOQUEAR_VAGOS=true): ajuste a story. Detalhes em ${join(pasta, 'avaliacao-criterios.md')}`);
-    emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_fim', story: storyKey, bloqueado: true, totais: { pass: 0, fail: 0, skip: 0 } });
+      temis.encerrar();
+      emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_fim', story: storyKey, bloqueado: true, totais: { pass: 0, fail: 0, skip: 0 } });
       return { story: story.key, titulo: story.titulo, bloqueado: true, avaliacao, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [] };
     }
     const ia = criarIA(cfg);
@@ -140,6 +150,17 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const existentes = Object.fromEntries(gerado.cenarios.filter(c => c.chave).map(c => [c.id, c.chave]));
   const novos = gerado.cenarios.filter(c => !c.chave);
   emitir(cfg, { agente: 'Atena', tipo: 'cenarios', story: storyKey, total: gerado.cenarios.length, origem: textoRevisado !== null ? 'revisado' : gerado.origem });
+
+  // portão da Têmis: nada vai para o Zephyr sem passar pelas regras (e, fora da máquina local, por uma pessoa)
+  const portao = await temis.portao({ pastaStory: pasta, cenarios: gerado.cenarios, novos, avaliacao, revisado: textoRevisado !== null });
+  if (!portao.liberado) {
+    temis.encerrar();
+    emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_fim', story: storyKey, titulo: story.titulo, bloqueado: true, motivo: portao.aguardando ? 'aprovacao' : 'revisao', pontos: avaliacao.pontos, totais: { pass: 0, fail: 0, skip: 0 } });
+    return {
+      story: story.key, titulo: story.titulo, bloqueado: true, aguardandoAprovacao: portao.aguardando, revisao: portao.revisao,
+      avaliacao, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [],
+    };
+  }
   etapa(3, 'Hermes', `Hermes criando os casos no Zephyr (${novos.length} novo(s), ${Object.keys(existentes).length} reaproveitado(s))`, 'criar os casos no Zephyr');
   const criadas = novos.length ? await hermes.criarCasos(novos, story.key) : {};
   const chaves = { ...existentes, ...criadas };

@@ -32,7 +32,7 @@ export function criarIA(cfg) {
   if (!key) throw new Error('IA_API_KEY não definida no .env');
   const base = url || PADRAO[provider].url;
   const nomeModelo = modelo || PADRAO[provider].modelo;
-  const http = criarCliente('IA', base, {}, cfg, { tentativas: 2, esperaMs: 1500 });
+  const http = criarCliente('IA', base, {}, cfg, { tentativas: 2, esperaMs: 1500, idempotente: true });
 
   async function gerarJSON(sistema, pedido) {
     if (provider === 'gemini') {

@@ -2,6 +2,23 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.12.0] - 2026-12-08
+
+### Adicionado
+- **Têmis**, supervisora dos agentes (ADR 0012, [guia](docs/guias/temis.md)):
+  - **portão de revisão** antes de gravar no Zephyr: sem cenários, sem "Então", duplicados e casos demais sempre bloqueiam; critérios fracos e cenários fora do formato bloqueiam com `TEMIS_RIGOR=bloquear`;
+  - **aprovação humana** (`TEMIS_APROVACAO=humana`, padrão com Jira real): `npm run temis -- aprovar <STORY>`, presa à impressão digital dos cenários;
+  - **prazos por etapa** (`TEMIS_PRAZOS`) e aviso de etapa lenta pela mediana das últimas execuções;
+  - **escalada** do erro com categoria e o que fazer, em `saida/temis/incidentes.md`;
+  - `npm run temis -- revisar | aprovar | relatorio | incidentes`.
+- Coworking: a Têmis tem mesa (com balança) e cenas para revisão, aprovação, prazo, nova tentativa e escalada; o quadro mostra "AGUARDANDO APROVAÇÃO" e o cartão do incidente traz a orientação dela.
+- Skill `temis-supervisora` para o Antigravity.
+- Mock: opção `instavel` para simular 503 passageiros nos testes.
+
+### Alterado
+- Nova tentativa segura: uma escrita (POST/PUT) não repete mais em 502/503/504 ou timeout, para não duplicar caso no Zephyr. Leitura repete com espera exponencial e respeita `Retry-After`.
+- O Zeus grava o evento de erro antes da escalada, para o painel mostrar a sala de incidente e depois a Têmis.
+
 ## [0.11.0] - 2026-12-08
 
 ### Adicionado

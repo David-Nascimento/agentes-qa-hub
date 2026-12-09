@@ -20,17 +20,27 @@ after(async () => {
   await rm(pasta, { recursive: true, force: true });
 });
 const cfg = extra =>
-  carregarConfig({ JIRA_URL: base, JIRA_TOKEN: 't-123456', ZEPHYR_CYCLE: 'C1', JENKINS_URL: base, JENKINS_USER: 'a', JENKINS_TOKEN: 't-654321', JENKINS_JOB: 'k', POLL_MS: '10', ...extra });
+  carregarConfig({ JIRA_URL: base, JIRA_TOKEN: 't-123456', ZEPHYR_CYCLE: 'C1', JENKINS_URL: base, JENKINS_USER: 'a', JENKINS_TOKEN: 't-654321', JENKINS_JOB: 'k', POLL_MS: '10', TEMIS_SILENCIOSA: 'true', ...extra });
 
-test('Zeus avisa, grava a avaliação e segue (padrão)', async () => {
+test('Têmis com rigor "bloquear" (padrão fora da máquina local) para a story mal escrita antes do Zephyr', async () => {
+  mock.reset();
+  const r = await executarFluxo(cfg({ TEMIS_RIGOR: 'bloquear' }), 'PROJ-104', { saida: pasta });
+  assert.equal(r.bloqueado, true);
+  assert.equal(r.aguardandoAprovacao, false);
+  assert.deepEqual([...new Set(r.revisao.bloqueios.map(b => b.regra))].sort(), ['criterios_fracos', 'fora_do_formato']);
+  assert.equal(mock.estado().casos.length + mock.estado().builds.length, 0);
+  const md = await readFile(join(pasta, 'PROJ-104', 'avaliacao-criterios.md'), 'utf8');
+  assert.match(md, /3 vago/);
+  assert.match(await readFile(join(pasta, 'PROJ-104', 'revisao-temis.md'), 'utf8'), /O que impede a gravação[\s\S]*25\/100/);
+});
+
+test('no mock (rigor "avisar") a Têmis só avisa e o fluxo segue', async () => {
   mock.reset();
   const r = await executarFluxo(cfg(), 'PROJ-104', { saida: pasta });
   assert.equal(r.bloqueado, undefined);
   assert.equal(r.qualidadeCriterios.vagos, 3);
   assert.equal(mock.estado().casos.length, 4);
-  const md = await readFile(join(pasta, 'PROJ-104', 'avaliacao-criterios.md'), 'utf8');
-  assert.match(md, /3 vago/);
-  assert.match(await readFile(join(pasta, 'PROJ-104', 'resumo.md'), 'utf8'), /Qualidade dos critérios: \d+\/100/);
+  assert.match(await readFile(join(pasta, 'PROJ-104', 'revisao-temis.md'), 'utf8'), /## Avisos[\s\S]*25\/100/);
 });
 
 test('com ATENA_BLOQUEAR_VAGOS=true o Zeus para antes de criar casos', async () => {

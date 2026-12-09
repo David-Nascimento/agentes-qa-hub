@@ -16,11 +16,15 @@
 | `npm run zeus -- <STORY> --feature <arquivo>` | Fluxo completo com o `.feature` revisado | Sim, exceto com `DRY_RUN=true` |
 | `npm run argos` | Agente fixo: vigia Jenkins, GitHub Actions e Zephyr a cada `ARGOS_INTERVALO_MIN` min | Não (só leitura) |
 | `npm run argos -- uma` | Uma rodada do Argos e sai | Não |
+| `npm run temis -- revisar <STORY>` | Mostra a revisão da Têmis | Não |
+| `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar | Não (só grava a aprovação em `saida/`) |
+| `npm run temis -- relatorio [DIA]` | Relatório do dia | Não |
+| `npm run temis -- incidentes` | Erros escalados | Não |
 | `npm run painel` | Coworking dos agentes em `localhost:4848` (somente leitura) | Não |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
 | `npm run check` | Sintaxe + varredura de segredos | Não |
 
-Código de saída: `0` sucesso; `1` quando há teste reprovado, critério vago no `avaliar` ou fluxo bloqueado. Assim a esteira enxerga a falha.
+Código de saída: `0` sucesso; `1` quando há teste reprovado, critério vago no `avaliar`, fluxo bloqueado ou aguardando aprovação da Têmis. Assim a esteira enxerga a falha.
 
 ## Saídas
 
@@ -35,6 +39,9 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `resumo.md` | Tabela de resultados para colar no Jira ou no PR |
 | `relatorio.json` | Mesmo resultado em JSON, para outras ferramentas |
 | `saida/eventos.jsonl` | Todos os passos de todos os agentes, para o painel (sem segredos) |
+| `revisao-temis.md` / `.json` | Revisão da Têmis: o que bloqueia, avisos e impressão digital dos cenários |
+| `aprovacao-temis.json` | Quem aprovou, quando e a impressão digital aprovada |
+| `saida/temis/` | `tempos.jsonl` (tempo de cada etapa), `incidentes.md` (erros escalados) e `relatorio-<dia>.md` |
 | `<STORY>.dry-run.feature` | Com `--feature` e `DRY_RUN=true`: como o arquivo revisado ficaria, sem tocar nele |
 
 ## Como os agentes avisam um erro
@@ -53,6 +60,8 @@ Quando algo falha, o terminal mostra **só a etapa que falhou**, em duas linhas:
 | HTTP 404 | não encontrado, com o detalhe do servidor (ex.: "Issue PROJ-999 não existe") |
 | HTTP 400 | pedido recusado (campos obrigatórios do Zephyr?) |
 | HTTP 5xx | o servidor respondeu com erro: tente de novo |
+
+Logo depois, a Têmis escala o erro: diz a categoria (`acesso`, `configuracao`, `dados`, `instabilidade`, `fluxo`), o que fazer e registra em `saida/temis/incidentes.md`. Antes de chegar aqui, ela já tentou de novo o que era seguro repetir ([guia da Têmis](guias/temis.md)).
 
 Comandos de um agente só (`atena`, `hermes`, `hefesto`, `argos`) mostram o agente e a ação, sem número de etapa. O mesmo resumo vai para o painel, no balão do agente que falhou. Precisa da pilha completa? `$env:DEBUG="1"` antes do comando.
 

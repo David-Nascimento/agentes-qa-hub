@@ -15,3 +15,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0009](0009-coworking-com-andares.md) | Coworking em cenas, 10 agentes por andar | Aceito |
 | [0010](0010-argos-monitor-somente-leitura.md) | Argos: monitor contínuo, somente leitura e sem IA | Aceito |
 | [0011](0011-integracao-com-o-kit-por-arquivos.md) | Integração com o QA Automation Kit por arquivos | Aceito |
+| [0012](0012-temis-supervisora.md) | Têmis: prazos, nova tentativa segura e portão antes de gravar | Aceito |

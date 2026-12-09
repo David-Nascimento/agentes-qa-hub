@@ -1,0 +1,295 @@
+// Têmis: supervisora dos agentes. Não faz o trabalho deles: cuida das regras do jogo.
+//   1. Prazos: cronometra cada etapa, avisa quando passa do prazo e quando ficou muito mais lenta que o normal.
+//   2. Erros: nova tentativa só quando é seguro (core/tentativas.js) e, quando não dá, escala com o que fazer.
+//   3. Portão de revisão: antes de o Hermes gravar casos no Zephyr, revisa os cenários e, fora da máquina local,
+//      exige a aprovação de uma pessoa ("npm run temis -- aprovar <STORY>").
+// As regras são funções puras; o que grava arquivo ou evento fica em criarTemis, aprovar e relatorioDoDia.
+import { createHash } from 'node:crypto';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { userInfo } from 'node:os';
+import { emitir } from '../core/eventos.js';
+import { logger } from '../core/log.js';
+
+export const NOMES_ETAPA = { 1: 'ler a story', 2: 'critérios e cenários', 3: 'casos no Zephyr', 4: 'build no Jenkins', 5: 'gravar resultados' };
+
+const normalizar = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+// ------------------------------------------------------------------ portão de revisão (puro)
+// Cada achado: { nivel: 'bloqueia' | 'aviso', regra, cenario?, msg }
+export function revisarCenarios({ cenarios = [], avaliacao = null, revisado = false, novos = cenarios, regras = {} }) {
+  const { notaMinima = 40, maxCasos = 25, rigor = 'bloquear' } = regras;
+  const qualidade = rigor === 'avisar' ? 'aviso' : 'bloqueia'; // regras de qualidade da story seguem o rigor
+  const achados = [];
+  const add = (nivel, regra, msg, cenario) => achados.push({ nivel, regra, msg, ...(cenario ? { cenario } : {}) });
+
+  if (!cenarios.length) add('bloqueia', 'sem_cenarios', 'Nenhum cenário para cadastrar');
+
+  const nomes = new Map();
+  const passos = new Map();
+  for (const c of cenarios) {
+    const rotulo = c.nome || c.id;
+    const ps = (c.passos || []).map(p => String(p).trim());
+    if (!ps.some(p => /^Então\b/.test(p))) add('bloqueia', 'sem_entao', `"${rotulo}" não tem passo "Então": não verifica nada`, rotulo);
+    if (!ps.some(p => /^Quando\b/.test(p))) add('aviso', 'sem_quando', `"${rotulo}" não tem passo "Quando"`, rotulo);
+    if (String(c.nome || '').length > 120) add('aviso', 'nome_longo', `"${rotulo.slice(0, 40)}…" tem mais de 120 caracteres`, rotulo);
+    if (c.revisar && !revisado) add(qualidade, 'fora_do_formato', `"${rotulo}" veio de um critério fora do formato Dado/Quando/Então: revise o .feature`, rotulo);
+    const n = normalizar(c.nome);
+    if (nomes.has(n)) add('bloqueia', 'nome_duplicado', `Dois cenários com o nome "${rotulo}"`, rotulo);
+    nomes.set(n, true);
+    const assinatura = ps.map(normalizar).join('|');
+    if (ps.length && passos.has(assinatura)) add('bloqueia', 'passos_duplicados', `"${rotulo}" repete os passos de "${passos.get(assinatura)}"`, rotulo);
+    else passos.set(assinatura, rotulo);
+  }
+
+  if (novos.length > maxCasos) add('bloqueia', 'casos_demais', `${novos.length} casos novos de uma vez (limite ${maxCasos}, TEMIS_MAX_CASOS)`);
+
+  if (avaliacao && !avaliacao.semCriterios) {
+    if (avaliacao.pontos < notaMinima && !revisado) {
+      add(qualidade, 'criterios_fracos', `Critérios com ${avaliacao.pontos}/100 (mínimo ${notaMinima}): ajuste a story ou revise o .feature`);
+    } else if (avaliacao.vagos > 0) {
+      add('aviso', 'criterios_vagos', `${avaliacao.vagos} critério(s) vago(s) na story`);
+    }
+  }
+
+  const bloqueios = achados.filter(a => a.nivel === 'bloqueia');
+  return { aprovado: bloqueios.length === 0, bloqueios, avisos: achados.filter(a => a.nivel === 'aviso'), hash: hashCenarios(novos), novos: novos.length };
+}
+
+// impressão digital do que vai ser gravado: mudou um passo, precisa aprovar de novo
+export function hashCenarios(cenarios = []) {
+  const base = cenarios.map(c => [normalizar(c.nome), ...(c.passos || []).map(normalizar)].join('\n')).join('\n--\n');
+  return createHash('sha256').update(base).digest('hex').slice(0, 16);
+}
+
+export function revisaoMarkdown(story, revisao, { aprovacao = 'auto', dryRun = false } = {}) {
+  const linhas = [
+    `# Revisão da Têmis · ${story}`,
+    '',
+    `- Resultado: ${revisao.aprovado ? '✅ dentro das regras' : '⛔ bloqueado'}`,
+    `- Casos novos para o Zephyr: ${revisao.novos}`,
+    `- Impressão digital: \`${revisao.hash}\``,
+  ];
+  if (revisao.bloqueios.length) linhas.push('', '## O que impede a gravação', ...revisao.bloqueios.map(b => `- ${b.msg}`));
+  if (revisao.avisos.length) linhas.push('', '## Avisos', ...revisao.avisos.map(a => `- ${a.msg}`));
+  if (revisao.aprovado && aprovacao === 'humana' && !dryRun && revisao.novos > 0) {
+    linhas.push('', '## Próximo passo', '', `Confira os cenários em \`saida/${story}/\` e aprove:`, '', '```', `npm run temis -- aprovar ${story}`, '```', '', 'Depois rode o Zeus de novo. Se os cenários mudarem, a aprovação perde a validade.');
+  }
+  return linhas.join('\n') + '\n';
+}
+
+// ------------------------------------------------------------------ erros (puro)
+export function classificarErro(erro) {
+  const s = erro?.status;
+  const tentativas = erro?.cause?.tentativas;
+  if (s === 401 || s === 403) return { categoria: 'acesso', acao: 'Confira ou renove o token no .env (ou peça a permissão a quem administra o sistema).' };
+  if (s === 404) return { categoria: 'configuracao', acao: 'Confira a chave da story, o nome do job ou a URL no .env.' };
+  if (s === 400 || s === 409) return { categoria: 'dados', acao: 'Confira os dados enviados: campos obrigatórios ou item já existente.' };
+  if (s === 429 || s >= 500 || erro?.cause?.rede || /sem conexão/.test(erro?.message || '')) {
+    return { categoria: 'instabilidade', acao: `O sistema não respondeu${tentativas ? ` depois de ${tentativas} tentativa(s)` : ''}. Tente mais tarde ou acione o time do sistema; confira VPN e proxy.` };
+  }
+  return { categoria: 'fluxo', acao: 'Leia a mensagem do erro; rode com DEBUG=1 para ver os detalhes.' };
+}
+
+// ------------------------------------------------------------------ prazos (puro)
+export function mediana(nums) {
+  const v = nums.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
+// lenta = passou de fator × mediana das últimas execuções da mesma etapa (precisa de 3 ou mais)
+export function avaliarDuracao(segundos, anteriores = [], fator = 3) {
+  const ultimas = anteriores.slice(-10);
+  if (ultimas.length < 3) return null;
+  const med = mediana(ultimas);
+  if (!med || segundos <= med * fator) return null;
+  return { mediana: med, vezes: segundos / med };
+}
+
+export const formatarSegundos = s => (s < 60 ? `${s.toFixed(1).replace('.', ',')} s` : `${(s / 60).toFixed(1).replace('.', ',')} min`);
+
+// ------------------------------------------------------------------ supervisão de um fluxo
+export function criarTemis(cfg, story, { agora = () => Date.now(), saida = 'saida' } = {}) {
+  const regras = cfg.temis || {};
+  const pasta = regras.pasta || join(saida, 'temis');
+  const log = logger('Têmis', cfg);
+  let aberta = null;
+  const tempos = [];
+
+  function historico(etapa) {
+    try {
+      return readFileSync(join(pasta, 'tempos.jsonl'), 'utf8').split('\n').filter(Boolean)
+        .map(l => { try { return JSON.parse(l); } catch { return null; } })
+        .filter(x => x && x.etapa === etapa).map(x => x.s);
+    } catch {
+      return [];
+    }
+  }
+
+  function fechar(ok = true) {
+    if (!aberta) return;
+    clearTimeout(aberta.timer);
+    const s = (agora() - aberta.inicio) / 1000;
+    const { n, agente } = aberta;
+    aberta = null;
+    tempos.push({ etapa: n, agente, s });
+    if (!ok) return;
+    const lenta = avaliarDuracao(s, historico(n), regras.fatorLento);
+    if (lenta) {
+      const msg = `Etapa ${n}/5 (${NOMES_ETAPA[n]}) levou ${formatarSegundos(s)}, ${lenta.vezes.toFixed(1).replace('.', ',')}x o normal (${formatarSegundos(lenta.mediana)})`;
+      log(msg);
+      emitir(cfg, { agente: 'Têmis', tipo: 'lenta', story, etapa: n, alvo: agente, segundos: s, mediana: lenta.mediana, msg });
+    }
+    try {
+      mkdirSync(pasta, { recursive: true });
+      appendFileSync(join(pasta, 'tempos.jsonl'), JSON.stringify({ ts: new Date(agora()).toISOString(), story, etapa: n, s: Math.round(s * 10) / 10 }) + '\n');
+    } catch {
+      // registro de tempo é acessório
+    }
+  }
+
+  return {
+    tempos,
+    iniciarEtapa(n, agente) {
+      fechar();
+      const prazo = regras.prazos?.[n];
+      aberta = { n, agente, inicio: agora(), timer: null };
+      if (prazo) {
+        aberta.timer = setTimeout(() => {
+          const msg = `Etapa ${n}/5 (${NOMES_ETAPA[n]}) passou do prazo de ${formatarSegundos(prazo)}: ${agente} ainda trabalhando`;
+          log(msg);
+          emitir(cfg, { agente: 'Têmis', tipo: 'prazo', story, etapa: n, alvo: agente, prazo, msg });
+        }, prazo * 1000);
+        aberta.timer.unref?.();
+      }
+    },
+    encerrar(ok = true) { fechar(ok); },
+
+    // portão antes de gravar no Zephyr. Devolve { liberado, aguardando, revisao }
+    async portao({ pastaStory, cenarios, novos, avaliacao, revisado }) {
+      const revisao = revisarCenarios({ cenarios, novos, avaliacao, revisado, regras });
+      const humana = regras.aprovacao === 'humana' && !cfg.dryRun && novos.length > 0;
+      await mkdir(pastaStory, { recursive: true });
+      await writeFile(join(pastaStory, 'revisao-temis.md'), revisaoMarkdown(story, revisao, { aprovacao: regras.aprovacao, dryRun: cfg.dryRun }));
+      await writeFile(join(pastaStory, 'revisao-temis.json'), JSON.stringify({ story, ...revisao, ts: new Date(agora()).toISOString() }, null, 2));
+      for (const a of revisao.avisos) log(`aviso: ${a.msg}`);
+      if (!revisao.aprovado) {
+        for (const b of revisao.bloqueios) log(`bloqueado: ${b.msg}`);
+        emitir(cfg, { agente: 'Têmis', tipo: 'revisao', story, aprovado: false, bloqueios: revisao.bloqueios.length, avisos: revisao.avisos.length, msg: revisao.bloqueios[0].msg });
+        return { liberado: false, aguardando: false, revisao };
+      }
+      if (humana) {
+        const aprovacao = await lerJson(join(pastaStory, 'aprovacao-temis.json'));
+        if (aprovacao?.hash !== revisao.hash) {
+          const msg = aprovacao ? 'Os cenários mudaram depois da aprovação: aprove de novo' : `Aguardando aprovação: npm run temis -- aprovar ${story}`;
+          log(`${msg} (detalhes em ${join(pastaStory, 'revisao-temis.md')})`);
+          emitir(cfg, { agente: 'Têmis', tipo: 'aguardando_aprovacao', story, novos: novos.length, msg });
+          return { liberado: false, aguardando: true, revisao };
+        }
+        log(`Aprovado por ${aprovacao.por} em ${aprovacao.em.slice(0, 16).replace('T', ' ')}: liberado para gravar`);
+      }
+      emitir(cfg, { agente: 'Têmis', tipo: 'revisao', story, aprovado: true, avisos: revisao.avisos.length, novos: novos.length, humana, msg: revisao.avisos[0]?.msg || '' });
+      return { liberado: true, aguardando: false, revisao };
+    },
+
+    // erro que não se resolve sozinho: diz a categoria e o que fazer, e registra
+    escalar(erroEtapa) {
+      fechar(false);
+      const { categoria, acao } = classificarErro(erroEtapa);
+      const msg = `${erroEtapa.agente} na etapa ${erroEtapa.etapa || '?'}/5: ${acao}`;
+      log(`escalado (${categoria}): ${acao}`);
+      emitir(cfg, { agente: 'Têmis', tipo: 'escalada', story, etapa: erroEtapa.etapa || null, alvo: erroEtapa.agente, categoria, acao, msg });
+      try {
+        mkdirSync(pasta, { recursive: true });
+        appendFileSync(join(pasta, 'incidentes.md'),
+          `- ${new Date(agora()).toISOString().slice(0, 16).replace('T', ' ')} · ${story} · Etapa ${erroEtapa.etapa || '?'}/5 · ${erroEtapa.agente} · **${categoria}**: ${erroEtapa.message} → ${acao}\n`);
+      } catch {
+        // registro é acessório
+      }
+      return { categoria, acao };
+    },
+  };
+}
+
+async function lerJson(arquivo) {
+  try {
+    return JSON.parse(await readFile(arquivo, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------ aprovação pela pessoa (CLI)
+export async function aprovar(story, { saida = 'saida', por = quemSou(), agora = () => Date.now() } = {}) {
+  const pastaStory = join(saida, story);
+  const revisao = await lerJson(join(pastaStory, 'revisao-temis.json'));
+  if (!revisao) throw new Error(`Têmis: não há revisão da ${story}. Rode antes: npm run zeus -- ${story}`);
+  if (!revisao.aprovado) throw new Error(`Têmis: a ${story} tem bloqueios (veja ${join(pastaStory, 'revisao-temis.md')}); corrija antes de aprovar`);
+  const registro = { story, hash: revisao.hash, novos: revisao.novos, por, em: new Date(agora()).toISOString() };
+  await writeFile(join(pastaStory, 'aprovacao-temis.json'), JSON.stringify(registro, null, 2));
+  return registro;
+}
+
+function quemSou() {
+  try {
+    return userInfo().username || 'qa';
+  } catch {
+    return 'qa';
+  }
+}
+
+// ------------------------------------------------------------------ relatório do dia (puro)
+// dia no fuso da máquina (os eventos guardam UTC): 23:30 em Fortaleza ainda é o mesmo dia
+export const diaLocal = (ts, offsetMin = new Date().getTimezoneOffset()) => new Date(Date.parse(ts) - offsetMin * 60000).toISOString().slice(0, 10);
+
+export function relatorioDoDia(eventos, dia, { offsetMin } = {}) {
+  const doDia = eventos.filter(e => e.ts && diaLocal(e.ts, offsetMin) === dia);
+  const stories = new Map();
+  let atual = null;
+  const tempos = {};
+  let inicioEtapa = null;
+  const fecharEtapa = ts => {
+    if (inicioEtapa) {
+      (tempos[inicioEtapa.n] ||= []).push((Date.parse(ts) - Date.parse(inicioEtapa.ts)) / 1000);
+      inicioEtapa = null;
+    }
+  };
+  const cont = { tentativas: 0, prazos: 0, lentas: 0, escaladas: {}, bloqueiosTemis: 0, aguardando: 0 };
+  for (const e of doDia) {
+    if (e.tipo === 'fluxo_inicio') { atual = e.story; stories.set(e.story, { story: e.story, status: 'em andamento' }); }
+    else if (e.tipo === 'etapa') { fecharEtapa(e.ts); inicioEtapa = { n: e.etapa, ts: e.ts }; }
+    else if (e.tipo === 'fluxo_fim') {
+      fecharEtapa(e.ts);
+      const s = stories.get(e.story) || { story: e.story };
+      const t = e.totais || {};
+      s.status = e.bloqueado ? (s.status === 'aguardando aprovação' ? s.status : 'bloqueada') : t.fail ? `${t.pass ?? 0} ok · ${t.fail} falha` : `${t.pass ?? 0} ok`;
+      stories.set(e.story, s);
+    } else if (e.tipo === 'erro') {
+      fecharEtapa(e.ts);
+      if (atual && stories.has(atual)) stories.get(atual).status = `erro na etapa ${e.etapa || '?'}`;
+    } else if (e.tipo === 'tentativa') cont.tentativas++;
+    else if (e.tipo === 'prazo') cont.prazos++;
+    else if (e.tipo === 'lenta') cont.lentas++;
+    else if (e.tipo === 'escalada') cont.escaladas[e.categoria] = (cont.escaladas[e.categoria] || 0) + 1;
+    else if (e.tipo === 'revisao' && e.aprovado === false) cont.bloqueiosTemis++;
+    else if (e.tipo === 'aguardando_aprovacao') { cont.aguardando++; if (stories.has(e.story)) stories.get(e.story).status = 'aguardando aprovação'; }
+  }
+  const medias = Object.entries(tempos).map(([n, v]) => ({ n: +n, s: v.reduce((a, b) => a + b, 0) / v.length }));
+  const total = medias.reduce((a, b) => a + b.s, 0);
+  const gargalo = medias.length > 1 ? medias.reduce((a, b) => (b.s > a.s ? b : a)) : null;
+  const lista = [...stories.values()];
+  const linhas = [
+    `# Relatório da Têmis · ${dia}`,
+    '',
+    `- Stories: ${lista.length} (${lista.filter(s => /^\d+ ok$/.test(s.status)).length} sem falha, ${lista.filter(s => /falha/.test(s.status)).length} com falha, ${lista.filter(s => /^erro/.test(s.status)).length} com erro, ${lista.filter(s => /bloqueada|aguardando/.test(s.status)).length} paradas no portão)`,
+    `- Gargalo do dia: ${gargalo ? `${NOMES_ETAPA[gargalo.n]} (${Math.round((gargalo.s / total) * 100)}% do tempo, média ${formatarSegundos(gargalo.s)})` : '—'}`,
+    `- Novas tentativas: ${cont.tentativas} · prazos estourados: ${cont.prazos} · etapas lentas: ${cont.lentas}`,
+    `- Escaladas: ${Object.entries(cont.escaladas).map(([k, v]) => `${k} ${v}`).join(', ') || 'nenhuma'}`,
+  ];
+  if (lista.length) linhas.push('', '| Story | Situação |', '| --- | --- |', ...lista.map(s => `| ${s.story} | ${s.status} |`));
+  if (medias.length) linhas.push('', '| Etapa | Tempo médio |', '| --- | --- |', ...medias.sort((a, b) => a.n - b.n).map(m => `| ${m.n}/5 ${NOMES_ETAPA[m.n]} | ${formatarSegundos(m.s)} |`));
+  return { texto: linhas.join('\n') + '\n', stories: lista, gargalo, ...cont };
+}

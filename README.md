@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.11.0](https://img.shields.io/badge/vers%C3%A3o-0.11.0-4C9A2A)
+![Versão 0.12.0](https://img.shields.io/badge/vers%C3%A3o-0.12.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -19,6 +19,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | **Hefesto** | Jenkins: dispara o job, acompanha fila e build, lê o JUnit e explica o motivo de cada falha. |
 | **Zeus** | Orquestra o fluxo, casa cada resultado com o caso certo e gera `.feature`, resumo e relatório. |
 | **Argos** | Agente fixo, **só leitura**: a cada 5 minutos, sozinho, vigia as pipelines do Jenkins e do GitHub Actions e o tempo dos cenários no Zephyr. Avisa de falha, lentidão e cenário instável. [Guia](docs/guias/argos.md). |
+| **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
 
 **Sem dependências** (só Node.js 22.9+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
 
@@ -28,7 +29,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 76 testes
+npm test                      # 92 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -48,6 +49,23 @@ Outras demonstrações do mock:
 O [QA Automation Kit](docs/guias/qa-automation-kit.md) projeta e escreve os testes no padrão do repositório de automação. Os agentes deixam em `saida/<STORY>/` o `story.json` (critérios avaliados pela Atena) e o `casos.json` (a chave de cada caso no Zephyr); o kit lê os dois, projeta os testes e põe a tag `@PROJ-T12` em cada teste automatizado, para o resultado do Jenkins voltar ao caso certo. No Antigravity, a skill `kit-automacao` conduz o fluxo.
 
 ![Agentes e kit trocam arquivos em saida/<STORY>/](docs/img/integracao-kit.png)
+
+## Têmis: supervisão e revisão antes de gravar
+
+Antes de o Hermes criar casos no Zephyr, a Têmis revisa os cenários (sem "Então", duplicados, casos demais, critérios fracos) e, com Jira real, espera a aprovação de uma pessoa:
+
+```powershell
+npm run zeus -- PROJ-101            # para depois da revisão: "Aguardando aprovação"
+npm run temis -- aprovar PROJ-101   # você confere saida/PROJ-101/ e aprova
+npm run zeus -- PROJ-101            # agora grava
+npm run temis -- relatorio          # como foi o dia
+```
+
+Ela também cobra o prazo de cada etapa, repete só os pedidos seguros (nunca uma escrita que pode duplicar caso) e, quando o fluxo para, diz a categoria do erro e o que fazer. [Guia da Têmis](docs/guias/temis.md).
+
+| Revisão ok: o Hermes pode gravar | Erro escalado na sala de incidente |
+| --- | --- |
+| ![A Têmis libera a gravação](docs/img/temis-revisao.png) | ![A Têmis orienta o que fazer com o 401](docs/img/temis-escalada.png) |
 
 ## Argos: monitoramento contínuo
 
@@ -147,20 +165,21 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, Atena, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (11 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (12 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (76 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (92 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
 | Hermes ↔ Jira/Zephyr | ✅ no mock · ⏳ validação no Jira corporativo |
 | Integração com o QA Automation Kit | ✅ `story.json` e `casos.json` · ⏳ primeiro uso num repositório real |
-| Pacote do Antigravity | ✅ 7 skills e 2 rules |
+| Têmis: prazos, nova tentativa segura, portão e aprovação | ✅ no mock · ⏳ primeira aprovação no Jira corporativo |
+| Pacote do Antigravity | ✅ 8 skills e 2 rules |
 
 ## Próximos passos
 
@@ -168,6 +187,7 @@ agentes-qa-hub/
 - Suporte a "Esquema do Cenário" (tabelas de exemplos) no `.feature` revisado.
 - Outros executores além do Jenkins: importar JUnit gerado por qualquer CI, execução local e GitHub Actions.
 - Abrir bug no Jira para cada falha, como o QA HUB IA já faz.
+- Têmis avisando fora do terminal (Teams ou e-mail) quando escalar um erro ou esperar aprovação.
 
 ## Contribuição e licença
 

@@ -49,6 +49,8 @@ export function criarMock({
   falhar = process.env.MOCK_FALHAR ?? 'bloque',
   exigirCrumb = process.env.MOCK_CRUMB === 'true', // imita o Jenkins com login por senha (CSRF ligado)
   ia = process.env.MOCK_IA || 'ok', // ok | parcial (deixa o critério 2 sem cenário) | quebrado (resposta sem JSON)
+  // falhas passageiras para testar a Têmis: { 'GET /rest/api/2/issue': 2 } = as 2 primeiras respostas viram 503
+  instavel = {},
   historico = false, // true = builds, execuções do GitHub e resultados do Zephyr de exemplo (para o Argos ter o que mostrar)
 } = {}) {
   let estado;
@@ -93,6 +95,14 @@ export function criarMock({
 
     if (p === '/__estado') return json(res, 200, estado);
     if (p === '/__reset' && req.method === 'POST') return reset(), json(res, 204);
+    for (const [rota, vezes] of Object.entries(instavel)) {
+      const [metodo, prefixo] = rota.split(' ');
+      const chave = `instavel:${rota}`;
+      if (req.method === metodo && p.startsWith(prefixo) && (estado[chave] || 0) < vezes) {
+        estado[chave] = (estado[chave] || 0) + 1;
+        return json(res, 503, { message: 'Serviço indisponível (mock instável)' });
+      }
+    }
     if (req.method !== 'GET') estado.escritas++; // o Argos é só leitura: os testes conferem que isto não muda
 
     // ---------------- GitHub Actions (público: token opcional) ----------------

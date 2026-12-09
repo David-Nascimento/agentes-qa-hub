@@ -44,6 +44,20 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | --- | --- | --- |
 | `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
 
+## Têmis (supervisora)
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `TEMIS_APROVACAO` | `humana` fora da máquina local, `auto` no mock | `humana`: o Zeus só cria casos no Zephyr depois de `npm run temis -- aprovar <STORY>` |
+| `TEMIS_RIGOR` | `bloquear` fora da máquina local, `avisar` no mock | `bloquear`: critérios abaixo da nota mínima e cenários fora do formato impedem a gravação |
+| `TEMIS_NOTA_MINIMA` | `40` | Nota mínima dos critérios de aceite (0 a 100) |
+| `TEMIS_MAX_CASOS` | `25` | Máximo de casos novos de uma vez |
+| `TEMIS_PRAZOS` | `1=60;2=120;3=180;4=1200;5=300` | Prazo de cada etapa, em segundos |
+| `TEMIS_FATOR_LENTO` | `3` | Etapa lenta = acima da mediana das últimas 10 × este fator (precisa de 3 execuções) |
+| `TEMIS_TENTATIVAS` | `3` | Tentativas em erro passageiro, seguindo a política segura (ADR 0012) |
+| `TEMIS_PASTA` | `saida/temis` | Onde ficam `tempos.jsonl`, `incidentes.md` e os relatórios |
+| `TEMIS_SILENCIOSA` | `false` | `true` não mostra as novas tentativas no terminal (os eventos continuam) |
+
 ## Argos (monitoramento)
 
 | Variável | Padrão | Descrição |
