@@ -170,3 +170,14 @@ test('cenário já existente no Karate casa pelo nome, sem acento nem caixa', ()
   assert.equal(r[0].status, 'pass');
   assert.equal(r[0].duracao, 0.59);
 });
+
+test('sem conexão: o erro diz para onde tentou ir e lembra do mock', async () => {
+  const { criarCliente } = await import('../../src/core/http.js');
+  const req = criarCliente('Jira', 'http://127.0.0.1:59999', {}, carregarConfig({}), { tentativas: 1 });
+  await assert.rejects(req('/rest/api/2/issue/PROJ-1'), e => {
+    assert.match(e.message, /Jira: sem conexão com http:\/\/127\.0\.0\.1:59999 \(ECONNREFUSED\)/);
+    assert.match(e.message, /npm run mock/);
+    assert.ok(!e.message.includes('/rest/api'));
+    return true;
+  });
+});

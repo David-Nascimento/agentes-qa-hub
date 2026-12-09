@@ -2,6 +2,11 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.9.1] - 2026-12-08
+
+### Corrigido
+- Erro de conexão claro no lugar de "fetch failed": diz o endereço e o motivo (ex.: `ECONNREFUSED`) e, em `localhost`, lembra de abrir o `npm run mock`.
+
 ## [0.9.0] - 2026-12-08
 
 ### Adicionado

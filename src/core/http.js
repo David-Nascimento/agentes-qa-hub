@@ -53,7 +53,16 @@ export function criarCliente(nome, base, auth, cfg, { tentativas = 3, esperaMs =
         await sleep(esperaMs * i); // falha de rede: tenta de novo
       }
     }
-    const erro = new Error(mascarar(ultimoErro?.message || `${nome}: falha`, cfg));
+    // "fetch failed" não diz nada: mostra para onde tentou ir e por quê (sem caminho nem query, que podem ter dados)
+    let mensagem = ultimoErro?.message || `${nome}: falha`;
+    if (!ultimoErro?.status && /fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|timeout|aborted/i.test(`${mensagem} ${ultimoErro?.cause?.code || ''}`)) {
+      const origem = (() => { try { return new URL(url).origin; } catch { return base; } })();
+      const codigo = ultimoErro?.cause?.code || ultimoErro?.cause?.errors?.[0]?.code || ultimoErro?.cause?.message || ultimoErro?.name || 'sem resposta';
+      const local = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(origem);
+      mensagem = `${nome}: sem conexão com ${origem} (${codigo}).` +
+        (local ? ' O mock está rodando? Abra outro terminal com "npm run mock" e deixe aberto.' : ' Confira a URL no .env, a VPN e o proxy da empresa (docs/configuracao.md).');
+    }
+    const erro = new Error(mascarar(mensagem, cfg));
     erro.status = ultimoErro?.status;
     throw erro;
   }
