@@ -55,5 +55,7 @@ export function criarClienteGitHub(cfg) {
     return `job "${job.name}" falhou${passo ? ` no passo "${passo.name}"` : ''}${job.conclusion === 'timed_out' ? ' (tempo esgotado)' : ''}`;
   }
 
-  return { execucoes, branchPadrao, falhaDaExecucao };
+  // diagnóstico (só leitura): o dono do token
+  const eu = () => http('/user');
+  return { execucoes, branchPadrao, falhaDaExecucao, eu };
 }

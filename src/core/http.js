@@ -13,6 +13,17 @@ export function cabecalhoAuth({ auth = 'basic', user, token }) {
   return { Authorization: `Basic ${b64(`${user}:${token}`)}` };
 }
 
+// certificado | endereco | recusada | tempo | proxy | outra  (para o "o que fazer" certo; ADR 0019)
+export function tipoDeFalhaDeRede(codigo = '') {
+  const c = String(codigo).toUpperCase();
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|TLS|SSL|ALTNAME/.test(c)) return 'certificado';
+  if (/ENOTFOUND|EAI_AGAIN/.test(c)) return 'endereco';
+  if (/ECONNREFUSED/.test(c)) return 'recusada';
+  if (/ETIMEDOUT|TIMEOUT|ABORT|UND_ERR_CONNECT_TIMEOUT/.test(c)) return 'tempo';
+  if (/ECONNRESET|EPIPE|PROXY|407/.test(c)) return 'proxy';
+  return 'outra';
+}
+
 export function criarCliente(nome, base, auth, cfg, { tentativas, esperaMs = 500, idempotente = false } = {}) {
   const maximo = tentativas ?? cfg?.temis?.tentativas ?? 3;
   // a Têmis registra cada nova tentativa: no terminal e no painel
@@ -71,18 +82,32 @@ export function criarCliente(nome, base, auth, cfg, { tentativas, esperaMs = 500
       }
       if (raw) return res;
       const texto = await res.text();
-      return texto ? JSON.parse(texto) : null;
+      if (!texto) return null;
+      try { return JSON.parse(texto); } catch {
+        // HTML no lugar de JSON: quase sempre a página de login do SSO, um proxy ou a URL base errada
+        const origem = (() => { try { return new URL(url).origin; } catch { return base; } })();
+        const html = /^\s*</.test(texto);
+        throw Object.assign(new Error(mascarar(`${nome}: ${origem} respondeu ${html ? 'uma página HTML' : 'algo que não é JSON'} em ${method} (HTTP ${res.status})`, cfg)), {
+          categoria: 'acesso',
+          acao: `${html ? 'Provável página de login (SSO) ou de proxy: ' : ''}confira se a URL no .env é a base da API (sem /login, /secure ou /dashboard) e se o token está sendo aceito; abra ${origem} no navegador para ver o que aparece.`,
+        });
+      }
     }
     // "fetch failed" não diz nada: mostra para onde tentou ir e por quê (sem caminho nem query, que podem ter dados)
     let mensagem = ultimoErro?.message || `${nome}: falha`;
-    if (!ultimoErro?.status && /fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|timeout|aborted/i.test(`${mensagem} ${ultimoErro?.cause?.code || ''}`)) {
+    let rede = null;
+    if (!ultimoErro?.status && /fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|timeout|aborted|CERT|TLS/i.test(`${mensagem} ${ultimoErro?.cause?.code || ''}`)) {
       const origem = (() => { try { return new URL(url).origin; } catch { return base; } })();
       const codigo = ultimoErro?.cause?.code || ultimoErro?.cause?.errors?.[0]?.code || ultimoErro?.cause?.message || ultimoErro?.name || 'sem resposta';
-      mensagem = `${nome}: sem conexão com ${origem} (${codigo})`;
+      rede = tipoDeFalhaDeRede(codigo);
+      mensagem = rede === 'certificado'
+        ? `${nome}: certificado não confiável em ${origem} (${codigo})`
+        : `${nome}: sem conexão com ${origem} (${codigo})`;
     }
     const erro = new Error(mascarar(mensagem, cfg));
     erro.status = ultimoErro?.status;
     erro.rede = !ultimoErro?.status;
+    if (rede) erro.falhaRede = rede;
     erro.tentativas = ultimoErro?.tentativas;
     erro.escrita = !['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase());
     throw erro;

@@ -45,3 +45,9 @@ test('nenhum segredo no pacote', async () => {
     }
   }
 });
+
+test('perfis de ambiente (.env.empresa etc.) nunca vão para o Git; o exemplo vai', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const g = (await readFile('.gitignore', 'utf8')).split(/\r?\n/);
+  assert.ok(g.includes('.env') && g.includes('.env.*') && g.includes('!.env.example'));
+});

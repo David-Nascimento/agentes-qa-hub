@@ -2,7 +2,8 @@
 // Ponto de entrada: npm run <agente> -- <argumentos>
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { carregarConfig } from '../core/config.js';
+import { aplicarAmbiente, carregarConfig } from '../core/config.js';
+import { readFileSync } from 'node:fs';
 import { emitir } from '../core/eventos.js';
 import {
   avaliarCriterios,
@@ -19,7 +20,10 @@ import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
 import { executarFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
-import { aprovar, relatorioDoDia } from '../agentes/temis.js';
+import { aprovar, conexoesTexto, diagnosticarConexoes, relatorioDoDia } from '../agentes/temis.js';
+import { criarClienteJira } from '../integracoes/jira-zephyr.js';
+import { criarClienteJenkins } from '../integracoes/jenkins.js';
+import { criarClienteGitHub } from '../integracoes/github.js';
 import { criarMnemosine } from '../agentes/mnemosine.js';
 import { criarIris } from '../agentes/iris.js';
 import { lerFeature } from '../agentes/atena/feature.js';
@@ -46,6 +50,9 @@ Uso:
   npm run temis   -- aprovar <STORY>         aprova os cenários para o Zeus gravar no Zephyr
   npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
   npm run temis   -- incidentes              erros escalados pela Têmis
+  npm run temis   -- conexoes                testa Jira, Zephyr, Jenkins e GitHub e diz a causa de cada falha
+
+Qualquer comando aceita --ambiente <nome>: o .env.<nome> (ex.: .env.empresa) vale por cima do .env.
   npm run mnemosine -- erros                 erros já vistos: quantas vezes, em que casos e com que bug
   npm run mnemosine -- buscar "<ERRO>"       o mesmo erro na memória e bugs abertos parecidos no Jira
   npm run mnemosine -- ligar <CASO> <BUG>    liga um bug aos erros de um caso (só na memória local)
@@ -78,7 +85,16 @@ function separar(args) {
 }
 
 async function main() {
-  const [agente, ...args] = process.argv.slice(2);
+  // --ambiente empresa (ou AMBIENTE=empresa): o .env.empresa sobrescreve o .env só no que muda (ADR 0019)
+  const brutos = process.argv.slice(2);
+  const iAmb = brutos.indexOf('--ambiente');
+  const pedidoAmb = iAmb >= 0 ? brutos[iAmb + 1] : process.env.AMBIENTE;
+  if (iAmb >= 0) brutos.splice(iAmb, 2);
+  if (pedidoAmb) {
+    const a = aplicarAmbiente(pedidoAmb, { ler: arq => { try { return readFileSync(arq, 'utf8'); } catch { return null; } } });
+    console.error(`[Zeus] Ambiente ${a.ambiente}: ${a.arquivo} (${a.chaves.length} variável(is) por cima do .env)`);
+  }
+  const [agente, ...args] = brutos;
   const { params, resto, feature, junit, camadas } = separar(args);
   if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
   const cfg = carregarConfig();
@@ -219,6 +235,12 @@ async function main() {
         await mkdir(pasta, { recursive: true });
         await writeFile(join(pasta, `relatorio-${dia}.md`), r.texto);
         console.log(r.texto + `\nSalvo em ${join(pasta, `relatorio-${dia}.md`)}`);
+      } else if (acao === 'conexoes' || acao === 'conexões') {
+        // uma tentativa só e sem eventos: é um teste rápido, não um fluxo
+        const c = { ...cfg, temis: { ...cfg.temis, tentativas: 1, silenciosa: true, semEventos: true } };
+        const linhas = await diagnosticarConexoes(c, { jira: criarClienteJira(c), jenkins: criarClienteJenkins(c), github: cfg.github?.token ? criarClienteGitHub(c) : null });
+        console.log(conexoesTexto(linhas, cfg.ambiente));
+        if (linhas.some(l => !l.ok)) process.exitCode = 1;
       } else if (acao === 'incidentes') {
         console.log(await readFile(join(cfg.temis.pasta || join('saida', 'temis'), 'incidentes.md'), 'utf8').catch(() => 'Nenhum incidente escalado.'));
       } else console.log(AJUDA);
@@ -244,7 +266,7 @@ function descreverComando(agente, resto, cfg) {
     case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
     case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };
     case 'iris': return resto[0] === 'plano' ? { agente: 'Íris', acao: `planejar as camadas da ${resto[1] || '?'}` } : { agente: 'Íris', acao: `mostrar a cobertura da ${resto[0] || '?'}` };
-    case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia' }[resto[0]] || 'supervisionar' };
+    case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia', conexoes: 'testar as conexões' }[resto[0]] || 'supervisionar' };
     default: return { agente: 'Zeus', acao: `executar o fluxo da ${resto[0] || '?'}` };
   }
 }

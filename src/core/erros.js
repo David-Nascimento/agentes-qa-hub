@@ -19,13 +19,13 @@ const DICAS = {
 
 // detalhe útil que o servidor mandou ("Issue PROJ-999 não existe"), sem o caminho da requisição
 function detalheDoCorpo(msg) {
-  const corpo = (msg.match(/HTTP \d+ em [A-Z]+ \S+\s*(.*)$/) || [])[1] || '';
+  const corpo = (msg.match(/HTTP \d+ em [A-Z]+ \S+\s*([\s\S]*)$/) || [])[1] || '';
   if (!corpo) return '';
   try {
     const j = JSON.parse(corpo);
     return String(j.errorMessages?.[0] || j.message || Object.values(j.errors || {})[0] || '').trim();
   } catch {
-    return corpo.trim();
+    return /^\s*[{[]/.test(corpo) ? '' : corpo.replace(/\s+/g, ' ').trim(); // JSON cortado não ajuda
   }
 }
 
@@ -35,7 +35,7 @@ export function resumirErro(e) {
   if (status && (DICAS[status] || status >= 500)) {
     const sistema = (msg.match(/^([\wÀ-ú]+):/) || [])[1];
     const dica = DICAS[status] || 'o servidor respondeu com erro';
-    const detalhe = detalheDoCorpo(msg).slice(0, 120);
+    const detalhe = detalheDoCorpo(String(e?.message || '')).slice(0, 120);
     return `${sistema ? `${sistema}: ` : ''}${dica} (HTTP ${status})${detalhe ? ` · ${detalhe}` : ''}`;
   }
   return msg.length > 240 ? `${msg.slice(0, 237)}…` : msg;
@@ -103,8 +103,16 @@ export function orientar(e, { etapa, story, cfg = {} } = {}) {
     if (escrita) return { categoria: 'instabilidade', acao: `${sistema || 'O sistema'} falhou numa gravação, que não foi repetida para não duplicar: confira no sistema se ela aconteceu antes de rodar de novo.` };
     return { categoria: 'instabilidade', acao: `${sistema || 'O sistema'} está instável${tentativas > 1 ? ` (tentei ${tentativas} vezes)` : ''}: tente em alguns minutos; se continuar, acione o time responsável.` };
   }
+  const rede = base?.falhaRede || e?.falhaRede;
+  if (rede === 'certificado') return { categoria: 'acesso', acao: `O certificado de ${sistema || 'o sistema'} é de uma CA interna: no terminal, antes de rodar, $env:NODE_EXTRA_CA_CERTS="C:\\caminho\\ca-da-empresa.pem" (peça o .pem à infra). Nunca use NODE_TLS_REJECT_UNAUTHORIZED=0.` };
+  if (rede === 'endereco') return { categoria: 'configuracao', acao: `O endereço não existe para esta rede: confira o ${VAR_URL[sistema] || 'endereço'} no .env e se a VPN está ligada.` };
+  if (rede === 'tempo' || rede === 'proxy') {
+    if (!/\/\/(localhost|127\.0\.0\.1)/.test(msg)) return { categoria: 'instabilidade', acao: `Sem resposta de ${sistema || 'o sistema'}: na rede da empresa costuma ser o proxy. No terminal: $env:NODE_USE_ENV_PROXY="1" e $env:HTTPS_PROXY="http://proxy:porta" (Node 24+), com a VPN ligada.` };
+  }
   if (/sem conexão/.test(msg)) {
-    if (/\/\/(localhost|127\.0\.0\.1)/.test(msg)) return { categoria: 'instabilidade', acao: 'Suba o mock: deixe "npm run mock" aberto em outro terminal e rode de novo.' };
+    if (/\/\/(localhost|127\.0\.0\.1):8089\b/.test(msg)) return { categoria: 'instabilidade', acao: 'Suba o mock: deixe "npm run mock" aberto em outro terminal e rode de novo.' };
+    const local = msg.match(/\/\/(?:localhost|127\.0\.0\.1)(?::(\d+))?/);
+    if (local) return { categoria: 'instabilidade', acao: `Nada respondeu em localhost${local[1] ? `:${local[1]}` : ''}: ligue o ${sistema || 'serviço'} local ou confira a porta no ${VAR_URL[sistema] || 'endereço'} do .env (o mock usa a 8089).` };
     return { categoria: 'instabilidade', acao: `Confira o ${VAR_URL[sistema] || 'endereço'} no .env, a VPN e o proxy; se estiver tudo certo, o sistema pode estar fora.` };
   }
   return { categoria: 'fluxo', acao: 'Rode de novo com DEBUG=1 para ver os detalhes.' };

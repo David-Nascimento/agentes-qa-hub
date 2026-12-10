@@ -2,6 +2,12 @@
 
 Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `.env` nunca vai para o Git.
 
+Para outro ambiente (ex.: a empresa), crie `.env.<nome>` só com o que muda e rode com `--ambiente <nome>` ou `AMBIENTE=<nome>`. Os `.env.*` também ficam fora do Git. Veja [Outros ambientes](guias/ambientes.md).
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `AMBIENTE` | vazio | Perfil aplicado por cima do `.env` (`.env.<AMBIENTE>`); o `--ambiente` vence |
+
 ## Jira e Zephyr Scale
 
 | Variável | Obrigatória | Padrão | Descrição |
@@ -22,7 +28,9 @@ Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `
 | `JENKINS_URL` | sim | `http://localhost:8089` | URL do Jenkins |
 | `JENKINS_USER` | sim | — | Usuário |
 | `JENKINS_TOKEN` | sim | — | API token (recomendado) ou senha. Com senha, o crumb CSRF é obtido sozinho |
-| `JENKINS_JOB` | sim | — | Nome do job; em pasta, `pasta/job`. Descubra com `npm run hefesto -- jobs` |
+| `JENKINS_JOB` | sim | — | Job fixo (`pasta/job`), modelo com `{componente}` (`Projetos/{componente}/main`) ou `auto` (pasta com o nome do componente da story). Descubra os caminhos com `npm run hefesto -- jobs` ([guia](guias/ambientes.md#2-job-pelo-componente-da-story)) |
+| `JENKINS_BRANCH` | não | `main,master,develop` | Branch preferida quando o componente é multibranch |
+| `JENKINS_JOBS_COMPONENTES` | não | — | Exceções `componente=caminho/do/job`, separadas por `;` |
 | `JENKINS_PARAMS` | não | — | Parâmetros padrão do job, separados por `;`. Ex.: `AMBIENTE=des;TAGS=@smoke` |
 | `BUILD_TIMEOUT_S` | não | `900` | Tempo máximo esperando fila e build |
 | `POLL_MS` | não | `2000` | Intervalo entre consultas ao Jenkins |

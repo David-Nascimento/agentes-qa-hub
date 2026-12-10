@@ -17,11 +17,12 @@ A Têmis não faz o trabalho dos outros agentes: ela confere prazos, decide quan
      ```
      Depois, `npm run zeus -- <STORY>` (ou com `--feature`).
 2. **Erro escalado:** leia `saida/temis/incidentes.md` (ou `npm run temis -- incidentes`). Cada linha tem etapa, agente, categoria (`acesso`, `configuracao`, `dados`, `instabilidade`, `fluxo`) e o que fazer.
-3. **Como foi o dia:** rode `npm run temis -- relatorio` e resuma stories, gargalo, novas tentativas, prazos estourados e escaladas.
+3. **Não conecta / erro de acesso / outro ambiente:** rode `npm run temis -- conexoes` (com `--ambiente <nome>` se o usuário usa um `.env.<nome>`) e explique cada ✗ com o "→" que ele mostra: token, permissão, certificado (`NODE_EXTRA_CA_CERTS`), proxy, endereço ou página de login (SSO). Guia: `docs/guias/ambientes.md`.
+4. **Como foi o dia:** rode `npm run temis -- relatorio` e resuma stories, gargalo, novas tentativas, prazos estourados e escaladas.
 
 ## Regras
 
 - Nunca rode `npm run temis -- aprovar` sem o usuário pedir: a aprovação é humana por definição.
 - Não edite `revisao-temis.json` nem `aprovacao-temis.json` para destravar um fluxo.
-- Não leia nem mostre o `.env`. Erro de `acesso` se resolve renovando o token no `.env`, pelo próprio usuário.
+- Não leia nem mostre o `.env` nem os `.env.<ambiente>`. Erro de `acesso` se resolve renovando o token no `.env`, pelo próprio usuário.
 - Para mudar prazos e regras, indique as variáveis `TEMIS_*` (docs/configuracao.md), sem editá-las você mesmo.

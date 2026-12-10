@@ -133,20 +133,26 @@ export function criarClienteJenkins(cfg, log = () => {}) {
   }
 
   // Lista os jobs (entra nas pastas até 3 níveis), com o nome no formato que o JENKINS_JOB espera: pasta/job
+  // Todos os jobs, em pastas de qualquer profundidade (até 8 níveis): pasta → componente → branch.
+  // Pasta (Folder, Organização, Multibranch) é o que tem "jobs"; o resto é job que roda.
   async function listarJobs() {
-    const arvore = 'jobs[name,_class,jobs[name,_class,jobs[name,_class]]]';
-    const d = await jenkins(`/api/json?tree=${encodeURIComponent(arvore)}`);
+    let arvore = 'name,_class';
+    for (let i = 0; i < 8; i++) arvore = `name,_class,jobs[${arvore}]`;
+    const d = await jenkins(`/api/json?tree=${encodeURIComponent(`jobs[${arvore}]`)}`);
     const saida = [];
     const andar = (jobs = [], prefixo = '') => {
       for (const j of jobs) {
         const nome = prefixo + j.name;
-        if (j.jobs) andar(j.jobs, nome + '/');
+        if (Array.isArray(j.jobs)) andar(j.jobs, nome + '/');
         else saida.push({ job: nome, tipo: (j._class || '').split('.').pop() });
       }
     };
     andar(d.jobs);
     return saida;
   }
+
+  // Diagnóstico (só leitura): quem o Jenkins acha que você é
+  const eu = () => jenkins('/whoAmI/api/json');
 
   // Últimos builds de um job, do mais novo para o mais antigo (só leitura, usado pelo Argos)
   async function ultimosBuilds(job, n = 10) {
@@ -177,5 +183,5 @@ export function criarClienteJenkins(cfg, log = () => {}) {
     return mascarar(fim, cfg);
   }
 
-  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs, ultimosBuilds, finalDoLog };
+  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs, ultimosBuilds, finalDoLog, eu };
 }

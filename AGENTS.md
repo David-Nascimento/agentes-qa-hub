@@ -24,7 +24,7 @@ Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). A
 
 ## Regras
 
-- Nunca escreva tokens em código, testes, skills, rules ou logs: só no `.env` (fora do Git). Valores de teste são fictícios.
+- Nunca escreva tokens em código, testes, skills, rules ou logs: só no `.env` e nos perfis `.env.<ambiente>` (fora do Git; ADR 0019). Valores de teste são fictícios.
 - Contra Jira/Jenkins reais, rode primeiro com `DRY_RUN=true`.
 - Nada da story vai para a IA sem passar por `mascararDados`. A IA fica desligada por padrão (`IA_PROVIDER` vazio).
 - Toda mudança passa em `npm test` e `npm run check`.

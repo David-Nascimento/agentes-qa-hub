@@ -5,8 +5,44 @@ const url = v => (v || '').replace(/\/$/, '');
 const lista = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
 
+// ---------------------------------------------------------------- ambientes (ADR 0019)
+// O .env é a base; .env.<ambiente> (ex.: .env.empresa, .env.local) sobrescreve só o que muda naquele ambiente.
+// Escolha com --ambiente empresa ou AMBIENTE=empresa. Puro: quem lê o arquivo é a CLI.
+export function lerArquivoEnv(texto = '') {
+  const vars = {};
+  for (const bruta of String(texto).replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const m = bruta.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!m) continue;
+    let v = m[2].trim();
+    if (/^(['"]).*\1$/.test(v)) v = v.slice(1, -1);
+    else v = v.replace(/\s+#.*$/, '');
+    vars[m[1]] = v;
+  }
+  return vars;
+}
+
+export const nomeDoAmbiente = n => String(n || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+
+// aplica .env.<ambiente> por cima do ambiente atual; devolve as chaves trocadas (nunca os valores)
+export function aplicarAmbiente(nome, { env: alvo = env, ler }) {
+  const amb = nomeDoAmbiente(nome);
+  if (!amb) return { ambiente: '', arquivo: null, chaves: [] };
+  const arquivo = `.env.${amb}`;
+  const texto = ler(arquivo);
+  if (texto == null) {
+    throw Object.assign(new Error(`o ambiente "${amb}" não tem arquivo ${arquivo}`), {
+      categoria: 'configuracao',
+      acao: `Crie ${arquivo} na pasta do projeto só com as variáveis que mudam nesse ambiente (veja docs/guias/ambientes.md), ou rode sem --ambiente.`,
+    });
+  }
+  const vars = lerArquivoEnv(texto);
+  Object.assign(alvo, vars, { AMBIENTE: amb });
+  return { ambiente: amb, arquivo, chaves: Object.keys(vars) };
+}
+
 export function carregarConfig(e = env) {
   const cfg = {
+    ambiente: nomeDoAmbiente(e.AMBIENTE),
     jira: {
       url: url(e.JIRA_URL) || 'http://localhost:8089',
       auth: e.JIRA_AUTH === 'basic' ? 'basic' : 'bearer',
@@ -24,7 +60,12 @@ export function carregarConfig(e = env) {
       url: url(e.JENKINS_URL) || 'http://localhost:8089',
       user: e.JENKINS_USER || '',
       token: e.JENKINS_TOKEN || '',
-      job: e.JENKINS_JOB || '',
+      // um job fixo, um modelo com {componente} (ex.: Projetos/{componente}/main) ou "auto" (procura pelo componente da story)
+      job: (e.JENKINS_JOB || '').trim(),
+      // exceções do componente → job: auten=Projetos/auten/main;gacc-gcli=Projetos/gacc/gcli
+      jobsComponentes: lerParams(e.JENKINS_JOBS_COMPONENTES),
+      // branch preferida quando o componente é multibranch (a primeira que existir)
+      branches: lista(e.JENKINS_BRANCH).length ? lista(e.JENKINS_BRANCH) : ['main', 'master', 'develop'],
       // Parâmetros padrão do job, ex.: AMBIENTE=des;TAGS=@smoke;THREADS=2 (o --param da linha de comando vence)
       params: lerParams(e.JENKINS_PARAMS),
     },

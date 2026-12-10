@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.17.1](https://img.shields.io/badge/vers%C3%A3o-0.17.1-4C9A2A)
+![Versão 0.18.0](https://img.shields.io/badge/vers%C3%A3o-0.18.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -31,7 +31,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 152 testes
+npm test                      # 168 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -78,6 +78,10 @@ Com as camadas declaradas (`EXECUTOR_API`, `EXECUTOR_WEB`, `EXECUTOR_APP`), a **
 | ![Triagem](docs/img/triagem.png) | ![Cobertura](docs/img/cobertura.png) |
 
 [Executores](docs/guias/executores.md) · [Íris: camadas](docs/guias/iris.md) · [Mnemósine: memória e triagem](docs/guias/mnemosine.md).
+
+## Outros ambientes: sua máquina e a empresa
+
+O mesmo projeto roda no mock, num Jenkins local e no ambiente da empresa sem reescrever o `.env`: um `.env.empresa` com só o que muda, usado com `--ambiente empresa`. No Jenkins organizado por componente (`Projetos/auten/main`, `Projetos/gacc-gcli/main`), `JENKINS_JOB=auto` faz cada story rodar o job do seu componente no Jira. E `npm run temis -- conexoes` testa Jira, Zephyr, Jenkins e GitHub e diz a causa de cada falha: token, permissão, certificado interno, proxy, endereço ou página de login. [Guia de ambientes](docs/guias/ambientes.md).
 
 ## Têmis: supervisão e revisão antes de gravar
 
@@ -194,14 +198,14 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (18 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (19 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (152 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (168 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |

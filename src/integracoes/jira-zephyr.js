@@ -15,6 +15,9 @@ export function criarClienteJira(cfg) {
   const http = criarCliente('Jira', cfg.jira.url, cfg.jira, cfg);
   const api = cfg.zephyr.api;
   return {
+    // diagnóstico (só leitura): o usuário dono do token e um GET no Zephyr
+    eu: () => http('/rest/api/2/myself'),
+    zephyrOk: ciclo => http(ciclo ? `${api}/testrun/${encodeURIComponent(ciclo)}/testresults` : `${api}/testcase/search?query=${encodeURIComponent(`projectKey = "${cfg.jira.project}"`)}&maxResults=1`),
     lerIssue: (key, extras = []) =>
       http(`/rest/api/2/issue/${encodeURIComponent(key)}?fields=${['summary', 'description', 'issuetype', 'status', ...extras].join(',')}`),
     // todos os campos com o nome de exibição de cada um (para descobrir o id de um campo próprio)

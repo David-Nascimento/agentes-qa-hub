@@ -22,3 +22,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0016](0016-iris-cobertura-por-camada.md) | Íris: a mesma story em API, web e app, com cobertura por camada | Aceito |
 | [0017](0017-mnemosine-memoria-de-erros.md) | Mnemósine: memória de erros e busca de bug já aberto | Aceito |
 | [0018](0018-iris-escolhe-as-camadas.md) | Íris escolhe as camadas de cada story pelos sinais dela | Aceito |
+| [0019](0019-adaptacao-a-outros-ambientes.md) | Adaptação a outros ambientes: perfis de .env, job pelo componente, casamento tolerante e diagnóstico de conexão | Aceito |

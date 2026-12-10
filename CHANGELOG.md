@@ -2,6 +2,23 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.18.0] - 2026-12-10
+
+Adaptação a outros ambientes, a partir da primeira rodada na empresa (ADR 0019, [guia](docs/guias/ambientes.md)).
+
+### Adicionado
+- **Perfis de ambiente:** `.env.<nome>` por cima do `.env`, com `--ambiente <nome>` em qualquer comando ou `AMBIENTE=<nome>`. Os `.env.*` ficam fora do Git.
+- **Job pelo componente da story:** `JENKINS_JOB=Projetos/{componente}/main` ou `JENKINS_JOB=auto`, que procura a pasta do componente em qualquer profundidade. Multibranch usa `JENKINS_BRANCH`; exceções em `JENKINS_JOBS_COMPONENTES`. Uma story com `auten` e `gacc-gcli` roda os dois jobs e soma o resultado; sem componente, para antes de disparar.
+- **`npm run temis -- conexoes`:** um GET em Jira, Zephyr, Jenkins (usuário e lista de jobs) e GitHub, com a causa e o que fazer, sem tokens.
+- `resumo.md` lista os testes do relatório que não casaram com nenhum cenário.
+
+### Corrigido
+- Jobs do Jenkins em pastas com mais de três níveis (pasta → componente → branch) não apareciam ou apareciam como job.
+- Casamento dos resultados: chave do caso em qualquer caixa e com `_` (sem casar `T1` com `T10`); nomes do Karate (`[1.1:7] Nome`), `Cenário:`, outlines (`[2]`), Playwright (`>`), Cypress (`--`) e pytest (`::`).
+- Certificado de CA interna aparecia como "sem conexão"; agora diz para usar `NODE_EXTRA_CA_CERTS`. Tempo esgotado fora da máquina aponta o proxy; endereço inexistente aponta URL/VPN.
+- Página de login (SSO) no lugar de JSON virava erro de leitura; agora é erro de acesso explicado.
+- Serviço local fora do ar só manda "subir o mock" na porta do mock (8089).
+
 ## [0.17.1] - 2026-12-09
 
 ### Adicionado

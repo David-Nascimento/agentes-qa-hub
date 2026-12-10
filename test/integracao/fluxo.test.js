@@ -172,17 +172,19 @@ test('cenário já existente no Karate casa pelo nome, sem acento nem caixa', ()
   assert.equal(r[0].duracao, 0.59);
 });
 
-test('sem conexão: o erro diz para onde tentou ir; a orientação lembra do mock', async () => {
+test('sem conexão: o erro diz para onde tentou ir; localhost pede o serviço local (8089 lembra do mock)', async () => {
   const { criarCliente } = await import('../../src/core/http.js');
   const { orientar } = await import('../../src/core/erros.js');
   const req = criarCliente('Jira', 'http://127.0.0.1:59999', {}, carregarConfig({}), { tentativas: 1 });
   await assert.rejects(req('/rest/api/2/issue/PROJ-1'), e => {
     assert.match(e.message, /Jira: sem conexão com http:\/\/127\.0\.0\.1:59999 \(ECONNREFUSED\)/);
-    assert.match(orientar(e).acao, /npm run mock/);
+    assert.match(orientar(e).acao, /Nada respondeu em localhost:59999: ligue o Jira local ou confira a porta no JIRA_URL/);
     assert.equal(orientar(e).categoria, 'instabilidade');
     assert.ok(!e.message.includes('/rest/api'));
     return true;
   });
+  const { orientar: o } = await import('../../src/core/erros.js');
+  assert.match(o(Object.assign(new Error('Jira: sem conexão com http://localhost:8089 (ECONNREFUSED)'), { falhaRede: 'recusada' })).acao, /npm run mock/);
 });
 
 test('erro no fluxo diz só a etapa que falhou e o agente', async () => {

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { userInfo } from 'node:os';
 import { emitir } from '../core/eventos.js';
 import { logger } from '../core/log.js';
-import { erroCom, orientar } from '../core/erros.js';
+import { erroCom, orientar, resumirErro } from '../core/erros.js';
 import { ehLocal } from '../core/config.js';
 
 export const NOMES_ETAPA = { 1: 'ler a story', 2: 'critérios e cenários', 3: 'casos no Zephyr', 4: 'build no Jenkins', 5: 'gravar resultados' };
@@ -337,4 +337,46 @@ export function relatorioDoDia(eventos, dia, { offsetMin } = {}) {
   if (lista.length) linhas.push('', '| Story | Situação |', '| --- | --- |', ...lista.map(s => `| ${s.story} | ${s.status} |`));
   if (medias.length) linhas.push('', '| Etapa | Tempo médio |', '| --- | --- |', ...medias.sort((a, b) => a.n - b.n).map(m => `| ${m.n}/5 ${NOMES_ETAPA[m.n]} | ${formatarSegundos(m.s)} |`));
   return { texto: linhas.join('\n') + '\n', stories: lista, gargalo, ...cont };
+}
+
+// ------------------------------------------------------------------ conexões (ADR 0019)
+// npm run temis -- conexoes: um GET em cada sistema configurado, só leitura, com a causa e o que fazer.
+// Os clientes vêm injetados (as integrações fazem o HTTP); nenhum valor de token aparece na saída.
+export async function diagnosticarConexoes(cfg, { jira, jenkins, github } = {}) {
+  const linhas = [];
+  async function testar(sistema, endereco, fn, descrever) {
+    const t0 = Date.now();
+    try {
+      const r = await fn();
+      linhas.push({ sistema, endereco, ok: true, detalhe: descrever(r), ms: Date.now() - t0 });
+    } catch (e) {
+      const { acao } = orientar(e, { cfg });
+      linhas.push({ sistema, endereco, ok: false, detalhe: resumirErro(e), acao, ms: Date.now() - t0 });
+    }
+  }
+  if (jira) {
+    await testar('Jira', cfg.jira.url, () => jira.eu(), u => `token aceito: ${u?.displayName || u?.name || 'usuário'} (${cfg.jira.auth})`);
+    await testar('Zephyr', `${cfg.jira.url}${cfg.zephyr.api}`, () => jira.zephyrOk(cfg.zephyr.cycle),
+      () => (cfg.zephyr.cycle ? `ciclo ${cfg.zephyr.cycle} acessível` : `API acessível (projeto ${cfg.jira.project})`));
+  }
+  if (jenkins) {
+    await testar('Jenkins', cfg.jenkins.url, () => jenkins.eu(), u => (u?.anonymous || u?.authenticated === false ? 'respondeu, mas como ANÔNIMO: confira JENKINS_USER e JENKINS_TOKEN' : `token aceito: ${u?.name || 'usuário'}`));
+    await testar('Jenkins · jobs', cfg.jenkins.url, () => jenkins.listarJobs(), j => `${j.length} job(s) visível(is)${cfg.jenkins.job ? ` · JENKINS_JOB=${cfg.jenkins.job}` : ''}`);
+  }
+  if (github && cfg.github?.token) await testar('GitHub', cfg.github.api, () => github.eu(), u => `token aceito: ${u?.login || 'usuário'}`);
+  // anônimo no Jenkins conta como problema
+  for (const l of linhas) if (l.ok && /ANÔNIMO/.test(l.detalhe)) Object.assign(l, { ok: false, acao: 'Gere um API token no seu usuário do Jenkins (Seu nome → Configurar/Security → API Token) e ponha em JENKINS_USER e JENKINS_TOKEN.' });
+  return linhas;
+}
+
+export function conexoesTexto(linhas, ambiente = '') {
+  const out = [`Conexões${ambiente ? ` · ambiente ${ambiente}` : ''} (só leitura)`, ''];
+  for (const l of linhas) {
+    out.push(`${l.ok ? '✓' : '✗'} ${l.sistema.padEnd(15)} ${l.endereco}`);
+    out.push(`  ${l.detalhe}${l.ms != null ? ` · ${l.ms} ms` : ''}`);
+    if (!l.ok && l.acao) out.push(`  → ${l.acao}`);
+  }
+  const falhas = linhas.filter(l => !l.ok).length;
+  out.push('', falhas ? `${falhas} de ${linhas.length} com problema.` : `Tudo certo: ${linhas.length} conexão(ões).`);
+  return out.join('\n');
 }

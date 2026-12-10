@@ -171,6 +171,59 @@ export function planoMarkdown(plano) {
   return linhas.join('\n') + '\n';
 }
 
+// ---------------------------------------------------------------- job pelo componente (ADR 0019)
+// JENKINS_JOB pode ser fixo, um modelo com {componente} (Projetos/{componente}/main) ou "auto":
+// a Íris procura no Jenkins o job cujo caminho tem uma pasta com o nome do componente da story.
+// Componente multibranch: vale a primeira branch de JENKINS_BRANCH (padrão main, master, develop).
+// JENKINS_JOBS_COMPONENTES dá as exceções. Story com dois componentes roda os dois jobs.
+export const jobDinamico = job => /\{componente\}/i.test(job || '') || String(job || '').trim().toLowerCase() === 'auto';
+export const slugDoComponente = c => normalizar(c).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+export function resolverJobs(modelo, story = {}, { jobs = null, mapa = {}, branches = ['main', 'master', 'develop'] } = {}) {
+  const componentes = [...new Set((story.componentes || []).filter(Boolean))];
+  if (!componentes.length) {
+    return { erro: `a story ${story.key || ''} não tem componente no Jira, e o JENKINS_JOB (${modelo}) depende dele`.replace('  ', ' '),
+      acao: 'marque o componente na story, ou rode com um job fixo: JENKINS_JOB=<caminho> (npm run hefesto -- jobs lista os caminhos)' };
+  }
+  const existentes = jobs ? jobs.map(j => j.job) : null;
+  const achar = caminho => existentes?.find(j => normalizar(j) === normalizar(caminho));
+  const itens = [];
+  const faltas = [];
+  for (const comp of componentes) {
+    const slug = slugDoComponente(comp);
+    // 1. exceção declarada
+    const chave = Object.keys(mapa).find(k => slugDoComponente(k) === slug);
+    if (chave) { itens.push({ componente: comp, job: mapa[chave], motivo: `JENKINS_JOBS_COMPONENTES (${chave})` }); continue; }
+    // 2. modelo com {componente}: tenta o nome como está e o nome em minúsculas com hífens
+    if (/\{componente\}/i.test(modelo)) {
+      const candidatos = [...new Set([comp, slug, comp.toLowerCase()])].map(c => modelo.replace(/\{componente\}/gi, c));
+      if (!existentes) { itens.push({ componente: comp, job: candidatos[0], motivo: `modelo ${modelo}` }); continue; }
+      const job = candidatos.map(achar).find(Boolean);
+      if (job) itens.push({ componente: comp, job, motivo: `modelo ${modelo}` });
+      else faltas.push(`${comp}: ${candidatos[candidatos.length > 1 ? 1 : 0]} não existe no Jenkins`);
+      continue;
+    }
+    // 3. auto: uma pasta do caminho com o nome do componente
+    if (!existentes) { faltas.push(`${comp}: sem a lista de jobs do Jenkins para procurar`); continue; }
+    const comPasta = existentes.filter(j => j.split('/').some(seg => slugDoComponente(seg) === slug));
+    let escolhidos = comPasta;
+    if (escolhidos.length > 1) {
+      // multibranch: a branch preferida, na ordem de JENKINS_BRANCH
+      const ramo = j => j.split('/').pop();
+      const pref = branches.find(b => escolhidos.some(j => normalizar(ramo(j)) === normalizar(b)));
+      if (pref) escolhidos = escolhidos.filter(j => normalizar(ramo(j)) === normalizar(pref));
+    }
+    if (escolhidos.length === 1) itens.push({ componente: comp, job: escolhidos[0], motivo: comPasta.length > 1 ? `pasta ${slug}, branch ${escolhidos[0].split('/').pop()}` : `pasta ${slug}` });
+    else if (!escolhidos.length) faltas.push(`${comp}: nenhum job do Jenkins tem uma pasta "${slug}"`);
+    else faltas.push(`${comp}: ${escolhidos.length} jobs possíveis (${escolhidos.slice(0, 4).join(', ')}${escolhidos.length > 4 ? '…' : ''})`);
+  }
+  if (faltas.length) {
+    return { itens, erro: `não achei o job de ${faltas.length > 1 ? 'alguns componentes' : 'um componente'}: ${faltas.join('; ')}`,
+      acao: 'confira o nome do componente no Jira e as pastas do Jenkins (npm run hefesto -- jobs); para nomes diferentes, use JENKINS_JOBS_COMPONENTES=componente=caminho/do/job; para várias branches, JENKINS_BRANCH' };
+  }
+  return { itens };
+}
+
 // ---------------------------------------------------------------- o agente
 export function criarIris(cfg) {
   const log = logger('Íris', cfg);

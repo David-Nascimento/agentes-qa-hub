@@ -124,5 +124,37 @@
       }
     },
     "description": "Bug já corrigido."
+  },
+  "PROJ-106": {
+    "summary": "Login unificado entre autenticação e GACC",
+    "issuetype": {
+      "name": "Story"
+    },
+    "status": {
+      "name": "Em desenvolvimento"
+    },
+    "description": [
+      "Como cliente, quero entrar com e-mail e senha para acessar minha conta.",
+      "",
+      "h3. Critérios de aceite",
+      "* Dado um usuário cadastrado, quando informar e-mail e senha válidos, então deve acessar a página inicial",
+      "* Dado um usuário cadastrado, quando informar a senha errada, então deve ver a mensagem \"E-mail ou senha inválidos\"",
+      "* Dado um usuário que errou a senha 3 vezes, quando tentar de novo, então a conta deve ficar bloqueada por 15 minutos e deve receber um e-mail de aviso",
+      "* Dado um e-mail em formato inválido, quando tentar entrar, então o botão Entrar fica desabilitado",
+      "",
+      "h3. Fora do escopo",
+      "Login social."
+    ],
+    "components": [
+      {
+        "name": "Auten"
+      },
+      {
+        "name": "GACC GCLI"
+      }
+    ],
+    "labels": [
+      "login"
+    ]
   }
 }

@@ -1,3 +1,6 @@
 .env
+# perfis de ambiente (.env.empresa, .env.local…) têm tokens: nunca vão para o Git
+.env.*
+!.env.example
 saida/
 node_modules/

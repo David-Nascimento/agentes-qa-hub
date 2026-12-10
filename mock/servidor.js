@@ -253,6 +253,9 @@ export function criarMock({
       estado.casos.push({ key, ...b });
       return json(res, 201, { key });
     }
+    // diagnóstico (temis conexoes): dono do token e uma busca de casos
+    if (p === '/rest/api/2/myself' && req.method === 'GET') return json(res, 200, { name: 'qa.mock', displayName: 'QA do mock', active: true });
+    if (p === '/rest/atm/1.0/testcase/search' && req.method === 'GET') return json(res, 200, []);
     m = p.match(/^\/rest\/atm\/1\.0\/testcase\/([^/]+)$/);
     if (m && req.method === 'GET') {
       const caso = estado.casos.find(c => c.key === decodeURIComponent(m[1]));
@@ -287,13 +290,27 @@ export function criarMock({
       const fixos = ['karate-api-framework', 'qa/ruby-e2e'];
       // os jobs que já têm build também aparecem (um job criado depois entra na lista, como no Jenkins)
       const comBuild = [...new Set(estado.builds.map(b => b.job))].filter(j => !fixos.includes(j) && !j.includes('/'));
+      const pasta = 'com.cloudbees.hudson.plugins.folder.Folder';
+      const multi = 'org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject';
+      const ramos = (...n) => n.map(name => ({ name, _class: pipe }));
       return json(res, 200, {
         jobs: [
           { name: 'karate-api-framework', _class: pipe },
           ...comBuild.map(name => ({ name, _class: pipe })),
-          { name: 'qa', _class: 'com.cloudbees.hudson.plugins.folder.Folder', jobs: [{ name: 'ruby-e2e', _class: pipe }] },
+          { name: 'qa', _class: pasta, jobs: [{ name: 'ruby-e2e', _class: pipe }] },
+          // como na empresa: uma pasta de projetos com um componente por pasta, multibranch, e um bem fundo
+          {
+            name: 'Projetos', _class: pasta, jobs: [
+              { name: 'auten', _class: multi, jobs: ramos('develop', 'main') },
+              { name: 'gacc-gcli', _class: multi, jobs: ramos('main') },
+              { name: 'portal', _class: pasta, jobs: [{ name: 'web', _class: pasta, jobs: [{ name: 'e2e', _class: multi, jobs: ramos('main', 'release-1.2') }] }] },
+            ],
+          },
         ],
       });
+    }
+    if (p === '/whoAmI/api/json') {
+      return json(res, 200, { name: req.headers.authorization ? 'qa.mock' : 'anonymous', authenticated: !!req.headers.authorization, anonymous: !req.headers.authorization });
     }
     if (p === '/crumbIssuer/api/json') {
       return json(res, 200, { crumbRequestField: 'Jenkins-Crumb', crumb: 'crumb-123' }, { 'Set-Cookie': 'JSESSIONID.mock=sessao1; Path=/' });

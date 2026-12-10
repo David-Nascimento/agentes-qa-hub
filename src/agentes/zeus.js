@@ -18,7 +18,7 @@ import {
 import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from './hermes.js';
 import { cfgDaCamada, criarHefesto, descreverExecutor } from './hefesto.js';
-import { coberturaMarkdown, criarIris, planoMarkdown } from './iris.js';
+import { coberturaMarkdown, criarIris, jobDinamico, planoMarkdown, resolverJobs, slugDoComponente } from './iris.js';
 import { criarMnemosine, frase, triagemMarkdown, ROTULO } from './mnemosine.js';
 import { logger } from '../core/log.js';
 import { emitir } from '../core/eventos.js';
@@ -37,14 +37,30 @@ const normalizar = s =>
 
 // Casa cada cenário com o resultado: pela chave no nome do teste (PROJ-T12…), pelo nome igual
 // ou pelo nome no fim do título (Playwright e Cypress põem o describe antes: "Login › PROJ-T12 …").
+// Formas do nome de um teste no relatório, para casar com o nome do cenário (ADR 0019):
+// Karate "[1.1:7] Nome", "Cenário: Nome", outline "Nome [2]" / "#2" / "(example 2)",
+// Playwright "arquivo > describe > Nome", Cypress "Feature -- Nome", pytest "arquivo::test_nome_do_teste".
+export function variantesDoTeste(nome) {
+  let n = String(nome || '').trim();
+  n = n.replace(/^\[[\d.:]+\]\s*/, '');
+  n = n.replace(/^(esquema do cen[aá]rio|cen[aá]rio|scenario outline|scenario)\s*:\s*/i, '');
+  n = n.replace(/\s*(\[\d+\]|#\d+|\((example|exemplo) \d+\))\s*$/i, '');
+  const ultimo = n.split(/\s+(?:>|›|--)\s+|::/).pop().trim();
+  const py = ultimo.replace(/^test_?/i, '').replace(/_/g, ' ');
+  return [...new Set([n, ultimo, py].map(normalizar).filter(Boolean))];
+}
+
+// casa cada cenário com um teste do relatório: chave no nome/classe (qualquer caixa) > nome igual > nome no fim
 export function casarResultados(cenarios, chaves, casosJenkins, onde = 'Jenkins') {
+  const formas = casosJenkins.map(r => variantesDoTeste(r.nome));
   return cenarios.map(c => {
     const chave = chaves[c.id];
     const alvo = normalizar(c.nome);
+    const reChave = chave ? new RegExp(`(^|[^A-Za-z0-9])${chave.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^0-9])`, 'i') : null;
     const achado =
-      casosJenkins.find(r => chave && new RegExp(`\\b${chave.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(`${r.nome} ${r.classe || ''} ${r.nome.replace(/_/g, '-')}`)) ||
-      casosJenkins.find(r => normalizar(r.nome) === alvo) ||
-      casosJenkins.find(r => alvo.length > 8 && normalizar(r.nome).endsWith(alvo));
+      casosJenkins.find(r => reChave && reChave.test(`${r.nome} ${r.classe || ''} ${r.nome.replace(/_/g, '-')} ${(r.classe || '').replace(/_/g, '-')}`)) ||
+      casosJenkins.find((r, i) => formas[i].includes(alvo)) ||
+      casosJenkins.find((r, i) => alvo.length > 8 && formas[i].some(f => f.endsWith(alvo)));
     return {
       cenario: c.id,
       tipo: c.tipo || 'positivo',
@@ -76,6 +92,11 @@ export function resumoMarkdown(r) {
     '| --- | --- | --- | --- | --- |',
     ...r.resultados.map(x => `| ${x.chave || '—'} | ${x.nome} | ${x.tipo || 'positivo'} | ${icone[x.status] || ''} ${x.status} | ${x.duracao.toFixed(2)}s |`),
   ];
+  if (r.testesSemCenario?.length) {
+    linhas.push('', `## Testes do relatório que não casaram com nenhum cenário (${r.testesSemCenario.length})`, '',
+      'Cenário sem resultado costuma ser nome diferente entre o `.feature` e o teste. Ponha a chave do caso (ex.: PROJ-T123) no nome do teste ou deixe os nomes iguais.', '',
+      ...r.testesSemCenario.slice(0, 15).map(n => `- ${n}`));
+  }
   const falhas = r.resultados.filter(x => x.erro);
   if (falhas.length) linhas.push('', '## Falhas', ...falhas.map(x => `- **${x.chave || x.cenario}**${x.triagem ? ` (${ROTULO[x.triagem.tipo]})` : ''}: ${x.erro}`));
   if (r.plano) linhas.push(planoMarkdown(r.plano));
@@ -207,13 +228,45 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
 
   // etapa 4: uma camada (EXECUTOR) ou várias (CAMADAS ou EXECUTOR_<C>), cada uma no seu executor.
   // Com várias, a Íris escolhe antes quais rodam para esta story (ADR 0018).
-  const multi = (cfg.camadas || []).length > 0;
-  const plano = multi ? criarIris(cfg).planejar(story, gerado.cenarios, pedidoCamadas) : null;
-  const camadas = multi ? cfg.camadas.filter(c => plano.escolhidas.some(x => x.nome === c.nome)) : [null];
+  const comCamadas = (cfg.camadas || []).length > 0;
+  let plano = comCamadas ? criarIris(cfg).planejar(story, gerado.cenarios, pedidoCamadas) : null;
+  let camadas = comCamadas ? cfg.camadas.filter(c => plano.escolhidas.some(x => x.nome === c.nome)) : [null];
+  // JENKINS_JOB com {componente} ou "auto": cada componente da story roda o seu job (ADR 0019)
+  camadas = await expandirPorComponente(camadas);
+  const multi = comCamadas || camadas.length > 1;
+  if (multi && !plano) {
+    plano = { origem: 'componentes', escolhidas: camadas.map(c => ({ nome: c.nome, motivos: [`componente ${c.componente} → ${c.jenkinsJob} (${c.motivoJob})`] })), puladas: [], desconhecidas: [] };
+    emitir(cfg, { agente: 'Íris', tipo: 'plano', story: storyKey, origem: 'componentes', escolhidas: plano.escolhidas.map(c => ({ nome: c.nome, motivo: c.motivos[0] })), puladas: [] });
+  }
+  async function expandirPorComponente(lista) {
+    const logIris = logger('Íris', cfg);
+    const precisa = lista.filter(c => (c ? c.tipo : cfg.executor?.tipo || 'jenkins') === 'jenkins' && jobDinamico(c ? c.jenkinsJob : cfg.jenkins.job));
+    if (!precisa.length) return lista;
+    Object.assign(atual, { n: 4, agente: 'Íris', acao: 'achar o job do Jenkins de cada componente da story' });
+    let jobs = null;
+    try { jobs = await hefesto.listarJobs(); } catch (e) {
+      if (precisa.some(c => /^auto$/i.test((c ? c.jenkinsJob : cfg.jenkins.job).trim()))) throw e; // auto precisa da lista
+      log(`Sem a lista de jobs do Jenkins (${resumirErro(e)}); uso o modelo sem conferir`);
+    }
+    const saida = [];
+    for (const c of lista) {
+      if (!precisa.includes(c)) { saida.push(c); continue; }
+      const modelo = c ? c.jenkinsJob : cfg.jenkins.job;
+      const r = resolverJobs(modelo, story, { jobs, mapa: cfg.jenkins.jobsComponentes, branches: cfg.jenkins.branches });
+      if (r.erro) throw erroCom(r.erro, 'configuracao', r.acao);
+      for (const it of r.itens) {
+        const base = c || { nome: '', tipo: 'jenkins', github: cfg.executor?.github, local: cfg.executor?.local, junit: cfg.executor?.junit, quando: [] };
+        const nome = !c ? slugDoComponente(it.componente) : r.itens.length > 1 ? `${c.nome}·${slugDoComponente(it.componente)}` : c.nome;
+        logIris(`Componente ${it.componente} → ${it.job} (${it.motivo})`);
+        saida.push({ ...base, nome, base: c?.nome || null, componente: it.componente, jenkinsJob: it.job, motivoJob: it.motivo });
+      }
+    }
+    return saida; // um componente só e sem camadas: uma execução, com o job resolvido (sem mexer no cfg)
+  }
   const descricoes = camadas.map(c => descreverExecutor(cfgDaCamada(cfg, c)));
   const paralelo = multi && camadas.length > 1 && cfg.iris?.paralelo;
   etapa(4, 'Hefesto',
-    multi ? `Hefesto executando ${camadas.length} camada(s)${paralelo ? ' em paralelo' : ''}: ${camadas.map((c, i) => `${c.nome} (${descricoes[i].rotulo})`).join(' · ')}` : `Hefesto executando: ${descricoes[0].rotulo}`,
+    multi ? `Hefesto executando ${camadas.length} ${plano?.origem === 'componentes' ? 'componente(s)' : 'camada(s)'}${paralelo ? ' em paralelo' : ''}: ${camadas.map((c, i) => `${c.nome} (${descricoes[i].rotulo})`).join(' · ')}` : `Hefesto executando: ${descricoes[0].rotulo}`,
     multi ? `executar as camadas ${camadas.map(c => c.nome).join(', ')}` : descricoes[0].acao);
   async function rodar(camada, i) {
     const cfgC = cfgDaCamada(cfg, camada);
@@ -260,6 +313,13 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const avaliado = multi ? criarIris(cfg).avaliar(gerado.cenarios, chaves, execucoes, storyKey) : null;
   const casados = multi ? avaliado.resultados : casarResultados(gerado.cenarios, chaves, build.casos, rodaram[0].onde);
   const cob = avaliado?.cobertura || null;
+  // o que veio no relatório e não casou com nenhum cenário: mostra a diferença de nomes (ADR 0019)
+  const usados = new Set(casados.map(r => r.teste).filter(Boolean));
+  const naoCasados = multi ? [] : (build.casos || []).filter(t => !usados.has(t.nome)).map(t => t.nome);
+  const semResultado = casados.filter(r => !r.encontrado).length;
+  if (!multi && semResultado && (build.casos || []).length) {
+    log(`${semResultado} cenário(s) sem teste no relatório; ${naoCasados.length} teste(s) do relatório sem cenário${naoCasados.length ? ` (ex.: ${naoCasados.slice(0, 2).join('; ')})` : ''}. Veja resumo.md`);
+  }
   const paraTriar = multi
     ? casados.map(r => ({ ...r, execucoes: Object.entries(r.camadas).map(([camada, x]) => ({ camada, status: x.status, origem: x.origem, ref: x.ref })) }))
     : casados;
@@ -285,6 +345,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     ciclo: cfg.zephyr.cycle,
     cenariosPor: textoRevisado !== null ? `revisado:${feature}` : gerado.origem,
     qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
+    ...(naoCasados.length && semResultado ? { testesSemCenario: naoCasados.slice(0, 50) } : {}),
     build: simulado ? null : multi
       ? { job: rodaram.map(x => x.camada).join(' + '), numero: null, resultado: rodaram.some(x => x.build.resultado !== 'SUCCESS') ? 'UNSTABLE' : 'SUCCESS' }
       : { job: build.job, numero: build.numero, resultado: build.resultado, url: build.url },
