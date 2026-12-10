@@ -23,3 +23,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0017](0017-mnemosine-memoria-de-erros.md) | Mnemósine: memória de erros e busca de bug já aberto | Aceito |
 | [0018](0018-iris-escolhe-as-camadas.md) | Íris escolhe as camadas de cada story pelos sinais dela | Aceito |
 | [0019](0019-adaptacao-a-outros-ambientes.md) | Adaptação a outros ambientes: perfis de .env, job pelo componente, casamento tolerante e diagnóstico de conexão | Aceito |
+| [0020](0020-coworking-2-5d.md) | Coworking em 2.5D, com vida no escritório e sala de incidente | Aceito |

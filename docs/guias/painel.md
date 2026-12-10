@@ -1,6 +1,6 @@
 # Guia do painel: o coworking dos agentes
 
-Um coworking em pixel art que mostra, em tempo real, os agentes trabalhando e passando o trabalho de um para o outro.
+Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris e a Mnemósine de coque e óculos. Decisão: [ADR 0020](../adr/0020-coworking-2-5d.md).
 
 ```powershell
 npm run painel        # http://localhost:4848
@@ -18,15 +18,17 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 | Onde | O que é |
 | --- | --- |
-| **Mesas** | Uma por agente, com nome e papel. A tela do monitor mostra se ele está trabalhando, concluiu ou deu erro |
+| **Mesas** | Uma por agente, com o nome na frente e o objeto dele (livros da Atena, bigorna do Hefesto, fichário da Mnemósine…). O notebook brilha na cor do agente enquanto ele trabalha |
 | **Quadro do fluxo** (parede) | Story atual, as 5 etapas e o resumo (critérios, cenários, build) |
 | **Quiosque do Jira** | Onde o Hermes busca a story |
 | **Arquivo do Zephyr** | Onde os casos são guardados; a gaveta acende a cada caso criado |
-| **Rack do Jenkins** | Os LEDs piscam durante o build; a luz de baixo fica verde ou vermelha no fim |
+| **Rack do Jenkins** | Os LEDs piscam e a forja acende, com faíscas, durante o build; a luz de baixo fica verde ou vermelha no fim |
+| **Sala de incidente** | Sala de vidro ao lado do Jenkins, com placa "livre" ou "em uso", tela com o erro e giroflex |
 | **Elevador** | Leva agentes e papéis entre os andares |
 | **Telão do Argos** (parede, ao lado da janela) | Uma luz por pipeline: verde passou, vermelha falhou, amarela rodando |
 | **Monitoramento · Argos** (abaixo) | Pipelines do Jenkins e do GitHub e cenários mais lentos, da última consulta do Argos ([guia](argos.md)) |
-| **Café, sofá e mesa de reunião** | Sem fluxo rodando, de vez em quando alguém vai tomar um café |
+| **Café, sofá, bebedouro e plantas** | Onde a vida acontece quando nada está rodando (abaixo) |
+| **Janelas** | O céu segue a hora do dia: azul, fim de tarde ou noite com estrelas |
 | **Placar, Atividade e Histórico** | Abaixo do coworking |
 
 ## Cada evento vira uma cena
@@ -69,9 +71,21 @@ Cada etapa do quadro mostra quanto durou (a etapa aberta conta ao vivo). Quando 
 
 ![Quadro com o tempo de cada etapa e o gargalo no build](../img/painel-gargalo.png)
 
+## Vida no escritório
+
+Os agentes não ficam parados esperando evento:
+
+- **Sem execução**, a cada 7 a 16 segundos alguém sai da mesa: toma café (sozinho ou em dupla, com conversa), visita um colega, senta no sofá, vai ao bebedouro ou olha o quadro do Zeus e comenta a última story. Nos outros andares tem pingue-pongue e lanches.
+- **Na mesa**, cada um tem seu ritmo: digita quando trabalha e, quando não, toma um gole de café, se alonga ou olha o celular. Quem fica ocioso por 20 s cochila (o Argos nunca dorme).
+- **Durante o build**, até dois colegas livres vão até o Jenkins torcer ("Vai passar!", "Tô de olho nos logs") e voltam quando ele termina. Logs e novas tentativas não os mandam de volta; o resultado do build sim.
+- **Quando um fluxo termina bem**, todo mundo comemora pulando.
+- Andando, os personagens balançam e mexem as pernas; indo para o fundo da sala, aparecem de costas.
+
+Quando um evento chega, quem estava passeando volta andando para a mesa, sem sumir de onde estava.
+
 ## Sala de incidente
 
-Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido, vai com o Zeus para a mesa de reunião e explica de novo. A mesa ganha luz vermelha piscando e a placa **INCIDENTE**; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). Na próxima story, todos voltam para a mesa. O histórico registra a story como "erro na etapa N".
+Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido e vai com o Zeus para a sala de incidente; a Mnemósine vai junto ver se o erro já apareceu antes. A sala acende: piso avermelhado, giroflex girando, placa **INCIDENTE · EM USO** e a tela de vidro com agente e erro; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). Na próxima story, todos voltam para a mesa. O histórico registra a story como "erro na etapa N".
 
 ![Sala de incidente depois do 401 no Jenkins](../img/sala-incidente.png)
 
@@ -99,11 +113,12 @@ Abra `http://localhost:4848/?tv=1` (ou `?demo=1&tv=1`) no telão do time:
 
 | Estado | Como aparece |
 | --- | --- |
-| Trabalhando | Código rolando no monitor; na estação, digitando em pé |
+| Trabalhando | Digitando, com o notebook brilhando na cor do agente |
 | Parado durante um fluxo | Sentado, acordado |
 | Ocioso (sem fluxo há 20 s) | Dormindo, "zZ" |
-| Concluído | Ícone ✓ e tela verde |
-| Erro ou falha | Ícone "!", camisa piscando, tela vermelha |
+| Parado, sem fluxo | Gole de café, alongamento ou celular, cada um no seu ritmo |
+| Concluído | Ícone ✓ verde |
+| Erro ou falha | Ícone "!", camisa piscando, gota de suor e notebook vermelho |
 
 ## Como funciona
 

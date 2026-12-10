@@ -34,7 +34,7 @@ src/
 │   ├── zeus.js     orquestração e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada
 │   └── argos.js    agente fixo, só leitura: pipelines e tempos dos cenários
-├── painel/       Coworking em pixel art, com andares (somente leitura, lê saida/eventos.jsonl)
+├── painel/       Coworking em 2.5D, com andares e sala de incidente (somente leitura, lê saida/eventos.jsonl)
 ├── integracoes/  Só chamadas HTTP aos sistemas externos
 │   ├── jira-zephyr.js
 │   ├── jenkins.js  (inclui o final do log do console, para o Argos)

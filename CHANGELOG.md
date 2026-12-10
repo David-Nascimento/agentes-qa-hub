@@ -2,6 +2,18 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.19.0] - 2026-12-10
+
+### Alterado
+- **Coworking em 2.5D** (ADR 0020, [guia](docs/guias/painel.md)): o pixel art virou um escritório isométrico vetorial, com paredes, janelas que seguem a hora do dia, telão do Argos e quadro do Zeus na parede. A página em volta usa a mesma paleta.
+- **Personagens com traço próprio**: barba branca (Zeus), elmo com crista (Atena), capacete alado (Hermes), barba e óculos de forja (Hefesto), faixa com olhos (Argos), venda (Têmis), arco-íris (Íris), coque e óculos (Mnemósine). Andam com passos e balanço e aparecem de costas quando vão para o fundo.
+
+### Adicionado
+- **Vida no escritório**: sem execução, os agentes tomam café, visitam colegas, vão ao sofá, ao bebedouro e ao quadro, com conversas; na mesa, cada um tem seu ritmo (café, alongamento, celular).
+- **Torcida durante o build**: até dois colegas livres vão ver o Jenkins, com a forja acesa e faíscas, e voltam quando o build termina.
+- **Sala de incidente** de vidro, com placa livre/em uso, giroflex, piso avermelhado e tela com o erro; a Mnemósine entra junto para ver se o erro já apareceu.
+- Quem estava passeando quando chega um evento volta andando para a mesa, sem teletransporte.
+
 ## [0.18.0] - 2026-12-10
 
 Adaptação a outros ambientes, a partir da primeira rodada na empresa (ADR 0019, [guia](docs/guias/ambientes.md)).

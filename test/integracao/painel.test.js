@@ -139,3 +139,21 @@ test('painel: replay, cronômetro com gargalo, sala de incidente e modo TV só m
   assert.equal(g.nome, 'casos');
   assert.equal(g.pct, 70);
 });
+
+test('coworking 2.5D (ADR 0020): personagens com traço, vida no escritório, torcida e sala de incidente', async () => {
+  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  // desenho vetorial: nada de pixel art
+  assert.doesNotMatch(html, /image-rendering:\s*pixelated|imageSmoothingEnabled = false/);
+  // cada agente conhecido tem um traço próprio na cabeça
+  for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine']) assert.match(html, new RegExp(`case '${extra}':`));
+  // lugares novos do escritório
+  for (const k of ['agua', 'sofa1', 'sofa2', 'torcida1', 'torcida2', 'incidente4']) assert.match(html, new RegExp(`\\b${k}:\\s*\\{ visita`));
+  // vida sem execução e torcida durante o build
+  for (const tipo of ['cafe', 'visita', 'sofa', 'agua', 'quadro']) assert.match(html, new RegExp(`tipo === '${tipo}'`));
+  assert.match(html, /async function torcida\(\)/);
+  // eventos leves não interrompem a torcida; quem passeava volta andando
+  assert.match(html, /vidaTipo === 'torcida' && !\['build', 'erro', 'fluxo_fim', 'fluxo_inicio', 'etapa'\]/);
+  assert.match(html, /voltarParaMesa\(vidaAtores\)/);
+  // a Mnemósine entra no incidente
+  assert.match(html, /r\.andar\('Mnemósine', 'incidente4'\)/);
+});
