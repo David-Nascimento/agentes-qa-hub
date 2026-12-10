@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.19.1](https://img.shields.io/badge/vers%C3%A3o-0.19.1-4C9A2A)
+![Versão 0.20.0](https://img.shields.io/badge/vers%C3%A3o-0.20.0-4C9A2A)
 ![Node.js 22+](https://img.shields.io/badge/node-22%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
@@ -31,7 +31,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 170 testes
+npm test                      # 171 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -121,7 +121,7 @@ Para ver em 1 minuto, sem Jenkins nem `.env`: `npm run demo:argos`. Sem configur
 npm run painel        # http://localhost:4848 — ou ?demo=1 para a demonstração
 ```
 
-Um coworking em 2.5D onde cada evento vira uma cena entre os agentes, e onde eles têm vida própria: tomam café, visitam colegas, torcem perto do Jenkins durante o build e se reúnem na sala de incidente quando algo falha. Nas cenas, o Zeus passa o bilhete da etapa, o Hermes busca a story no quiosque do Jira e entrega à Atena, a Atena manda os cenários, o Hefesto roda o build no rack do Jenkins e leva o relatório. Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço) e descem de elevador quando são chamados. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
+Um coworking em 2.5D, à noite, com piso de madeira, luz quente e uma sala para cada agente (com etiqueta de ocupação, como "OFICINA 1/1"), onde cada evento vira uma cena entre os agentes, e onde eles têm vida própria: tomam café, visitam colegas, torcem perto do Jenkins durante o build e se reúnem na sala de incidente quando algo falha. Nas cenas, o Zeus passa o bilhete da etapa, o Hermes busca a story no quiosque do Jira e entrega à Atena, a Atena manda os cenários, o Hefesto roda o build no rack do Jenkins e leva o relatório. Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço) e descem de elevador quando são chamados. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
 
 ![Coworking completo: escritório, atividade, monitoramento e histórico](docs/img/painel-completo.png)
 
@@ -198,14 +198,14 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (20 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (21 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (170 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (171 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |

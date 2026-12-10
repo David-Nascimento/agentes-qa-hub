@@ -167,3 +167,20 @@ test('caminhos (ADR 0020): A* na grade do piso, desviando de mesas, móveis e do
   assert.match(html, /function ladosDe\(chave\)/);
   assert.doesNotMatch(html, /r\.push\(\{ x: CORREDOR_X, y: ea\.y \}/); // o corredor fixo saiu
 });
+
+test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, luz e obstáculos', async () => {
+  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  // cada agente tem uma sala com divisórias e porta na frente; as divisórias são obstáculos do A*
+  assert.match(html, /const sala = \{ x0: cx - meia, x1: cx \+ meia, y0: topo - 10, y1: topo \+ 46, porta: \[cx - 15, cx \+ 15\] \}/);
+  assert.match(html, /retangulo\(x0, y1 - 1, porta\[0\], y1 \+ 1\), retangulo\(porta\[1\], y1 - 1, x1, y1 \+ 1\)/);
+  // a etiqueta conta quem está na sala
+  assert.match(html, /\$\{nomeSala\(nome\)\} \$\{n\}\/1/);
+  for (const sala of ['ORQUESTRADOR', 'OFICINA', 'MEMÓRIA', 'VIGIA', 'SUPERVISÃO']) assert.ok(html.includes(`'${sala}'`), sala);
+  // luz: poças das luminárias na camada guardada, brilho de quem trabalha e vinheta
+  assert.match(html, /globalCompositeOperation = 'lighter'/);
+  assert.match(html, /function brilhoDoMonitor/);
+  assert.match(html, /function vinheta\(\)/);
+  // estantes e luminárias também bloqueiam o caminho
+  assert.match(html, /for \(const e of ESTANTES\) r\.push/);
+  assert.match(html, /for \(const l of luminarias\(piso\)\) r\.push/);
+});

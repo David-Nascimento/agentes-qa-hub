@@ -2,6 +2,16 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.20.0] - 2026-12-10
+
+### Alterado
+- **Noite no escritório** (ADR 0021, [guia](docs/guias/painel.md)): piso de madeira em tábuas, fundo escuro, poças de luz quente das luminárias, monitores que iluminam a mesa de quem trabalha e vinheta nas bordas. A página em volta também ficou escura.
+- **Uma sala por agente**, com divisória de vidro, porta e etiqueta de ocupação: ORQUESTRADOR, CENÁRIOS, INTEGRAÇÕES, OFICINA, VIGIA, SUPERVISÃO, CAMADAS e MEMÓRIA ("0/1" quando o dono sai, "2/1" numa visita).
+- Estantes com livros, luminárias de chão e áreas com nome (INFRA, LOUNGE).
+
+### Corrigido
+- Os caminhos respeitam as divisórias: saem pela porta, andam pelo corredor e entram pela porta da outra sala. Grade do A* com 4 unidades e heap; nenhum dos 992 trajetos do térreo atravessa parede ou móvel.
+
 ## [0.19.1] - 2026-12-10
 
 ### Corrigido

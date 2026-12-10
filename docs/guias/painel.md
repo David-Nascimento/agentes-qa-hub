@@ -1,6 +1,6 @@
 # Guia do painel: o coworking dos agentes
 
-Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris e a Mnemósine de coque e óculos. Decisão: [ADR 0020](../adr/0020-coworking-2-5d.md).
+Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris e a Mnemósine de coque e óculos. É noite no escritório: piso de madeira, luz quente das luminárias e uma sala para cada agente, com etiqueta de ocupação. Decisões: [ADR 0020](../adr/0020-coworking-2-5d.md) e [ADR 0021](../adr/0021-noite-no-escritorio.md).
 
 ```powershell
 npm run painel        # http://localhost:4848
@@ -18,6 +18,8 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 | Onde | O que é |
 | --- | --- |
+| **Salas** | Uma por agente, com divisória baixa de vidro e porta na frente. A etiqueta flutuante diz o nome da sala e quantos estão dentro: **ORQUESTRADOR** (Zeus), **CENÁRIOS** (Atena), **INTEGRAÇÕES** (Hermes), **OFICINA** (Hefesto), **VIGIA** (Argos), **SUPERVISÃO** (Têmis), **CAMADAS** (Íris), **MEMÓRIA** (Mnemósine). "0/1" quando o dono saiu, "2/1" numa visita; o ponto fica verde quando ele trabalha, vermelho no erro e âmbar quando está só presente |
+| **Luz** | Poças quentes das luminárias e das salas; o monitor de quem trabalha ilumina a mesa |
 | **Mesas** | Uma por agente, com o nome na frente e o objeto dele (livros da Atena, bigorna do Hefesto, fichário da Mnemósine…). O notebook brilha na cor do agente enquanto ele trabalha |
 | **Quadro do fluxo** (parede) | Story atual, as 5 etapas e o resumo (critérios, cenários, build) |
 | **Quiosque do Jira** | Onde o Hermes busca a story |
@@ -79,7 +81,7 @@ Os agentes não ficam parados esperando evento:
 - **Na mesa**, cada um tem seu ritmo: digita quando trabalha e, quando não, toma um gole de café, se alonga ou olha o celular. Quem fica ocioso por 20 s cochila (o Argos nunca dorme).
 - **Durante o build**, até dois colegas livres vão até o Jenkins torcer ("Vai passar!", "Tô de olho nos logs") e voltam quando ele termina. Logs e novas tentativas não os mandam de volta; o resultado do build sim.
 - **Quando um fluxo termina bem**, todo mundo comemora pulando.
-- Andando, os personagens balançam e mexem as pernas; indo para o fundo da sala, aparecem de costas. O caminho é calculado (A*) desviando de mesas, móveis e do vidro da sala de incidente, que tem duas portas.
+- Andando, os personagens balançam e mexem as pernas; indo para o fundo da sala, aparecem de costas. O caminho é calculado (A*): sai pela porta da sala, anda pelo corredor e entra pela porta da outra, desviando de mesas, estantes, luminárias, móveis e do vidro da sala de incidente, que tem duas portas.
 
 Quando um evento chega, quem estava passeando volta andando para a mesa, sem sumir de onde estava.
 

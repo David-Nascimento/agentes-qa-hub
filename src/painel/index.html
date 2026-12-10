@@ -6,79 +6,79 @@
 <title>agentes-qa-hub · coworking</title>
 <style>
   :root {
-    /* mesma paleta do coworking 2.5D (ADR 0020): lilás do escritório, tinta escura e verde só para "ok" */
-    --folha: #5B4BB7;
-    --folha-escuro: #3E3285;
-    --folha-claro: #EEEBF8;
-    --texto: #2A2433;
-    --suave: #6A5F80;
-    --borda: #E2DDEE;
-    --erro: #D92D33;
-    --ok: #1E7A50;
+    /* noite no escritório (ADR 0021): fundo escuro, luz âmbar das luminárias, verde só para "ok" */
+    --folha: #F0A35E;
+    --folha-escuro: #F5B97F;
+    --folha-claro: #2A2420;
+    --texto: #ECE7E1;
+    --suave: #9C948A;
+    --borda: #2C2A30;
+    --erro: #FF6B6B;
+    --ok: #5FD39B;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: var(--texto); background: #FBFAFE; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 20px; border-bottom: 1px solid var(--borda); background: #fff; }
+  body { margin: 0; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: var(--texto); background: #0D0D11; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 20px; border-bottom: 1px solid var(--borda); background: #121217; }
   header h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
   header h1 .logo { width: 14px; height: 14px; background: var(--folha); border-radius: 0 60% 0 60%; }
   #status { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--folha-claro); color: var(--folha-escuro); font-weight: 600; }
-  #status.off { background: #FBE9E7; color: var(--erro); }
-  #status.demo { background: #FFF4D6; color: #8A6100; }
+  #status.off { background: #3A1C1E; color: var(--erro); }
+  #status.demo { background: #3A2E14; color: #F5C76B; }
   .somente-leitura { font-size: 12px; color: var(--suave); margin-left: auto; }
-  #placar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; background: var(--folha-claro); }
-  .chip { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 6px 12px; min-width: 92px; }
+  #placar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; background: #121217; border-bottom: 1px solid var(--borda); }
+  .chip { background: #18181E; border: 1px solid var(--borda); border-radius: 10px; padding: 6px 12px; min-width: 92px; }
   .chip small { display: block; font-size: 11px; color: var(--suave); text-transform: uppercase; letter-spacing: .5px; }
   .chip b { font-size: 17px; font-family: ui-monospace, Consolas, monospace; }
   .chip.ok b { color: var(--ok); }
   .chip.falha b { color: var(--erro); }
   main { padding: 16px 20px 24px; max-width: 1500px; margin: 0 auto; }
-  #coworking { width: 100%; aspect-ratio: 1020 / 620; display: block; border-radius: 16px; border: 1px solid var(--borda); background: #F4F2F9; box-shadow: 0 1px 2px rgba(42,36,51,.06), 0 8px 24px rgba(42,36,51,.06); }
+  #coworking { width: 100%; aspect-ratio: 1020 / 620; display: block; border-radius: 16px; border: 1px solid var(--borda); background: #0A0A0E; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
   #andares { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
   #andares[hidden] { display: none; }
-  #andares button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--borda); background: #fff; color: var(--texto); cursor: pointer; }
-  #andares button.ativo { background: var(--folha); color: #fff; border-color: var(--folha); }
+  #andares button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); cursor: pointer; }
+  #andares button.ativo { background: var(--folha); color: #1A1410; border-color: var(--folha); }
   #andares button .ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #F2B705; margin-left: 6px; vertical-align: middle; }
   #andares .seguir { margin-left: auto; }
   #andares .seguir.ligado { background: var(--folha-claro); color: var(--folha-escuro); border-color: var(--folha); }
   .paineis { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; margin-top: 16px; }
   #monitor { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-size: 13px; }
-  #monitor li { padding: 7px 14px; border-bottom: 1px solid #F0F5EC; display: flex; justify-content: space-between; gap: 8px; }
-  #monitor li.titulo { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--suave); background: #F7FAF4; }
+  #monitor li { padding: 7px 14px; border-bottom: 1px solid #222128; display: flex; justify-content: space-between; gap: 8px; }
+  #monitor li.titulo { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--suave); background: #16161B; }
   #monitor li .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #monitor li .dir { white-space: nowrap; color: var(--suave); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
   section.caixa { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; min-width: 0; }
-  section.caixa h2 { margin: 0; font-size: 14px; padding: 12px 14px; background: #fff; color: var(--texto); letter-spacing: .2px; border-bottom: 1px solid var(--borda); }
+  section.caixa h2 { margin: 0; font-size: 14px; padding: 12px 14px; background: #121217; color: var(--texto); letter-spacing: .2px; border-bottom: 1px solid var(--borda); }
   #feed, #historico { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-size: 13px; }
-  #feed li { padding: 7px 14px; border-bottom: 1px solid #F0F5EC; display: grid; grid-template-columns: 62px 84px 1fr; gap: 6px; }
+  #feed li { padding: 7px 14px; border-bottom: 1px solid #222128; display: grid; grid-template-columns: 62px 84px 1fr; gap: 6px; }
   #feed li time { color: var(--suave); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
   #feed li .ag { font-weight: 700; }
-  #feed li.erro { background: #FDF1EF; }
+  #feed li.erro { background: #2A1517; }
   #feed li.vazio { display: block; }
-  #historico li { padding: 10px 14px; border-bottom: 1px solid #F0F5EC; }
+  #historico li { padding: 10px 14px; border-bottom: 1px solid #222128; }
   #historico li .linha1 { display: flex; justify-content: space-between; font-weight: 700; }
   #historico li .linha2 { color: var(--suave); font-size: 12px; margin-top: 3px; }
   .vazio { padding: 14px; color: var(--suave); font-size: 13px; }
   .pill { font-size: 12px; padding: 1px 8px; border-radius: 99px; }
-  .pill.ok { background: #E3F4EA; color: var(--ok); }
-  .pill.falha { background: #FBE9E7; color: var(--erro); }
-  .pill.bloq { background: #FFF4D6; color: #8A6100; }
+  .pill.ok { background: #16301F; color: var(--ok); }
+  .pill.falha { background: #3A1C1E; color: var(--erro); }
+  .pill.bloq { background: #3A2E14; color: #F5C76B; }
   .palco { position: relative; }
-  #replay { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; background: #2A2433; color: #fff; font-size: 13px; }
+  #replay { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; background: #1C1A20; color: #fff; font-size: 13px; border: 1px solid var(--borda); }
   #replay[hidden] { display: none; }
   #replay b { font-size: 14px; }
   #replay button { font: inherit; font-weight: 600; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
-  #replay button.ativo { background: #5B4BB7; border-color: #5B4BB7; }
-  #replay input[type=range] { flex: 1; min-width: 160px; accent-color: #9BE15D; }
-  #replay .contador { font-family: ui-monospace, Consolas, monospace; color: #CDEFB8; }
-  #incidente { position: absolute; top: 14px; right: 14px; width: min(360px, 46%); background: #fff; border: 3px solid #C0392B; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 13px; }
+  #replay button.ativo { background: #F0A35E; border-color: #F0A35E; color: #1A1410; }
+  #replay input[type=range] { flex: 1; min-width: 160px; accent-color: #F0A35E; }
+  #replay .contador { font-family: ui-monospace, Consolas, monospace; color: #F5C76B; }
+  #incidente { position: absolute; top: 14px; right: 14px; width: min(360px, 46%); background: #17171C; color: var(--texto); border: 2px solid #E5484D; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 13px; }
   #incidente[hidden] { display: none; }
   #incidente .tit { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #C0392B; font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
   #incidente .onde { margin-top: 6px; font-weight: 700; }
-  #incidente .msg { margin-top: 4px; color: #3B2420; line-height: 1.35; }
-  #incidente .acao { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: #E6F4F2; color: #134E4A; border-left: 4px solid #1F7A75; }
+  #incidente .msg { margin-top: 4px; color: #E8D8D4; line-height: 1.35; }
+  #incidente .acao { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: #12302C; color: #9BE5D9; border-left: 4px solid #2DD4BF; }
   #incidente .quando { margin-top: 6px; color: var(--suave); font-size: 12px; }
-  #incidente button { font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
-  #historico .rever { margin-left: 8px; font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #fff; color: var(--folha-escuro); border-radius: 99px; padding: 1px 9px; cursor: pointer; }
+  #incidente button { font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  #historico .rever { margin-left: 8px; font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #18181E; color: var(--folha-escuro); border-radius: 99px; padding: 1px 9px; cursor: pointer; }
   #historico .rever:hover { border-color: var(--folha); }
   #legenda-tv { display: none; }
   #tela-cheia { display: none; }
@@ -87,9 +87,9 @@
   body.tv .palco { width: min(100%, calc((100vh - 250px) * 1.6)); margin: 0 auto; }
   body.tv #coworking { width: 100%; }
   body.tv .chip b { font-size: 22px; }
-  body.tv #legenda-tv { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-top: 8px; padding: 10px; border-radius: 10px; background: #2A2433; color: #fff; font-weight: 700; font-size: 19px; }
+  body.tv #legenda-tv { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-top: 8px; padding: 10px; border-radius: 10px; background: #1C1A20; color: #fff; font-weight: 700; font-size: 19px; }
   body.tv #legenda-tv.erro { background: #C0392B; }
-  body.tv #tela-cheia { display: inline-block; font: inherit; font-size: 13px; border: 1px solid var(--borda); background: #fff; border-radius: 99px; padding: 4px 12px; cursor: pointer; margin-left: auto; }
+  body.tv #tela-cheia { display: inline-block; font: inherit; font-size: 13px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); border-radius: 99px; padding: 4px 12px; cursor: pointer; margin-left: auto; }
   body.tv #incidente { width: min(460px, 46%); font-size: 16px; }
   footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1500px; margin: 0 auto; }
   @media (max-width: 1200px) { .paineis { grid-template-columns: 1fr 1fr; } }
@@ -522,7 +522,12 @@ function distribuirMesas() {
     nomes.forEach((nome, i) => {
       const c = i % cols, l = Math.floor(i / cols);
       const cy = Math.round(y0 + ch * l);
-      MESAS[nome] = { cx: Math.round(ZONA.x0 + cw * c + cw / 2), topo: cy + 44, corredor: cy + 92, piso, larg: Math.round(Math.min(80, cw - 34)) };
+      const cx = Math.round(ZONA.x0 + cw * c + cw / 2), topo = cy + 44, larg = Math.round(Math.min(80, cw - 34));
+      // sala do agente (ADR 0021): divisórias baixas em volta da mesa, porta na frente, corredor entre as salas
+      const meia = Math.min(larg / 2 + 18, cw / 2 - 9);
+      const sala = { x0: cx - meia, x1: cx + meia, y0: topo - 10, y1: topo + 46, porta: [cx - 15, cx + 15] };
+      const folgaLado = Math.max(4, Math.min(8, meia - larg / 2 - 4));
+      MESAS[nome] = { cx, topo, corredor: cy + 92, piso, larg, sala, lado: larg / 2 + folgaLado, visita: { x: cx + 20, y: topo + 40 } };
     });
   }
 }
@@ -536,10 +541,10 @@ function pontos(chave) {
   if (tipo === 'mesa') {
     const m = MESAS[arg];
     const assento = { x: m.cx, y: m.topo + 10 };
-    const lado = { x: m.cx - m.larg / 2 - 14, y: assento.y };
+    const lado = { x: m.cx - m.lado, y: assento.y };
     return [assento, lado, { x: lado.x, y: m.corredor }];
   }
-  if (tipo === 'visita') { const m = MESAS[arg]; return [{ x: m.cx + 20, y: m.corredor }]; }
+  if (tipo === 'visita') return [MESAS[arg].visita]; // dentro da sala, na frente da mesa
   if (tipo === 'elevador') return [{ x: ELEVADOR.x, y: ELEVADOR.porta }, { x: ELEVADOR.x, y: ELEVADOR.frente }];
   if (tipo === 'pausa') return [+arg === 0 ? ESTACOES.cafe.visita : { x: 552, y: 388 }];
   if (tipo === 'pausa2') return [+arg === 0 ? ESTACOES.cafe2.visita : { x: 528, y: 390 }];
@@ -560,9 +565,18 @@ const existe = chave => {
 // ---------- caminhos (ADR 0020): A* numa grade do piso, desviando de mesas, móveis e paredes
 // Cada andar tem seus obstáculos (retângulos da planta). O caminho é o mais curto em 8 direções,
 // depois "esticado" (linha de visão) para ficar com poucos pontos e andar reto.
-const CELULA = 6, FOLGA = 3;                  // tamanho da célula e distância mínima dos obstáculos
+const CELULA = 4, FOLGA = 2;                  // tamanho da célula e distância mínima dos obstáculos
 const GX = Math.ceil(640 / CELULA), GY = Math.ceil(400 / CELULA);
 const retangulo = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
+// estantes nas paredes e luminárias de chão nos corredores (ADR 0021)
+const ESTANTES = [retangulo(4, 104, 14, 176), retangulo(4, 296, 14, 372), retangulo(360, 64, 424, 74)];
+function luminarias(piso) {
+  const l = [{ x: 425, y: 150 }, { x: 425, y: 300 }, { x: 530, y: 150 }];
+  const ms = ORDEM.filter(n => MESAS[n].piso === piso).map(n => MESAS[n]);
+  const topo = Math.min(...ms.map(m => m.sala.y0), 400);
+  for (const m of ms) if (m.sala.y0 === topo) l.push({ x: m.sala.x1 + 9, y: topo - 16 }); // corredor de cima, entre as salas
+  return l.filter(p => p.x < 420 || p.x > 424);
+}
 function obstaculos(piso) {
   const r = [retangulo(-10, -10, 650, 64), retangulo(-10, -10, 4, 410), retangulo(-10, 398, 650, 410), retangulo(636, -10, 650, 410)];
   for (const n of ORDEM) {
@@ -570,7 +584,12 @@ function obstaculos(piso) {
     if (m.piso !== piso) continue;
     r.push(retangulo(m.cx - m.larg / 2, m.topo + 16, m.cx + m.larg / 2, m.topo + 32)); // mesa
     r.push(retangulo(m.cx - 9, m.topo, m.cx + 9, m.topo + 6));                         // cadeira
+    const { x0, x1, y0, y1, porta } = m.sala;                                           // divisórias, com a porta na frente
+    r.push(retangulo(x0, y0 - 1, x1, y0 + 1), retangulo(x0 - 1, y0, x0 + 1, y1), retangulo(x1 - 1, y0, x1 + 1, y1),
+      retangulo(x0, y1 - 1, porta[0], y1 + 1), retangulo(porta[1], y1 - 1, x1, y1 + 1));
   }
+  for (const e of ESTANTES) r.push(retangulo(e.x0, e.y0, e.x1, e.y1));
+  for (const l of luminarias(piso)) r.push(retangulo(l.x - 4, l.y - 4, l.x + 4, l.y + 4));
   const planta = (x, y) => retangulo(x - 7, y - 7, x + 7, y + 7);
   if (piso === 0) {
     r.push(retangulo(488, 66, 512, 84), retangulo(548, 64, 580, 88), retangulo(592, 170, 624, 202), retangulo(440, 64, 454, 80), // Jira, Zephyr, Jenkins, bebedouro
@@ -593,8 +612,8 @@ function grade(piso) {
   if (gradeCache[piso]?.chave === chave) return gradeCache[piso].livre;
   const livre = new Uint8Array(GX * GY).fill(1);
   for (const o of obstaculos(piso)) {
-    const i0 = Math.max(0, Math.floor((o.x0 - FOLGA) / CELULA)), i1 = Math.min(GX - 1, Math.floor((o.x1 + FOLGA) / CELULA));
-    const j0 = Math.max(0, Math.floor((o.y0 - FOLGA) / CELULA)), j1 = Math.min(GY - 1, Math.floor((o.y1 + FOLGA) / CELULA));
+    const i0 = Math.max(0, Math.floor((o.x0 - FOLGA) / CELULA)), i1 = Math.min(GX - 1, Math.ceil((o.x1 + FOLGA) / CELULA) - 1);
+    const j0 = Math.max(0, Math.floor((o.y0 - FOLGA) / CELULA)), j1 = Math.min(GY - 1, Math.ceil((o.y1 + FOLGA) / CELULA) - 1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) livre[j * GX + i] = 0;
   }
   gradeCache[piso] = { chave, livre };
@@ -625,13 +644,20 @@ function caminhoNaGrade(piso, de, para) {
   const idx = ([i, j]) => j * GX + i;
   const custo = new Float32Array(GX * GY).fill(Infinity), veio = new Int32Array(GX * GY).fill(-1), fechado = new Uint8Array(GX * GY);
   const h = (i, j) => { const dx = Math.abs(i - fim[0]), dy = Math.abs(j - fim[1]); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
-  const aberto = [[h(...ini), idx(ini)]];
+  // fila de prioridade (heap binário) com [prioridade, célula]
+  const aberto = [];
+  const subir = () => { let k = aberto.length - 1; while (k > 0) { const pai = (k - 1) >> 1; if (aberto[pai][0] <= aberto[k][0]) break; [aberto[pai], aberto[k]] = [aberto[k], aberto[pai]]; k = pai; } };
+  const tirar = () => {
+    const topo = aberto[0], ult = aberto.pop();
+    if (aberto.length) { aberto[0] = ult; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < aberto.length && aberto[a][0] < aberto[m][0]) m = a; if (b < aberto.length && aberto[b][0] < aberto[m][0]) m = b; if (m === k) break; [aberto[m], aberto[k]] = [aberto[k], aberto[m]]; k = m; } }
+    return topo;
+  };
+  aberto.push([h(...ini), idx(ini)]);
   custo[idx(ini)] = 0;
   const VIZ = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
   let achou = false;
   while (aberto.length) {
-    let m = 0; for (let k = 1; k < aberto.length; k++) if (aberto[k][0] < aberto[m][0]) m = k;
-    const [, atual] = aberto.splice(m, 1)[0];
+    const [, atual] = tirar();
     if (fechado[atual]) continue;
     fechado[atual] = 1;
     if (atual === idx(fim)) { achou = true; break; }
@@ -643,7 +669,7 @@ function caminhoNaGrade(piso, de, para) {
       if (!livre[k] || fechado[k]) continue;
       if (di && dj && (!livre[cj * GX + ni] || !livre[nj * GX + ci])) continue; // sem cortar quina
       const novo = custo[atual] + c;
-      if (novo < custo[k]) { custo[k] = novo; veio[k] = atual; aberto.push([novo + h(ni, nj), k]); }
+      if (novo < custo[k]) { custo[k] = novo; veio[k] = atual; aberto.push([novo + h(ni, nj), k]); subir(); }
     }
   }
   if (!achou) return [para]; // sem caminho (não deveria acontecer): vai direto
@@ -667,7 +693,7 @@ function ladosDe(chave) {
   const [tipo, arg] = chave.split(':');
   if (tipo !== 'mesa') return [pontos(chave)[0]];
   const m = MESAS[arg], y = m.topo + 10;
-  return [{ x: m.cx - m.larg / 2 - 14, y }, { x: m.cx + m.larg / 2 + 14, y }];
+  return [{ x: m.cx - m.lado, y }, { x: m.cx + m.lado, y }];
 }
 const comprimento = (ini, cam) => cam.reduce((s, q, k) => s + Math.hypot(q.x - (k ? cam[k - 1] : ini).x, q.y - (k ? cam[k - 1] : ini).y), 0);
 function rota(de, para) {
@@ -1200,7 +1226,7 @@ for (const n of Object.keys(CONHECIDOS)) garantirAgente(n);
 // A lógica continua na planta de 640 × 400 (mesas, estações, rotas). Aqui ela vira um escritório
 // isométrico: (x, y, z) da planta → tela. Personagens vetoriais com traços de cada agente.
 const cv = $('coworking');
-const g = cv.getContext('2d');
+let g = cv.getContext('2d');
 const LW = 1020, LH = 620;           // tamanho lógico do desenho
 const OX = 420, OY = 84;              // onde fica a origem da planta na tela
 const PAREDE_Y = 60, ALTURA_PAREDE = 96;
@@ -1253,9 +1279,9 @@ function naParede(lado, u0, fn) {
 
 // ---------- cada andar tem um ambiente
 const TEMAS = [
-  { nome: 'Coworking', placa: 'COWORKING DOS AGENTES', piso: '#ECE8F3', linha: '#E1DBEC', parede: '#F7F5FB', paredeEsq: '#EEEBF6', rodape: '#CFC7E3', tapete: '#E2DCF1', mesa: ['#FFFFFF', '#E4DFEF', '#D5CEE6'], cadeira: '#4B4660', texto: '#2A2433', sub: '#6A5F80', placaFundo: '#2A2433', placaTexto: '#FFFFFF' },
-  { nome: 'Laboratório', placa: 'LABORATÓRIO DOS AGENTES', piso: '#273042', linha: '#2E384C', parede: '#1D2433', paredeEsq: '#1A2030', rodape: '#2DD4BF', tapete: '#1F2A3B', mesa: ['#E8ECF2', '#B9C2D0', '#9CA6B6'], cadeira: '#0F766E', texto: '#E6E9EF', sub: '#9AA3B5', placaFundo: '#0F172A', placaTexto: '#5EEAD4' },
-  { nome: 'Terraço', placa: 'TERRAÇO DOS AGENTES', piso: '#D8B78E', linha: '#C9A77C', parede: '#CFE8F7', paredeEsq: '#C3DFF2', rodape: '#9C7A55', tapete: '#A8D08D', mesa: ['#FBF7EF', '#E6DCCB', '#D4C7B1'], cadeira: '#C2542D', texto: '#3A2A1A', sub: '#6E5A44', placaFundo: '#7A4E2A', placaTexto: '#FFF6CC' },
+  { nome: 'Coworking', placa: 'COWORKING DOS AGENTES', fundo: '#0A0A0E', piso: '#5A3B26', tabua: '#43291A', parede: '#1C1B21', paredeEsq: '#17161B', rodape: '#2C2A31', tapete: '#2A2D40', mesa: ['#3B3B45', '#2C2C34', '#222229'], cadeira: '#141418', divisoria: ['#2A2930', '#222127', '#1B1A1F'], luz: '255,182,104', texto: '#ECE7E1', sub: '#9C948A', placaFundo: '#2A2420', placaTexto: '#F5C76B' },
+  { nome: 'Laboratório', placa: 'LABORATÓRIO DOS AGENTES', fundo: '#07090D', piso: '#2E333B', tabua: '#262A31', parede: '#15181E', paredeEsq: '#121519', rodape: '#2DD4BF', tapete: '#173332', mesa: ['#3E4552', '#2F3540', '#262B34'], cadeira: '#0F766E', divisoria: ['#2A3038', '#22272E', '#1B1F25'], luz: '120,220,255', texto: '#E6E9EF', sub: '#9AA3B5', placaFundo: '#0F172A', placaTexto: '#5EEAD4' },
+  { nome: 'Terraço', placa: 'TERRAÇO DOS AGENTES', fundo: '#070B14', piso: '#6A4F37', tabua: '#55402C', parede: '#141C2B', paredeEsq: '#111826', rodape: '#3A2E22', tapete: '#2F4A35', mesa: ['#4A4038', '#3A322B', '#2E2822'], cadeira: '#7A2E1A', divisoria: ['#3A3028', '#2E2620', '#251F1A'], luz: '255,200,140', texto: '#F3E9DB', sub: '#B9A58C', placaFundo: '#3A2A1A', placaTexto: '#FFD58A' },
 ];
 const tema = piso => TEMAS[piso % TEMAS.length];
 const nomeAndar = piso => `${piso === 0 ? 'Térreo' : `${piso}º andar`} · ${tema(piso).nome}`;
@@ -1351,29 +1377,74 @@ function elevador(piso, t) {
     rr(9, 12, 18, 8, 2, '#2A2433'); escrever(String(piso === 0 ? 'T' : piso), 18, 16.5, '#6EE7A0', 6, 700);
   });
 }
-function chao(piso, t) {
+// o que não muda (paredes, piso de tábuas, salas e a luz das luminárias) vai para uma camada guardada
+const camadaPiso = document.createElement('canvas');
+let chaveCamada = '';
+const naPlanta = c => c.setTransform(S, S / 2, -S, S / 2, OX * S, OY * S); // (x, y) da planta → tela
+function luzes(piso) { // poças de luz: luminárias, o centro de cada sala e o lounge
+  const l = luminarias(piso).map(p => ({ ...p, r: 70, f: 0.30 }));
+  for (const n of ORDEM) { const m = MESAS[n]; if (m.piso === piso) l.push({ x: m.cx, y: m.topo + 20, r: 60, f: 0.26 }); }
+  if (piso === 0) l.push({ x: 540, y: 372, r: 80, f: 0.28 }, { x: 600, y: 110, r: 60, f: 0.2 });
+  else l.push({ x: 540, y: 372, r: 80, f: 0.28 }, { x: 515, y: 242, r: 70, f: 0.25 });
+  return l;
+}
+function desenharCamada(piso) {
   const T = tema(piso);
-  // fundo da página e paredes
+  camadaPiso.width = cv.width; camadaPiso.height = cv.height;
+  const c = camadaPiso.getContext('2d');
+  const gAntes = g;
+  // reaproveita os ajudantes de desenho (que usam g) apontando para a camada
+  g = c; g.setTransform(S, 0, 0, S, 0, 0);
+  g.fillStyle = T.fundo; g.fillRect(0, 0, LW, LH);
   poli([P(0, PAREDE_Y, 0), P(640, PAREDE_Y, 0), P(640, PAREDE_Y, ALTURA_PAREDE), P(0, PAREDE_Y, ALTURA_PAREDE)], T.parede);
   poli([P(0, PAREDE_Y, 0), P(0, 400, 0), P(0, 400, ALTURA_PAREDE), P(0, PAREDE_Y, ALTURA_PAREDE)], T.paredeEsq);
-  g.strokeStyle = T.rodape; g.lineWidth = 4; g.lineJoin = 'round'; g.beginPath(); g.moveTo(...P(0, 400, ALTURA_PAREDE)); g.lineTo(...P(0, PAREDE_Y, ALTURA_PAREDE)); g.lineTo(...P(640, PAREDE_Y, ALTURA_PAREDE)); g.stroke();
-  // piso com o rodapé
-  poli(retPiso(0, PAREDE_Y, 640, 400), T.piso);
-  g.strokeStyle = T.linha; g.lineWidth = 1; g.beginPath();
-  for (let x = 0; x <= 640; x += 40) { const a = P(x, PAREDE_Y), b = P(x, 400); g.moveTo(...a); g.lineTo(...b); }
-  for (let y = PAREDE_Y; y <= 400; y += 34) { const a = P(0, y), b = P(640, y); g.moveTo(...a); g.lineTo(...b); }
-  g.stroke();
-  poli([P(0, PAREDE_Y, 0), P(640, PAREDE_Y, 0), P(640, PAREDE_Y, 5), P(0, PAREDE_Y, 5)], T.rodape);
-  poli([P(0, PAREDE_Y, 0), P(0, 400, 0), P(0, 400, 5), P(0, PAREDE_Y, 5)], T.rodape);
-  // tapete da área das mesas e do lounge
-  poli(retPiso(ZONA.x0 + 6, ZONA.y0 - 10, ZONA.x1 - 6, ZONA.y1 + 8), T.tapete);
-  poli(retPiso(442, 340, 634, 398), piso === 0 ? '#E7DFD3' : T.tapete);
+  g.strokeStyle = T.rodape; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(...P(0, 400, ALTURA_PAREDE)); g.lineTo(...P(0, PAREDE_Y, ALTURA_PAREDE)); g.lineTo(...P(640, PAREDE_Y, ALTURA_PAREDE)); g.stroke();
+  // tábuas: faixas ao longo de x, emendas desencontradas e tons que variam
+  g.save(); naPlanta(g);
+  g.fillStyle = T.piso; g.fillRect(0, PAREDE_Y, 640, 340);
+  let semente = 7;
+  const rnd = () => ((semente = (semente * 16807) % 2147483647) / 2147483647);
+  for (let y = PAREDE_Y; y < 400; y += 8) {
+    let x = -rnd() * 60;
+    while (x < 640) {
+      const comp = 40 + rnd() * 50, tom = rnd();
+      g.fillStyle = tom < 0.5 ? `rgba(0,0,0,${(0.04 + tom * 0.12).toFixed(3)})` : `rgba(255,220,180,${((tom - 0.5) * 0.08).toFixed(3)})`;
+      g.fillRect(Math.max(0, x), y, Math.min(comp, 640 - Math.max(0, x)), 8);
+      g.fillStyle = T.tabua; g.fillRect(x + comp - 0.6, y, 0.6, 8);
+      x += comp;
+    }
+    g.fillStyle = T.tabua; g.fillRect(0, y + 7.4, 640, 0.6);
+  }
+  // tapete de cada sala, do lounge e do incidente
+  for (const n of ORDEM) {
+    const m = MESAS[n]; if (m.piso !== piso) continue;
+    const { x0, x1, y0, y1 } = m.sala;
+    g.fillStyle = T.tapete; g.globalAlpha = 0.55; g.fillRect(x0 + 8, y0 + 8, x1 - x0 - 16, y1 - y0 - 16); g.globalAlpha = 1;
+  }
+  g.fillStyle = 'rgba(30,34,52,.55)'; g.fillRect(442, 340, 192, 58);
+  // poças de luz quente
+  g.globalCompositeOperation = 'lighter';
+  for (const l of luzes(piso)) {
+    const gr = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+    gr.addColorStop(0, `rgba(${T.luz},${l.f})`); gr.addColorStop(1, `rgba(${T.luz},0)`);
+    g.fillStyle = gr; g.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.restore();
+  poli([P(0, PAREDE_Y, 0), P(640, PAREDE_Y, 0), P(640, PAREDE_Y, 4), P(0, PAREDE_Y, 4)], T.rodape);
+  poli([P(0, PAREDE_Y, 0), P(0, 400, 0), P(0, 400, 4), P(0, PAREDE_Y, 4)], T.rodape);
+  g = gAntes;
+}
+function chao(piso, t) {
+  const chave = `${piso}|${ORDEM.length}|${cv.width}|${cv.height}`;
+  if (chave !== chaveCamada) { desenharCamada(piso); chaveCamada = chave; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(camadaPiso, 0, 0); g.setTransform(S, 0, 0, S, 0, 0);
   // sala de incidente: piso próprio, avermelhado quando em uso
   if (piso === 0) {
     const ativo = incidente && !incidente.oculto;
-    const pulso = ativo ? 0.16 + 0.1 * Math.sin(t / 260) : 0;
-    poli(retPiso(SALA.x0, SALA.y0, SALA.x1, SALA.y1), ativo ? `rgba(229,72,77,${pulso.toFixed(3)})` : '#E6EEF2');
-    poli(retPiso(SALA.x0, SALA.y0, SALA.x1, SALA.y1), null, ativo ? '#E5484D' : '#B9CCD6', 1.5);
+    const pulso = ativo ? 0.22 + 0.12 * Math.sin(t / 260) : 0;
+    poli(retPiso(SALA.x0, SALA.y0, SALA.x1, SALA.y1), ativo ? `rgba(229,72,77,${pulso.toFixed(3)})` : 'rgba(40,60,75,.55)');
+    poli(retPiso(SALA.x0, SALA.y0, SALA.x1, SALA.y1), null, ativo ? '#FF6B6B' : 'rgba(150,190,220,.35)', 1.2);
   }
   janela(110, 210, t); janela(240, 340, t);
   if (piso === 0 && tem('Argos')) telaoArgos(t);
@@ -1385,7 +1456,7 @@ function chao(piso, t) {
 
 // ---------- sala de incidente (térreo): vidro, mesa, tela com o erro e o giroflex
 const SALA = { x0: 462, y0: 240, x1: 616, y1: 330 };
-function vidro(pts) { poli(pts, 'rgba(190,225,240,.28)', 'rgba(255,255,255,.9)', 1.2); }
+function vidro(pts) { poli(pts, 'rgba(150,190,225,.12)', 'rgba(205,225,245,.55)', 1.1); }
 function salaFundo(t) { // paredes de trás da sala (antes de quem está dentro)
   const h = 58, { x0, y0, x1, y1 } = SALA;
   vidro([P(x0, y0, 0), P(584, y0, 0), P(584, y0, h), P(x0, y0, h)]);
@@ -1482,13 +1553,13 @@ function bebedouro(t) {
   g.fillStyle = 'rgba(120,190,240,.85)'; g.beginPath(); g.ellipse(x, y - 9, 6, 9, 0, 0, Math.PI * 2); g.fill();
   if (naEstacao('agua')) circ(x + 3, y - 4 - (t / 90) % 8, 1.2, '#FFFFFF');
 }
-function sofa(cor = '#5B4BB7') {
-  caixa(448, 352, 514, 366, 10, [cor, '#4A3C9A', '#3E3285']);
-  caixa(448, 348, 514, 354, 22, ['#6C5CCB', '#4A3C9A', '#3E3285']);
-  caixa(444, 348, 450, 366, 14, ['#6C5CCB', '#4A3C9A', '#3E3285']);
+function sofa(cor = '#3A3F63') {
+  caixa(448, 352, 514, 366, 10, [cor, '#2C3050', '#242842']);
+  caixa(448, 348, 514, 354, 22, ['#454B74', '#2C3050', '#242842']);
+  caixa(444, 348, 450, 366, 14, ['#454B74', '#2C3050', '#242842']);
 }
 function cafe(t) {
-  caixa(566, 352, 628, 378, 24, ['#E8D8C3', '#C9AE8E', '#B4987A']);
+  caixa(566, 352, 628, 378, 24, ['#6B4A34', '#523726', '#44301F']);
   caixa(576, 356, 592, 368, 18, ['#2A2433', '#1F1A28', '#18141F'], 24);
   const [x, y] = P(584, 362, 30);
   rr(x - 4, y + 6, 6, 5, 1, '#FFFFFF');
@@ -1498,7 +1569,7 @@ function cafe(t) {
   }
   const [cx, cy] = P(610, 360, 24);
   rr(cx - 3, cy - 6, 6, 6, 1, '#FFFFFF'); rr(cx + 5, cy - 6, 6, 6, 1, '#F5C542');
-  escrever('CAFÉ', ...P(597, 378, 12), '#6E4E2E', 7, 700);
+  escrever('CAFÉ', ...P(597, 378, 12), '#F5C76B', 7, 700);
 }
 function planta(x, y, t, alto = 1) {
   caixa(x - 6, y - 6, x + 6, y + 6, 12, ['#C28B5C', '#A8744A', '#8E613C']);
@@ -1517,6 +1588,79 @@ function pingPong(t) {
 function puffs() { [[456, 358, '#F59E0B'], [482, 364, '#8B5CF6'], [508, 358, '#EC4899']].forEach(([x, y, c]) => caixa(x - 8, y - 8, x + 8, y + 8, 9, [c, c, c])); }
 function maquinaLanches() { caixa(446, 120, 470, 140, 48, ['#14B8A6', '#0F766E', '#0B5E57']); }
 
+// ---------- salas dos agentes (ADR 0021): divisórias baixas com vidro, porta na frente e etiqueta de ocupação
+const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA' };
+const nomeSala = n => NOME_SALA[n] || n.toUpperCase();
+function trechosDivisoria(m) { // cada parede em pedaços curtos, para a ordem de desenho funcionar com quem passa
+  const { x0, x1, y0, y1, porta } = m.sala, t = [];
+  const corta = (ax, ay, bx, by) => { const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(d / 16)); for (let k = 0; k < n; k++) t.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n, ax + (bx - ax) * (k + 1) / n, ay + (by - ay) * (k + 1) / n]); };
+  corta(x0, y0, x1, y0); corta(x0, y0, x0, y1); corta(x1, y0, x1, y1); corta(x0, y1, porta[0], y1); corta(porta[1], y1, x1, y1);
+  return t;
+}
+function divisoria([ax, ay, bx, by], T) {
+  const h = 7, v = 16; // base sólida e vidro em cima
+  const ex = ax === bx ? 1 : 0, ey = ay === by ? 1 : 0;
+  caixa(Math.min(ax, bx) - ex, Math.min(ay, by) - ey, Math.max(ax, bx) + ex, Math.max(ay, by) + ey, h, T.divisoria);
+  poli([P(ax, ay, h), P(bx, by, h), P(bx, by, h + v), P(ax, ay, h + v)], 'rgba(170,200,230,.10)');
+  g.strokeStyle = 'rgba(210,225,240,.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(...P(ax, ay, h + v)); g.lineTo(...P(bx, by, h + v)); g.stroke();
+}
+function ocupacao(m, piso) {
+  const { x0, x1, y0, y1 } = m.sala;
+  return Object.values(atores).filter(a => a.piso === piso && !a.oculto && a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1).length;
+}
+function etiquetaSala(nome, m, piso) {
+  const s = estado[nome], n = ocupacao(m, piso);
+  const cor = s.situacao === 'trabalhando' ? '#5FD39B' : s.situacao === 'erro' ? '#FF6B6B' : n ? '#F5C76B' : '#6B6670';
+  const txt = `${nomeSala(nome)} ${n}/1`;
+  const [x, y] = P(m.sala.x0 + 4, m.sala.y0, 30);
+  const w = larguraTexto(txt, 8.5, 800) + 20;
+  rr(x - 2, y - 9, w, 17, 4, 'rgba(14,14,18,.78)');
+  circ(x + 6, y - 0.5, 2.6, cor);
+  escrever(txt, x + 12, y, '#E8E2D8', 8.5, 800, 'left');
+}
+function etiquetaArea(txt, x, y, z = 26) {
+  const [sx, sy] = P(x, y, z);
+  const w = larguraTexto(txt, 8.5, 800) + 12;
+  rr(sx - w / 2, sy - 9, w, 17, 4, 'rgba(14,14,18,.72)');
+  escrever(txt, sx, sy, '#CFC8BD', 8.5, 800);
+}
+function luminaria(x, y, T, t) {
+  caixa(x - 3, y - 3, x + 3, y + 3, 2, ['#2A2A30', '#222227', '#1A1A1F']);
+  const [bx, by] = P(x, y, 2), [tx, ty] = P(x, y, 46);
+  g.strokeStyle = '#3A3A42'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke();
+  const gr = g.createRadialGradient(tx, ty + 2, 0, tx, ty + 2, 16);
+  gr.addColorStop(0, `rgba(${T.luz},.55)`); gr.addColorStop(1, `rgba(${T.luz},0)`);
+  g.fillStyle = gr; g.beginPath(); g.arc(tx, ty + 2, 16, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#2E2C33'; g.beginPath(); g.moveTo(tx - 7, ty + 3); g.lineTo(tx + 7, ty + 3); g.lineTo(tx + 4, ty - 5); g.lineTo(tx - 4, ty - 5); g.closePath(); g.fill();
+  circ(tx, ty + 4, 2.2, `rgb(${T.luz})`);
+}
+const LIVROS = ['#B3403A', '#2563A8', '#E9B52F', '#2F7A4F', '#7A3E9D', '#C2542D', '#D9D2C5'];
+function estante(e, k) {
+  const alto = 46;
+  caixa(e.x0, e.y0, e.x1, e.y1, alto, ['#3A2A20', '#2E2119', '#251A14']);
+  const deFrente = (e.x1 - e.x0) > (e.y1 - e.y0); // a do fundo mostra a face +y; as da parede esquerda, a face +x
+  for (let pr = 0; pr < 3; pr++) {
+    const z = 6 + pr * 14;
+    for (let i = 0; i < 9; i++) {
+      const f = (i + 0.5) / 9, cor = LIVROS[(i * 3 + pr * 5 + k) % LIVROS.length], hl = 8 + ((i + pr) % 3) * 1.5;
+      if (deFrente) { const x = e.x0 + 2 + f * (e.x1 - e.x0 - 4); poli([P(x - 2.2, e.y1, z), P(x + 2.2, e.y1, z), P(x + 2.2, e.y1, z + hl), P(x - 2.2, e.y1, z + hl)], cor); }
+      else { const y = e.y0 + 2 + f * (e.y1 - e.y0 - 4); poli([P(e.x1, y - 2.6, z), P(e.x1, y + 2.6, z), P(e.x1, y + 2.6, z + hl), P(e.x1, y - 2.6, z + hl)], cor); }
+    }
+  }
+}
+function vinheta() {
+  const gr = g.createRadialGradient(LW / 2, LH / 2, LH * 0.35, LW / 2, LH / 2, LW * 0.7);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
+  g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
+}
+function brilhoDoMonitor(m, cor) { // quem trabalha ilumina a própria mesa
+  const [x, y] = P(m.cx, m.topo + 18, 18);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const gr = g.createRadialGradient(x, y, 0, x, y, 46);
+  gr.addColorStop(0, cor + '55'); gr.addColorStop(1, cor + '00');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, 46, 0, Math.PI * 2); g.fill(); g.restore();
+}
+
 // ---------- mesas
 function cadeiraDe(nome) {
   const m = MESAS[nome], T = tema(m.piso);
@@ -1531,8 +1675,8 @@ function mesaDe(nome, t) {
   // plaquinha com o nome na frente da mesa
   const [nx, ny] = P(m.cx - 18, y1, 11);
   g.save(); g.transform(1, 0.5, 0, 1, nx, ny);
-  rr(0, -1, 36, 9, 2, '#FFFFFF', '#00000014'); g.fillStyle = a.cor; g.fillRect(0, -1, 2.5, 9);
-  escrever(curto(nome, 10), 19, 3.6, '#2A2433', 6, 700);
+  rr(0, -1, 36, 9, 2, '#1E1E24', '#FFFFFF14'); g.fillStyle = a.cor; g.fillRect(0, -1, 2.5, 9);
+  escrever(curto(nome, 10), 19, 3.6, '#E8E2D8', 6, 700);
   g.restore();
   // notebook de costas para quem olha: a tampa tem a cor do agente e brilha quando trabalha
   const [lx, ly] = P(x0 + 4, y0 + 3, 16); // de lado, para o rosto aparecer
@@ -1808,9 +1952,6 @@ function quadro(t) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
   g.setTransform(S, 0, 0, S, 0, 0);
-  const fundo = g.createLinearGradient(0, 0, 0, LH);
-  fundo.addColorStop(0, piso % 3 === 1 ? '#121725' : '#F4F2F9'); fundo.addColorStop(1, piso % 3 === 1 ? '#0B0F19' : '#EAE6F3');
-  g.fillStyle = fundo; g.fillRect(0, 0, LW, LH);
   chao(piso, t);
   if (piso === 0) salaFundo(t);
   // tudo o que fica no piso, do fundo para a frente
@@ -1819,7 +1960,10 @@ function quadro(t) {
   for (const n of daqui) {
     const m = MESAS[n];
     objs.push([m.cx + m.topo + 3, () => cadeiraDe(n)], [m.cx + m.topo + 24, () => mesaDe(n, t)]);
+    for (const tr of trechosDivisoria(m)) objs.push([(tr[0] + tr[2]) / 2 + (tr[1] + tr[3]) / 2 + (tr[1] === m.sala.y1 || tr[0] === m.sala.x1 ? 2 : -2), () => divisoria(tr, T)]);
   }
+  luminarias(piso).forEach(l => objs.push([l.x + l.y, () => luminaria(l.x, l.y, T, t)]));
+  ESTANTES.forEach((e, k) => objs.push([(e.x0 + e.x1) / 2 + (e.y0 + e.y1) / 2, () => estante(e, k)]));
   const visiveis = Object.values(atores).filter(a => a.piso === piso && !a.oculto);
   for (const a of visiveis) objs.push([a.x + a.y + 0.5, () => desenharAtor(a, t)]);
   if (piso === 0) {
@@ -1833,12 +1977,17 @@ function quadro(t) {
     objs.push([515 + 242, () => pingPong(t)], [481 + 360, () => sofa('#2F7A4F')], [597 + 365, () => cafe(t)], [450 + 214, () => planta(450, 214, t, 1.3)], [628 + 300, () => planta(628, 300, t, 1.3)]);
   }
   objs.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
+  for (const n of daqui) if (estado[n].situacao === 'trabalhando' && atores[n].local === `mesa:${n}`) brilhoDoMonitor(MESAS[n], AGENTES[n].cor);
+  for (const n of daqui) etiquetaSala(n, MESAS[n], piso);
+  if (piso === 0) { etiquetaArea('INFRA', 540, 96, 52); etiquetaArea('LOUNGE', 480, 372, 34); }
+  else etiquetaArea('LOUNGE', 480, 372, 34);
   for (const v of voos) {
     if (v.piso !== piso) continue;
     const p = Math.min(1, (t - v.t0) / v.dur);
     const [x, y] = P(v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p, 28 + Math.sin(Math.PI * p) * 26);
     item(v.item, x, y);
   }
+  vinheta();
   for (const a of visiveis.sort((a, b) => (a.x + a.y) - (b.x + b.y))) if (!bolha(a, t)) icone(a, t);
   if (t - ultimoPainel > 250) { atualizarPainel(); atualizarAndares(); ultimoPainel = t; }
   requestAnimationFrame(quadro);
