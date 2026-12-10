@@ -157,3 +157,13 @@ test('coworking 2.5D (ADR 0020): personagens com traço, vida no escritório, to
   // a Mnemósine entra no incidente
   assert.match(html, /r\.andar\('Mnemósine', 'incidente4'\)/);
 });
+
+test('caminhos (ADR 0020): A* na grade do piso, desviando de mesas, móveis e do vidro da sala', async () => {
+  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  assert.match(html, /function caminhoNaGrade\(piso, de, para\)/);
+  assert.match(html, /function obstaculos\(piso\)/);
+  assert.match(html, /sem cortar quina/);
+  // a rota sai e chega pela lateral da mesa mais perto do destino
+  assert.match(html, /function ladosDe\(chave\)/);
+  assert.doesNotMatch(html, /r\.push\(\{ x: CORREDOR_X, y: ea\.y \}/); // o corredor fixo saiu
+});

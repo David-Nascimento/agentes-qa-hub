@@ -2,6 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.19.1] - 2026-12-10
+
+### Corrigido
+- **Personagens não atravessam mais mesas e móveis, nem dão a volta na sala.** O caminho fixo pelo corredor da direita virou busca de caminho (A*) numa grade do piso: mesas, cadeiras, estações, sofá, café, plantas e o vidro da sala de incidente são obstáculos. Para a mesa ao lado o trajeto agora é quase uma reta (167 contra 160 em linha reta, antes 292).
+- Na mesa, o agente sai e chega pela lateral mais perto do destino.
+- A sala de incidente ganhou uma segunda porta, do lado do Jenkins.
+
 ## [0.19.0] - 2026-12-10
 
 ### Alterado

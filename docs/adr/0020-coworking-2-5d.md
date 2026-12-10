@@ -17,7 +17,8 @@ Três direções visuais foram comparadas (estúdio isométrico, Olimpo moderno 
 3. **Postura pelo estado**: andando (pernas, balanço, de costas quando vai para o fundo), digitando, cochilando, comemorando, e na mesa um ciclo próprio de café, alongamento e celular.
 4. **Vida no escritório**: sem fluxo, um agente livre por vez faz algo (café, visita, sofá, bebedouro, quadro). Durante o build, até dois vão torcer perto do Jenkins; eventos leves (log, nova tentativa) não os interrompem. Na interrupção, quem passeava volta andando, em vez de ser teletransportado.
 5. **Sala de incidente** própria, de vidro, com placa livre/em uso, tela com o erro, giroflex e piso avermelhado. A Mnemósine entra junto no incidente.
-6. **Continua somente leitura**: nenhuma rota, requisição ou API nova. A página segue só com `EventSource`.
+6. **Caminhos com A\*** numa grade de 6 unidades do piso, com os móveis como obstáculos e o caminho esticado por linha de visão; na mesa, entra e sai pela lateral mais perto do destino.
+7. **Continua somente leitura**: nenhuma rota, requisição ou API nova. A página segue só com `EventSource`.
 
 ## Consequências
 

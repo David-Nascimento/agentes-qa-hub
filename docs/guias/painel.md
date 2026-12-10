@@ -79,7 +79,7 @@ Os agentes não ficam parados esperando evento:
 - **Na mesa**, cada um tem seu ritmo: digita quando trabalha e, quando não, toma um gole de café, se alonga ou olha o celular. Quem fica ocioso por 20 s cochila (o Argos nunca dorme).
 - **Durante o build**, até dois colegas livres vão até o Jenkins torcer ("Vai passar!", "Tô de olho nos logs") e voltam quando ele termina. Logs e novas tentativas não os mandam de volta; o resultado do build sim.
 - **Quando um fluxo termina bem**, todo mundo comemora pulando.
-- Andando, os personagens balançam e mexem as pernas; indo para o fundo da sala, aparecem de costas.
+- Andando, os personagens balançam e mexem as pernas; indo para o fundo da sala, aparecem de costas. O caminho é calculado (A*) desviando de mesas, móveis e do vidro da sala de incidente, que tem duas portas.
 
 Quando um evento chega, quem estava passeando volta andando para a mesa, sem sumir de onde estava.
 
