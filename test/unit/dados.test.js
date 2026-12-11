@@ -101,3 +101,20 @@ test('dois processos no mesmo arquivo: cada pedido sai para um só', async () =>
     a.fechar(); b.fechar();
   } finally { await rm(pasta, { recursive: true, force: true }); }
 });
+
+test('incidentes (migração 2): banco da versão 1 sobe para a 2; abrir, orientar e fechar uma vez só', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(MIGRACOES[0]);
+  db.exec('PRAGMA user_version = 1'); // um banco da 0.26.0
+  assert.equal(migrar(db), MIGRACOES.length);
+  assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name = 'incidentes'").get());
+  const b = novo();
+  const i = b.incidentes.abrir({ story: 'PROJ-1', etapa: 4, agente: 'Hefesto', categoria: '', ambiente: true, job: 'karate', msg: '401' });
+  assert.equal(i.ambiente, true);
+  b.incidentes.orientar({ id: i.id, acao: 'renove o token', categoria: 'acesso', ambiente: true });
+  assert.equal(b.incidentes.abertos()[0].acao, 'renove o token');
+  assert.deepEqual(b.incidentes.fechar([i.id], 'PROJ-2 passou da etapa 4'), [i.id]);
+  assert.deepEqual(b.incidentes.fechar([i.id], 'de novo'), [], 'outro processo já fechou: não fecha duas vezes');
+  assert.equal(b.incidentes.ver(i.id).via, 'PROJ-2 passou da etapa 4');
+  assert.equal(b.incidentes.abertos().length, 0);
+});

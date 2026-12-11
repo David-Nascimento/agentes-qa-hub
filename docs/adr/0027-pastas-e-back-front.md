@@ -19,4 +19,4 @@ O painel era um único `index.html` com 2.500 linhas: estilo, regras dos eventos
 
 - Cada arquivo do front tem um assunto e um tamanho que dá para revisar.
 - Os scripts continuam clássicos (sem módulos ES) para não mudar o comportamento; trocar por módulos é um passo à parte.
-- O fechamento visual do incidente ainda é calculado no front; levar a regra para a Têmis gravar no banco é o próximo passo (ponto de atenção na arquitetura).
+- O fechamento visual do incidente ainda era calculado no front; passou para a Têmis no [ADR 0028](0028-incidentes-no-back-e-retomada-no-zephyr.md).

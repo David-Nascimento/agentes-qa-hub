@@ -20,4 +20,4 @@ Cada fluxo começava e terminava com um comando. Não havia fila, nem como retom
 
 - "Zero dependências" continua: o SQLite é do próprio Node. O mínimo passa a ser Node 22.13 (antes 22.9); os scripts usam `--disable-warning=ExperimentalWarning`.
 - Um só servidor de banco não escala para várias máquinas: o próximo degrau troca o SQLite por Postgres atrás da mesma camada `dados/`, sem mudar agentes.
-- A criação dos casos no Zephyr guarda o ponto de controle depois de criar todos: se o processo cair no meio dessa chamada, a retomada pode criar de novo os que já tinham ido. A busca por caso existente pelo nome é o próximo passo para fechar essa janela.
+- A criação dos casos no Zephyr guarda o ponto de controle depois de criar todos: se o processo cair no meio dessa chamada, a retomada pode criar de novo os que já tinham ido. A busca por caso existente pelo nome é o próximo passo para fechar essa janela. Fechado no [ADR 0028](0028-incidentes-no-back-e-retomada-no-zephyr.md).

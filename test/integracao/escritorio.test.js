@@ -12,6 +12,8 @@ import { executarFluxo } from '../../src/agentes/zeus.js';
 import { criarHestia } from '../../src/agentes/hestia.js';
 import { abrirBanco } from '../../src/dados/banco.js';
 import { criarPainel } from '../../src/painel/servidor.js';
+import { criarVigiaDeIncidentes } from '../../src/agentes/temis.js';
+import { criarHermes } from '../../src/agentes/hermes.js';
 
 let mock, base, pasta;
 before(async () => {
@@ -58,7 +60,7 @@ test('retomada: o pedido cai no meio da gravação e, ao voltar, não cria caso,
   await assert.rejects(executarFluxo(cfg, 'PROJ-101', { saida: pasta, retomada: bomba }), /queda simulada/);
   const antes = { casos: mock.estado().casos.length, builds: mock.estado().builds.length, resultados: mock.estado().resultados.length };
   assert.equal(antes.resultados, 1);
-  assert.deepEqual([...ponto.m.keys()], ['cenarios', 'casos', 'execucao', 'triagem', 'gravados']);
+  assert.deepEqual([...ponto.m.keys()], ['cenarios', 'casos_parcial', 'casos', 'execucao', 'triagem', 'gravados']);
   const r = await executarFluxo(cfg, 'PROJ-101', { saida: pasta, retomada: ponto });
   assert.equal(mock.estado().casos.length, antes.casos, 'nenhum caso novo');
   assert.equal(mock.estado().builds.length, antes.builds, 'nenhum build novo');
@@ -159,4 +161,52 @@ test('painel lendo o banco: histórico e eventos novos pelo SSE; a página vem d
     await painel.parar();
     banco.fechar();
   }
+});
+
+test('incidentes no back (ADR 0028): a Têmis grava no banco; o painel recebe o retrato dos abertos ao conectar', async () => {
+  const arq = join(pasta, 'incidentes.db');
+  const banco = abrirBanco(arq);
+  const cfg = carregarConfig(env());
+  const tirar = [adicionarDestino(e => banco.eventos.gravar(e)), adicionarDestino(criarVigiaDeIncidentes(cfg, banco.incidentes))];
+  try {
+    emitir(cfg, { agente: 'Hefesto', tipo: 'erro', story: 'PROJ-1', etapa: 4, categoria: 'acesso', job: 'karate', msg: 'Jenkins 401' });
+    emitir(cfg, { agente: 'Hermes', tipo: 'erro', story: 'PROJ-2', etapa: 3, categoria: 'dados', msg: 'Zephyr recusou' });
+    emitir(cfg, { agente: 'Zeus', tipo: 'etapa', story: 'PROJ-3', etapa: 5 });
+    const tipos = banco.eventos.ultimos(20).linhas.map(l => JSON.parse(l).tipo);
+    assert.deepEqual(tipos, ['erro', 'incidente_aberto', 'erro', 'incidente_aberto', 'etapa', 'incidente_resolvido'], 'a decisão vem logo depois do evento que a causou');
+    assert.deepEqual(banco.incidentes.abertos().map(i => i.story), ['PROJ-2']);
+    const painel = criarPainel({ banco: arq, arquivo: join(pasta, 'nao-existe.jsonl'), porta: 0, intervaloMs: 30 });
+    const porta = await painel.iniciar();
+    try {
+      setTimeout(() => banco.eventos.gravar({ agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-9' }), 80);
+      const sse = await get(porta, '/eventos');
+      const retrato = JSON.parse(sse.corpo.match(/event: incidentes\ndata: (.*)\n/)[1]);
+      assert.deepEqual(retrato.map(i => [i.tipo, i.story, i.etapa, i.ambiente]), [['incidente_aberto', 'PROJ-2', 3, false]]);
+    } finally { await painel.parar(); }
+  } finally { tirar.forEach(f => f()); banco.fechar(); }
+});
+
+test('retomada no Zephyr: cada caso criado vai para o ponto na hora e, se a queda foi no meio, o Hermes acha o que já existe', async () => {
+  mock.reset();
+  const cfg = carregarConfig(env());
+  const hermes = criarHermes(cfg);
+  const cenarios = [
+    { id: 'PROJ-101-CA01', nome: 'Login válido', criterio: 'a', passos: ['Dado x'] },
+    { id: 'PROJ-101-CA02', nome: 'Senha errada', criterio: 'b', passos: ['Dado y'] },
+    { id: 'PROJ-101-CA03', nome: 'Conta bloqueada', criterio: 'c', passos: ['Dado z'] },
+  ];
+  // primeira tentativa cai depois de criar o 2º caso no Zephyr, antes de anotar no ponto de controle
+  const anotados = {};
+  let n = 0;
+  await assert.rejects(hermes.criarCasos(cenarios, 'PROJ-101', { aoCriar: (id, k) => { if (++n === 2) throw new Error('queda'); anotados[id] = k; } }), /queda/);
+  assert.equal(mock.estado().casos.length, 2);
+  assert.deepEqual(Object.keys(anotados), ['PROJ-101-CA01']);
+  // retomada: o 1º vem do ponto, o 2º é achado no Zephyr, só o 3º é criado
+  const r = await hermes.criarCasos(cenarios, 'PROJ-101', { jaCriadas: anotados, conferirAntes: true });
+  assert.equal(mock.estado().casos.length, 3, 'nenhum caso repetido');
+  assert.deepEqual(Object.values(r), mock.estado().casos.map(c => c.key));
+  // sem retomada não procura (a criação normal continua com uma chamada por caso)
+  mock.reset();
+  await hermes.criarCasos(cenarios.slice(0, 1), 'PROJ-101', { conferirAntes: false });
+  assert.equal(mock.estado().casos.length, 1);
 });

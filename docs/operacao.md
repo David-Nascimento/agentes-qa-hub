@@ -23,7 +23,7 @@
 | `npm run temis -- revisar <STORY>` | Mostra a revisão da Têmis | Não |
 | `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar | Não (só grava a aprovação em `saida/`) |
 | `npm run temis -- relatorio [DIA]` | Relatório do dia | Não |
-| `npm run temis -- incidentes` | Erros escalados | Não |
+| `npm run temis -- incidentes` | Incidentes abertos e como cada um fecha | Não |
 | `npm run temis -- resolver [STORY] [nota]` | Encerra o incidente aberto no painel (sem STORY: todos) | Não (só registra em `saida/temis/resolvidos.jsonl`) |
 | `npm run temis -- conexoes` | Testa Jira, Zephyr, Jenkins, GitHub e IA (só lista os modelos, sem gastar tokens) e diz a causa de cada falha (só GET) | Não |
 | `<qualquer comando> --ambiente empresa` | Usa o `.env.empresa` por cima do `.env` | — |

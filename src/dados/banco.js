@@ -1,6 +1,6 @@
 // Banco do escritório (ADR 0026): SQLite que já vem no Node (node:sqlite), sem dependência.
 // Um arquivo (saida/agentes.db) guarda a fila de pedidos, os pontos de controle de cada etapa,
-// os eventos (o barramento que o painel lê) e a trava do escritório. Vários processos podem abrir
+// os eventos (o barramento que o painel lê), os incidentes e a trava do escritório. Vários processos podem abrir
 // o mesmo arquivo: WAL e espera de até 5 s quando outro estiver gravando.
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { criarFila } from './fila.js';
 import { criarPontos } from './pontos.js';
 import { criarEventos } from './eventos.js';
 import { criarTrava } from './trava.js';
+import { criarIncidentes } from './incidentes.js';
 
 // Cada migração roda uma vez, em ordem; PRAGMA user_version guarda até onde o arquivo já foi.
 // Nunca edite uma migração publicada: crie a próxima.
@@ -54,6 +55,23 @@ export const MIGRACOES = [
      valor TEXT NOT NULL,
      em TEXT NOT NULL
    );`,
+  // 2 · incidentes decididos pela Têmis (ADR 0028)
+  `CREATE TABLE incidentes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     story TEXT,
+     etapa INTEGER,
+     agente TEXT NOT NULL,
+     categoria TEXT NOT NULL DEFAULT '',
+     ambiente INTEGER NOT NULL DEFAULT 1,
+     job TEXT,
+     msg TEXT NOT NULL DEFAULT '',
+     acao TEXT NOT NULL DEFAULT '',
+     aberto_em TEXT NOT NULL,
+     resolvido_em TEXT,
+     via TEXT,
+     por TEXT
+   );
+   CREATE INDEX incidentes_abertos ON incidentes (resolvido_em, story);`,
 ];
 
 export { emTransacao };
@@ -88,6 +106,7 @@ export function abrirBanco(arquivo = 'saida/agentes.db', { agora = () => new Dat
     pontos: criarPontos(db, quando),
     eventos: criarEventos(db),
     trava: criarTrava(db, quando),
+    incidentes: criarIncidentes(db, quando),
     fechar: () => db.close(),
   };
 }

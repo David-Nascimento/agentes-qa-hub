@@ -23,7 +23,7 @@ import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
 import { executarFluxo, executarVarias, linhaDoResultado, resumoVarias } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
-import { aprovar, conexoesTexto, diagnosticarConexoes, relatorioDoDia, resolverIncidente } from '../agentes/temis.js';
+import { aprovar, conexoesTexto, criarVigiaDeIncidentes, diagnosticarConexoes, relatorioDoDia, resolverIncidente } from '../agentes/temis.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 import { criarClienteJenkins } from '../integracoes/jenkins.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
@@ -62,8 +62,8 @@ Uso:
   npm run jano    -- testar <NOME> [STORY]   chama um agente registrado sozinho e mostra o parecer
   npm run temis   -- aprovar <STORY>         aprova os cenários para o Zeus gravar no Zephyr
   npm run temis   -- resolver [STORY] [nota]  encerra o incidente aberto no painel (sem STORY: todos)
+  npm run temis   -- incidentes              incidentes abertos (banco) e quando cada um fecha
   npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
-  npm run temis   -- incidentes              erros escalados pela Têmis
   npm run temis   -- conexoes                testa Jira, Zephyr, Jenkins, GitHub e IA e diz a causa de cada falha
 
 Qualquer comando aceita --ambiente <nome>: o .env.<nome> (ex.: .env.empresa) vale por cima do .env.
@@ -125,6 +125,8 @@ async function main() {
   if (process.env.BANCO !== 'off' && !cfg.banco.arquivo) cfg.banco.arquivo = join('saida', 'agentes.db');
   const banco = cfg.banco.arquivo ? abrirBanco(cfg.banco.arquivo) : null;
   if (banco) adicionarDestino(e => banco.eventos.gravar(e));
+  // a Têmis decide abrir e resolver incidentes no back (ADR 0028); o painel só mostra
+  adicionarDestino(criarVigiaDeIncidentes(cfg, banco ? banco.incidentes : undefined));
   cfgAtual = cfg;
   // --junit <caminho>: usa o resultado que já existe, de qualquer pipeline (EXECUTOR=junit só nesta execução)
   if (junit) cfg.executor = { ...cfg.executor, tipo: 'junit', junit };
@@ -339,6 +341,13 @@ async function main() {
         const r = await resolverIncidente(alvo, { nota });
         emitir(cfg, { agente: 'Têmis', tipo: 'incidente_resolvido', story: alvo || null, por: r.por, via: 'manual', msg: `Incidente${alvo ? ` da ${alvo}` : 's'} resolvido${alvo ? '' : 's'} por ${r.por}${nota ? `: ${nota}` : ''}` });
         console.log(`Têmis: incidente${alvo ? ` da ${alvo}` : 's abertos'} marcado${alvo ? '' : 's'} como resolvido${alvo ? '' : 's'} por ${r.por}. A sala de incidente do painel fecha.`);
+      } else if (acao === 'incidentes') {
+        const historicoMd = join(cfg.temis.pasta || join('saida', 'temis'), 'incidentes.md');
+        if (!banco) { console.log(await readFile(historicoMd, 'utf8').catch(() => 'Nenhum incidente escalado.')); break; }
+        const abertos = banco.incidentes.abertos();
+        console.log(abertos.length ? `Incidentes abertos (${abertos.length}):` : 'Nenhum incidente aberto.');
+        for (const i of abertos) console.log(`  #${i.id} ${i.story || '—'} · ${i.etapa ? `etapa ${i.etapa}/5` : 'antes de começar'} · ${i.agente} · ${i.categoria || 'sem categoria'}: ${i.msg}\n     fecha quando ${i.ambiente ? 'qualquer story' : `a ${i.story}`} ${i.etapa ? `passar da etapa ${i.etapa}` : 'começar o fluxo'}, ou: npm run temis -- resolver ${i.story || ''}`);
+        console.log(`Histórico de todas as escaladas: ${historicoMd}`);
       } else if (acao === 'aprovar' && alvo) {
         const r = await aprovar(alvo);
         emitir(cfg, { agente: 'Têmis', tipo: 'aprovacao', story: alvo, por: r.por, novos: r.novos, msg: `Aprovado por ${r.por}` });
@@ -362,8 +371,6 @@ async function main() {
         const linhas = await diagnosticarConexoes(c, { jira: criarClienteJira(c), jenkins: criarClienteJenkins(c), github: cfg.github?.token ? criarClienteGitHub(c) : null, ia });
         console.log(conexoesTexto(linhas, cfg.ambiente));
         if (linhas.some(l => !l.ok)) process.exitCode = 1;
-      } else if (acao === 'incidentes') {
-        console.log(await readFile(join(cfg.temis.pasta || join('saida', 'temis'), 'incidentes.md'), 'utf8').catch(() => 'Nenhum incidente escalado.'));
       } else console.log(AJUDA);
       break;
     }

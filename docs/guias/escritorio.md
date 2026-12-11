@@ -62,6 +62,7 @@ Cada pedido guarda no banco o que cada etapa já produziu:
 | Ponto | O que guarda | Ao retomar |
 | --- | --- | --- |
 | `cenarios` | os cenários gerados (com IA, a mesma resposta) | não gera de novo |
+| `casos_parcial` | cada caso, assim que é criado no Zephyr | não cria de novo os que já foram; na retomada, o Hermes ainda procura no Zephyr (só leitura) o que pode ter sido criado no instante da queda |
 | `casos` | os casos criados no Zephyr | não cria de novo |
 | `execucao` | builds e resultados de cada camada | não dispara build de novo |
 | `triagem` | a triagem da Mnemósine | não registra o histórico duas vezes |

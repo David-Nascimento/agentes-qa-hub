@@ -63,9 +63,32 @@ export function criarHermes(cfg) {
     return d.key;
   }
 
-  async function criarCasos(cenarios, storyKey) {
+  // Só leitura: o caso deste cenário já está no Zephyr? (mesmo nome e o rótulo do cenário ou a story ligada)
+  async function buscarCasoExistente(cenario, storyKey) {
+    if (cfg.dryRun) return null;
+    try {
+      const tql = `projectKey = "${cfg.jira.project}" AND name = "${cenario.nome.replace(/["\\]/g, ' ')}"`;
+      const lista = await jira.buscarCasos(tql);
+      const achado = (Array.isArray(lista) ? lista : lista?.values || []).find(c =>
+        c.name === cenario.nome && ((c.labels || []).includes(cenario.id) || [].concat(c.issueLinks || []).some(l => (l?.issueKey || l?.key || l) === storyKey)));
+      return achado?.key || null;
+    } catch (e) {
+      log(`não consegui conferir no Zephyr se o caso de "${cenario.nome}" já existe (${e.message}); vou criar`);
+      return null;
+    }
+  }
+
+  // jaCriadas: os que o ponto de controle já tem; aoCriar: avisa cada um na hora (o Zeus grava);
+  // conferirAntes: numa retomada, procura no Zephyr antes de criar (fecha a janela da queda no meio)
+  async function criarCasos(cenarios, storyKey, { jaCriadas = {}, aoCriar = () => {}, conferirAntes = false } = {}) {
     const chaves = {};
-    for (const c of cenarios) chaves[c.id] = await criarCaso(c, storyKey); // em série: respeita o limite do Jira
+    for (const c of cenarios) { // em série: respeita o limite do Jira
+      if (jaCriadas[c.id]) { chaves[c.id] = jaCriadas[c.id]; continue; }
+      const existente = conferirAntes ? await buscarCasoExistente(c, storyKey) : null;
+      if (existente) log(`Caso ${existente} já estava no Zephyr: ${c.nome} (não cria de novo)`);
+      chaves[c.id] = existente || await criarCaso(c, storyKey);
+      aoCriar(c.id, chaves[c.id]);
+    }
     return chaves;
   }
 
@@ -85,7 +108,7 @@ export function criarHermes(cfg) {
     return { status };
   }
 
-  return { lerStory, listarCampos, criarCasos, gravarResultado };
+  return { lerStory, listarCampos, criarCasos, buscarCasoExistente, gravarResultado };
 }
 
 // campo próprio do Jira: texto, lista de textos ou opções ({ value } / { name })

@@ -2,6 +2,19 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.26.1] - 2026-12-11
+
+Fecha as pontas do degrau 1 (ADR 0028).
+
+### Alterado
+- **Incidente decidido no back:** a Têmis abre, reclassifica e resolve os incidentes (`decidirIncidentes`), guarda no banco (tabela `incidentes`, migração 2) e avisa com `incidente_aberto`, `incidente_orientado` e `incidente_resolvido`. O painel só mostra e, ao conectar, recebe do banco os incidentes ainda abertos. Nenhuma regra de negócio no front.
+- `npm run temis -- incidentes` mostra os abertos e como cada um fecha (sem banco, o histórico de escaladas, como antes).
+- A escalada passa a reclassificar o incidente: um erro sem categoria conta como de ambiente até a Têmis dizer que é de dados.
+- Terminar só uma parte do fluxo (`--tarefas`) conta como passar até a etapa que essa parte cobre.
+
+### Corrigido
+- **Retomada sem caso repetido no Zephyr:** cada caso criado vai na hora para o ponto de controle `casos_parcial`; na retomada, o Hermes procura no Zephyr (só leitura) o que pode ter sido criado no instante da queda.
+
 ## [0.26.0] - 2026-12-11
 
 ### Adicionado

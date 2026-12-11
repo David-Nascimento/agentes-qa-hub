@@ -36,34 +36,29 @@ function limparFluxosVelhos() {
   for (const o of fim.slice(6)) delete fluxos[o.story];
 }
 
-// ---------- incidentes até a resolução (ADR 0024)
-// Erro de ambiente (acesso, configuração, instabilidade) é do sistema: resolve quando QUALQUER story passa da etapa.
-// Erro de dados ou do fluxo é da story: resolve quando ELA passa da etapa ou termina bem.
-// Também resolvem: o Argos ver o job do incidente voltar a passar e `npm run temis -- resolver`.
-const DE_AMBIENTE = new Set(['acesso', 'configuracao', 'instabilidade']);
-function abrirIncidente(i) {
-  const igual = incidentes.findIndex(x => x.story === i.story && x.etapa === i.etapa);
-  if (igual >= 0) incidentes.splice(igual, 1);
-  incidentes.push({ ...i, id: `${i.story || '?'}#${i.etapa ?? 0}#${i.ts}`, oculto: false, ambiente: DE_AMBIENTE.has(i.categoria) || !i.categoria });
+// ---------- incidentes (ADR 0024 e 0028): quem abre e quem resolve é a Têmis, no back.
+// O painel só mostra: incidente_aberto põe na sala, incidente_resolvido tira. Nenhuma regra aqui.
+function abrirIncidente(e, ts) {
+  const id = e.incidente;
+  // o mesmo erro de novo na mesma story e etapa: a Têmis substituiu o anterior
+  for (let k = incidentes.length - 1; k >= 0; k--) if (incidentes[k].id === id || (incidentes[k].story === (e.story || null) && incidentes[k].etapa === (e.etapa || null))) incidentes.splice(k, 1);
+  incidentes.push({ id, story: e.story || null, etapa: e.etapa || null, agente: estado[e.alvo] ? e.alvo : 'Zeus', msg: e.erro || e.msg || 'Erro', ts: e.abertoEm ? Date.parse(e.abertoEm) : ts, categoria: e.categoria || '', ambiente: !!e.ambiente, job: e.job || null, acao: e.acao || '', orientacao: e.categoria || '', oculto: false });
   incidente = incidentes.at(-1);
 }
-function passouDaEtapa(e, f) {
-  if (e.tipo === 'etapa') return { story: e.story || f?.story, etapa: e.etapa - 1 };
-  if (e.tipo === 'fluxo_fim' && !e.bloqueado) return { story: e.story || f?.story, etapa: 5 };
-  if (e.tipo === 'build' && !(e.resultado === 'FAILURE' && !e.pass && !e.fail)) return { story: e.story || f?.story, etapa: 4 };
-  return null;
+// o retrato que o servidor manda ao conectar (os abertos no banco): substitui a lista
+function incidentesAbertos(lista) {
+  const ocultos = new Set(incidentes.filter(i => i.oculto).map(i => i.id));
+  incidentes.length = 0;
+  for (const e of lista) abrirIncidente(e, agora());
+  for (const i of incidentes) i.oculto = ocultos.has(i.id);
+  incidente = incidentes.at(-1) || null;
 }
-function resolverIncidentes(e, f, ts) {
-  if (!incidentes.length) return [];
-  let fechar = [];
-  const passo = passouDaEtapa(e, f);
-  if (passo) fechar = incidentes.filter(i => i.ts < ts && (i.etapa || 0) <= passo.etapa && (i.ambiente || i.story === passo.story));
-  else if (e.tipo === 'alerta' && e.nivel === 'ok' && /pipeline_voltou/.test(e.categoria || '')) {
-    const job = String(e.chave || '').replace(/^jenkins:/, '');
-    fechar = incidentes.filter(i => i.etapa === 4 && i.job && (job === i.job || (e.msg || '').includes(i.job)));
-  } else if (e.tipo === 'incidente_resolvido') fechar = incidentes.filter(i => !e.story || i.story === e.story);
+function resolverIncidentes(e) {
+  if (e.tipo !== 'incidente_resolvido' || !incidentes.length) return [];
+  // decisão da Têmis (com id) ou o pedido da pessoa (npm run temis -- resolver, sem id)
+  const fechar = e.incidente != null ? incidentes.filter(i => i.id === e.incidente) : incidentes.filter(i => !e.story || i.story === e.story);
   if (!fechar.length) return [];
-  const via = e.tipo === 'incidente_resolvido' ? `resolvido por ${e.por || 'QA'}` : e.tipo === 'alerta' ? 'o Argos viu o job voltar a passar' : `${passo.story} passou da etapa ${passo.etapa}`;
+  const via = e.via && e.via !== 'manual' ? e.via : `resolvido por ${e.por || 'QA'}`;
   for (const i of fechar) {
     incidentes.splice(incidentes.indexOf(i), 1);
     for (const h of historico) if (h.erro && h.story === i.story && !h.resolvido) h.resolvido = via;
@@ -131,7 +126,7 @@ function aplicar(e, recente) {
   // várias stories (ADR 0024): cada evento vai para o fluxo da story dele; sem story, para o fluxo em foco
   let f = e.story && e.tipo !== 'fluxo_inicio' ? fluxos[e.story] || null : fluxo;
   if (f && FLUXO_DO_EVENTO.has(e.tipo)) fluxo = f; // o quadro mostra a story que acabou de andar
-  e._resolveu = resolverIncidentes(e, f, ts);
+  e._resolveu = resolverIncidentes(e);
   switch (e.tipo) {
     case 'fluxo_inicio':
       f = fluxo = fluxos[e.story] = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, job: e.job, fim: false, tempos: {}, cor: corDaStory(e.story) };
@@ -177,7 +172,6 @@ function aplicar(e, recente) {
       break;
     case 'erro':
       marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);
-      abrirIncidente({ agente: estado[e.agente] ? e.agente : 'Zeus', etapa: e.etapa || null, msg: e.msg || 'Erro', ts, story: e.story || (f && !f.fim ? f.story : null), categoria: e.categoria || '', job: e.job || f?.job || null, acao: e.acao || '', orientacao: e.acao ? 'orientação' : '' });
       if (f && !f.fim) {
         fecharEtapa(f, ts);
         f.fim = true;
@@ -213,7 +207,6 @@ function aplicar(e, recente) {
       marcar('Têmis', 'trabalhando', t);
       break;
     case 'escalada':
-      { const alvo = incidentes.filter(i => !e.story || i.story === e.story).at(-1); if (alvo) { alvo.acao = e.acao; alvo.orientacao = e.categoria; } }
       marcar('Têmis', 'erro', t, 9000);
       break;
     case 'monitor_inicio':
@@ -228,6 +221,12 @@ function aplicar(e, recente) {
       break;
     case 'log':
       if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!f || f.fim || e.agente === f.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
+      break;
+    case 'incidente_aberto':
+      abrirIncidente(e, ts);
+      break;
+    case 'incidente_orientado':
+      { const alvo = incidentes.find(i => i.id === e.incidente); if (alvo) Object.assign(alvo, { acao: e.acao || alvo.acao, orientacao: e.categoria || alvo.orientacao, categoria: e.categoria || alvo.categoria, ambiente: !!e.ambiente }); }
       break;
     case 'incidente_resolvido':
       marcar('Têmis', 'ok', t, 6000);

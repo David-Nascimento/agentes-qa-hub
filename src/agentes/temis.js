@@ -282,7 +282,7 @@ export function criarTemis(cfg, story, { agora = () => Date.now(), saida = 'said
       erroEtapa.orientacao = acao;
       erroEtapa.categoria = categoria;
       const msg = `${erroEtapa.agente}${erroEtapa.etapa ? ` na etapa ${erroEtapa.etapa}/5` : ''}: ${acao}`;
-      emitir(cfg, { agente: 'Têmis', tipo: 'escalada', story, etapa: erroEtapa.etapa || null, alvo: erroEtapa.agente, categoria, acao, msg });
+      emitir(cfg, { agente: 'Têmis', tipo: 'escalada', story, etapa: erroEtapa.etapa || null, alvo: erroEtapa.agente, categoria, ambiente: DE_AMBIENTE.has(categoria), acao, msg });
       try {
         mkdirSync(pasta, { recursive: true });
         appendFileSync(join(pasta, 'incidentes.md'),
@@ -322,6 +322,91 @@ export async function resolverIncidente(story, { saida = 'saida', por = quemSou(
   await mkdir(pasta, { recursive: true });
   await writeFile(join(pasta, 'resolvidos.jsonl'), JSON.stringify(registro) + '\n', { flag: 'a' });
   return registro;
+}
+
+// ------------------------------------------------------------------ incidentes: quem decide é a Têmis (ADR 0028)
+// Erro de ambiente (acesso, configuração, instabilidade, ou sem categoria) é do sistema: resolve quando
+// QUALQUER story passa da etapa. Erro de dados ou do fluxo é da story: resolve quando ELA passa da etapa ou
+// termina bem. Também resolvem: o Argos ver o job do incidente voltar a passar e `npm run temis -- resolver`.
+export const DE_AMBIENTE = new Set(['acesso', 'configuracao', 'instabilidade']);
+const ehDeAmbiente = categoria => !categoria || DE_AMBIENTE.has(categoria);
+
+export function passouDaEtapa(e) {
+  if (!e.story) return null;
+  if (e.tipo === 'etapa' && e.etapa) return { story: e.story, etapa: e.etapa - 1 };
+  // terminar só uma parte (--tarefas) conta até a etapa que essa parte cobre
+  if (e.tipo === 'fluxo_fim' && !e.bloqueado) return { story: e.story, etapa: { cenarios: 2, casos: 3, executar: 4 }[e.parcial] || 5 };
+  if (e.tipo === 'build' && !(e.resultado === 'FAILURE' && !e.pass && !e.fail)) return { story: e.story, etapa: 4 };
+  return null;
+}
+
+// Puro: dado o que está aberto e um evento, o que muda. Os eventos que a própria Têmis gera
+// (com `incidente`) são ignorados, para não decidir em cima da própria decisão.
+export function decidirIncidentes(abertos, e) {
+  if (!e || e.incidente || e.tipo === 'incidente_aberto') return {};
+  if (e.tipo === 'erro') {
+    const story = e.story || null, etapa = e.etapa || null;
+    return {
+      abrir: { story, etapa, agente: e.agente || 'Zeus', categoria: e.categoria || '', ambiente: ehDeAmbiente(e.categoria), job: e.job || null, msg: e.msg || 'Erro', acao: e.acao || '' },
+      // o mesmo erro de novo na mesma story e etapa substitui o anterior (não duplica)
+      substituir: abertos.filter(i => i.story === story && i.etapa === etapa).map(i => i.id),
+    };
+  }
+  if (e.tipo === 'escalada') {
+    const alvo = abertos.filter(i => !e.story || i.story === e.story).at(-1);
+    return alvo ? { orientar: { id: alvo.id, acao: e.acao || '', categoria: e.categoria || '', ambiente: ehDeAmbiente(e.categoria) } } : {};
+  }
+  let fechar = [], via = '', por = null;
+  const passo = passouDaEtapa(e);
+  if (passo) {
+    fechar = abertos.filter(i => (i.etapa || 0) <= passo.etapa && (i.ambiente || i.story === passo.story));
+    via = `${passo.story} passou da etapa ${passo.etapa}`;
+  } else if (e.tipo === 'alerta' && e.nivel === 'ok' && /pipeline_voltou/.test(e.categoria || '')) {
+    const job = String(e.chave || '').replace(/^jenkins:/, '');
+    fechar = abertos.filter(i => i.etapa === 4 && i.job && (job === i.job || (e.msg || '').includes(i.job)));
+    via = 'o Argos viu o job voltar a passar';
+  } else if (e.tipo === 'incidente_resolvido') {
+    fechar = abertos.filter(i => !e.story || i.story === e.story);
+    por = e.por || null;
+    via = `resolvido por ${e.por || 'QA'}`;
+  }
+  return fechar.length ? { fechar: fechar.map(i => i.id), via, por } : {};
+}
+
+// Sem banco (BANCO=off) a Têmis lembra só neste processo.
+export function incidentesEmMemoria(agora = () => new Date()) {
+  const lista = [];
+  let seq = 0;
+  return {
+    abrir: i => { const n = { ...i, id: ++seq, abertoEm: i.em || agora().toISOString(), resolvidoEm: null }; lista.push(n); return n; },
+    abertos: () => lista.filter(i => !i.resolvidoEm),
+    fechar: (ids, via, por = null) => ids.filter(id => { const i = lista.find(x => x.id === id && !x.resolvidoEm); if (i) Object.assign(i, { resolvidoEm: agora().toISOString(), via, por }); return !!i; }),
+    orientar: ({ id, ...o }) => { const i = lista.find(x => x.id === id); if (i) Object.assign(i, o); },
+  };
+}
+
+// Destino dos eventos (o CLI registra junto do banco): aplica a regra e publica a decisão
+// como incidente_aberto / incidente_resolvido, que é o que o painel desenha.
+export function criarVigiaDeIncidentes(cfg, loja = incidentesEmMemoria()) {
+  return e => {
+    const d = decidirIncidentes(loja.abertos(), e);
+    if (d.abrir) {
+      if (d.substituir.length) loja.fechar(d.substituir, 'substituído pelo mesmo erro de novo');
+      const i = loja.abrir({ ...d.abrir, em: e.ts });
+      emitir(cfg, { agente: 'Têmis', tipo: 'incidente_aberto', incidente: i.id, story: i.story, etapa: i.etapa, alvo: i.agente, categoria: i.categoria, ambiente: i.ambiente, job: i.job, erro: i.msg, acao: i.acao, abertoEm: i.abertoEm, msg: `Incidente aberto${i.story ? ` na ${i.story}` : ''}${i.etapa ? ` (etapa ${i.etapa}/5)` : ''}` });
+    }
+    if (d.orientar) {
+      loja.orientar(d.orientar);
+      emitir(cfg, { agente: 'Têmis', tipo: 'incidente_orientado', incidente: d.orientar.id, story: e.story || null, categoria: d.orientar.categoria, ambiente: d.orientar.ambiente, acao: d.orientar.acao, msg: d.orientar.acao });
+    }
+    if (d.fechar) {
+      const antes = new Map(loja.abertos().map(i => [i.id, i]));
+      for (const id of loja.fechar(d.fechar, d.via, d.por)) {
+        const i = antes.get(id) || {};
+        emitir(cfg, { agente: 'Têmis', tipo: 'incidente_resolvido', incidente: id, story: i.story ?? null, etapa: i.etapa ?? null, alvo: i.agente, via: d.via, por: d.por, msg: `Incidente ${i.story ? `da ${i.story} ` : ''}(etapa ${i.etapa || '?'}) resolvido: ${d.via}` });
+      }
+    }
+  };
 }
 
 function quemSou() {
@@ -365,7 +450,7 @@ export function relatorioDoDia(eventos, dia, { offsetMin } = {}) {
     } else if (e.tipo === 'erro') {
       fecharEtapa(e.ts, e.story);
       if (stories.has(e.story)) stories.get(e.story).status = `erro na etapa ${e.etapa || '?'}`;
-    } else if (e.tipo === 'incidente_resolvido') resolvidos.push(e);
+    } else if (e.tipo === 'incidente_resolvido' && !e.incidente) resolvidos.push(e); // só os pedidos da pessoa
     else if (e.tipo === 'tentativa') cont.tentativas++;
     else if (e.tipo === 'prazo') cont.prazos++;
     else if (e.tipo === 'lenta') cont.lentas++;

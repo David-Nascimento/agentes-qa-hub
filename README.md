@@ -33,7 +33,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 227 testes
+npm test                      # 231 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -134,7 +134,7 @@ Para ver em 1 minuto, sem Jenkins nem `.env`: `npm run demo:argos`. Sem configur
 npm run painel        # http://localhost:4848 — ou ?demo=1 para a demonstração
 ```
 
-Um coworking em 2.5D, à noite, com piso de madeira, luz quente e uma sala para cada agente (com etiqueta de ocupação, como "OFICINA 1/1"), onde cada evento vira uma cena. Os agentes trabalham da mesa deles; só o **Hermes, o mensageiro**, anda: busca a story no quiosque do Jira e entrega na mão da Atena, pega os cenários com ela, cadastra no Zephyr, leva a caixa de casos ao Hefesto, busca o relatório do build e entrega o resumo ao Zeus. Os colegas saem da mesa só para o café, quando nada está rodando, e para a sala de incidente, quando a etapa deles falha: lá se reúnem com o Zeus e a Mnemósine, e o Hermes leva o relato. A sala fica em uso até o problema ser resolvido (outra story passar da etapa, o Argos ver o job voltar ou `npm run temis -- resolver`). Várias stories podem rodar juntas (`npm run zeus -- PROJ-101 PROJ-102`, com `ZEUS_PARALELO`): cada uma tem seu fluxo no quadro e o Hermes etiqueta as entregas ([guia](docs/guias/varias-stories.md)). Os personagens são arredondados e o movimento é suave (curvas, aceleração, poses interpoladas). Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço), e o Hermes sobe de elevador para fazer as entregas. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
+Um coworking em 2.5D, à noite, com piso de madeira, luz quente e uma sala para cada agente (com etiqueta de ocupação, como "OFICINA 1/1"), onde cada evento vira uma cena. Os agentes trabalham da mesa deles; só o **Hermes, o mensageiro**, anda: busca a story no quiosque do Jira e entrega na mão da Atena, pega os cenários com ela, cadastra no Zephyr, leva a caixa de casos ao Hefesto, busca o relatório do build e entrega o resumo ao Zeus. Os colegas saem da mesa só para o café, quando nada está rodando, e para a sala de incidente, quando a etapa deles falha: lá se reúnem com o Zeus e a Mnemósine, e o Hermes leva o relato. A sala fica em uso até o problema ser resolvido (outra story passar da etapa, o Argos ver o job voltar ou `npm run temis -- resolver`); quem decide é a Têmis, no back, e o painel só mostra. Várias stories podem rodar juntas (`npm run zeus -- PROJ-101 PROJ-102`, com `ZEUS_PARALELO`): cada uma tem seu fluxo no quadro e o Hermes etiqueta as entregas ([guia](docs/guias/varias-stories.md)). Os personagens são arredondados e o movimento é suave (curvas, aceleração, poses interpoladas). Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço), e o Hermes sobe de elevador para fazer as entregas. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
 
 ![Coworking completo: escritório, atividade, monitoramento e histórico](docs/img/painel-completo.png)
 
@@ -213,14 +213,14 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, ambientes, várias stories, escritório (Héstia), Jano (agentes de fora), IA, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (27 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (28 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (227 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (231 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
@@ -238,7 +238,6 @@ agentes-qa-hub/
 ## Próximos passos
 
 - Degrau 2: várias equipes (projetos separados, login com SSO, aprovação na tela, credenciais em cofre) e o banco em Postgres atrás da mesma camada `dados/`.
-- A Têmis gravar a resolução do incidente no banco (hoje o fechamento visual é calculado no painel).
 - Contrato `versao: 2` do Jano: agentes registrados propondo cenários e anotando resultados.
 
 - Validar a leitura e a primeira escrita no Jira/Zephyr corporativo.

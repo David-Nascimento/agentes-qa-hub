@@ -84,7 +84,7 @@ Quando o fluxo para com erro, a Têmis classifica, diz o que fazer e registra em
 
 ### O incidente fica aberto até a resolução
 
-A sala de incidente do painel fica em uso até o problema ser resolvido (ADR 0024), não só até a próxima story:
+A sala de incidente do painel fica em uso até o problema ser resolvido (ADR 0024), não só até a próxima story. Quem decide é a Têmis, no back: ela guarda cada incidente no banco e avisa o painel com `incidente_aberto` e `incidente_resolvido` (ADR 0028). Uma escalada pode reclassificar o incidente (um erro sem categoria conta como de ambiente até a escalada dizer que é de dados):
 
 - **Erro de ambiente** (`acesso`, `configuracao`, `instabilidade`; por exemplo, o 401 no Jenkins): fecha quando **qualquer** story passa da etapa que falhou.
 - **Erro da story** (`dados`, `fluxo`; por exemplo, o Zephyr recusou um caso): fecha quando **a própria story** passa da etapa ou termina bem.
@@ -110,7 +110,7 @@ O botão **Fechar** do cartão só esconde o cartão: a sala continua em uso. En
 | `npm run temis -- revisar <STORY>` | Mostra a revisão (bloqueios e avisos) |
 | `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar |
 | `npm run temis -- relatorio [AAAA-MM-DD]` | Relatório do dia: stories, gargalo, tentativas, prazos e escaladas (salva em `saida/temis/`) |
-| `npm run temis -- incidentes` | Erros escalados |
+| `npm run temis -- incidentes` | Incidentes abertos, de onde vieram e como cada um fecha (sem banco: o histórico em `incidentes.md`) |
 | `npm run temis -- resolver [STORY] [nota]` | Encerra o incidente aberto no painel (sem STORY: todos) |
 
 ## No mock e nos testes

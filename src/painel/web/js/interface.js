@@ -111,7 +111,7 @@ function atualizarIncidente() {
   const outros = incidentes.length - 1;
   texto($('incidente-onde'), `${visivel.story ? visivel.story + ' · ' : ''}${visivel.etapa ? `Etapa ${visivel.etapa}/5 · ` : ''}${visivel.agente}${outros ? ` · +${outros} aberto(s)` : ''}`);
   texto($('incidente-msg'), visivel.msg.replace(/^Etapa \d+\/5 · /, ''));
-  texto($('incidente-quando'), `aberto ${aberto(visivel.ts)} (às ${hora(visivel.ts)}) · fecha quando ${visivel.ambiente ? `qualquer story passar da etapa ${visivel.etapa || 1}` : `a ${visivel.story} passar da etapa ${visivel.etapa || 1}`} ou com npm run temis -- resolver ${visivel.story || ''}`.trim());
+  texto($('incidente-quando'), `aberto ${aberto(visivel.ts)} (às ${hora(visivel.ts)}) · fecha quando ${visivel.ambiente ? 'qualquer story' : `a ${visivel.story}`} ${visivel.etapa ? `passar da etapa ${visivel.etapa}` : 'começar o fluxo'} ou com npm run temis -- resolver ${visivel.story || ''}`.trim());
   const acao = $('incidente-acao');
   acao.hidden = !visivel.acao;
   if (visivel.acao) texto(acao, `Têmis (${visivel.orientacao || visivel.categoria}): ${visivel.acao}`);

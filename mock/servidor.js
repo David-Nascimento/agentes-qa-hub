@@ -265,7 +265,13 @@ export function criarMock({
     }
     // diagnóstico (temis conexoes): dono do token e uma busca de casos
     if (p === '/rest/api/2/myself' && req.method === 'GET') return json(res, 200, { name: 'qa.mock', displayName: 'QA do mock', active: true });
-    if (p === '/rest/atm/1.0/testcase/search' && req.method === 'GET') return json(res, 200, []);
+    if (p === '/rest/atm/1.0/testcase/search' && req.method === 'GET') {
+      // TQL simplificada: projectKey e name (o suficiente para a retomada do Hermes)
+      const q = url.searchParams.get('query') || '';
+      const proj = q.match(/projectKey = "([^"]*)"/)?.[1];
+      const nome = q.match(/name = "([^"]*)"/)?.[1];
+      return json(res, 200, estado.casos.filter(c => (!proj || c.projectKey === proj) && (!nome || c.name === nome)).map(c => ({ key: c.key, name: c.name, labels: c.labels || [], issueLinks: c.issueLinks || [] })));
+    }
     m = p.match(/^\/rest\/atm\/1\.0\/testcase\/([^/]+)$/);
     if (m && req.method === 'GET') {
       const caso = estado.casos.find(c => c.key === decodeURIComponent(m[1]));

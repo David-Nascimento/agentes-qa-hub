@@ -147,7 +147,7 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
 export const TAREFAS = ['cenarios', 'casos', 'executar', 'gravar'];
 const nivel = t => TAREFAS.indexOf(t === 'tudo' ? 'gravar' : t);
 
-async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null, camadas: pedidoCamadas = null, registro: registroDado = null, ate = 'gravar', agentes: soAgentes = null, retomada = null } = {}, atual, temis) {
+async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null, camadas: pedidoCamadas = null, registro: registroDado = null, ate = 'gravar', agentes: soAgentes = null, retomada = null, retomando = false } = {}, atual, temis) {
   // retomada (ADR 0026): o que cada etapa já produziu num pedido anterior que caiu no meio
   const ponto = { ler: n => (retomada ? retomada.ler(n) : null), gravar: (n, d) => retomada?.gravar(n, d) };
   const ateN = nivel(ate);
@@ -264,7 +264,12 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   etapa(3, 'Hermes', `Hermes criando os casos no Zephyr (${novos.length} novo(s), ${Object.keys(existentes).length} reaproveitado(s))`, 'criar os casos no Zephyr');
   const casosAntes = ponto.ler('casos');
   if (casosAntes) log(`retomando: ${Object.keys(casosAntes.criadas).length} caso(s) já criados no pedido anterior (não cria de novo)`);
-  const criadas = casosAntes ? casosAntes.criadas : novos.length ? await hermes.criarCasos(novos, story.key) : {};
+  // cada caso criado vai para o ponto de controle na hora; numa retomada, o Hermes ainda confere no
+  // Zephyr os que podem ter sido criados no instante da queda (ADR 0028)
+  const parcial = ponto.ler('casos_parcial') || {};
+  const criadas = casosAntes ? casosAntes.criadas : novos.length
+    ? await hermes.criarCasos(novos, story.key, { jaCriadas: parcial, conferirAntes: retomando, aoCriar: (id, chave) => { parcial[id] = chave; ponto.gravar('casos_parcial', parcial); } })
+    : {};
   const chaves = { ...existentes, ...criadas };
   if (!casosAntes) ponto.gravar('casos', { criadas });
   emitir(cfg, { agente: 'Hermes', tipo: 'casos', story: storyKey, novos: Object.keys(criadas).length, reaproveitados: Object.keys(existentes).length });

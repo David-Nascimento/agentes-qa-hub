@@ -6,6 +6,7 @@
 //   POST {ZEPHYR_API}/testrun/{ciclo}/testcase/{caso}/testresult
 //   GET  {ZEPHYR_API}/testrun/{ciclo}/testresults            (Argos: execuções do ciclo, com executionTime)
 //   GET  {ZEPHYR_API}/testcase/{caso}                        (Mnemósine: bugs ligados ao caso, issueLinks)
+//   GET  {ZEPHYR_API}/testcase/search?query=<TQL>             (Hermes, na retomada: o caso já existe?)
 //   GET  /rest/api/2/search?jql=…                            (Mnemósine: bugs abertos parecidos com o erro)
 import { criarCliente } from '../core/http.js';
 
@@ -23,6 +24,8 @@ export function criarClienteJira(cfg) {
     // todos os campos com o nome de exibição de cada um (para descobrir o id de um campo próprio)
     lerCampos: key => http(`/rest/api/2/issue/${encodeURIComponent(key)}?expand=names`),
     criarCasoTeste: corpo => http(`${api}/testcase`, { method: 'POST', body: corpo }),
+    // só leitura: busca de casos por TQL (retomada: o caso já foi criado antes da queda?)
+    buscarCasos: (tql, max = 20) => http(`${api}/testcase/search?query=${encodeURIComponent(tql)}&maxResults=${max}`),
     // só leitura: busca por JQL (Mnemósine: bugs abertos parecidos com um erro)
     buscarIssues: (jql, campos = ['summary', 'status'], max = 10) =>
       http(`/rest/api/2/search?jql=${encodeURIComponent(jql)}&fields=${campos.join(',')}&maxResults=${max}`),

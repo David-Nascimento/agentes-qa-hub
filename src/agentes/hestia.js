@@ -53,6 +53,7 @@ export function criarHestia(cfg, { banco, paralelo = cfg.zeus?.paralelo || 1, in
         ate: opcoes.ate || 'gravar',
         agentes: opcoes.agentes || null,
         retomada: banco.pontos.doPedido(p.id),
+        retomando: p.tentativas > 1, // caiu antes: o Hermes confere no Zephyr o que já existe
         varias: paralelo > 1,
       });
       const linha = linhaDoResultado(p.story, r);

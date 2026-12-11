@@ -53,6 +53,7 @@ src/
 │   ├── fila.js       pedidos: aguardando → rodando → feito | erro; retomar, cancelar, órfãos
 │   ├── pontos.js     pontos de controle por pedido e etapa (retomada sem duplicar)
 │   ├── eventos.js    barramento de eventos (o painel lê daqui)
+│   ├── incidentes.js incidentes abertos e resolvidos (a regra é da Têmis)
 │   ├── trava.js      um escritório por banco, com sinal de vida
 │   └── transacao.js  transação curta (BEGIN IMMEDIATE)
 └── core/         Infraestrutura comum
@@ -84,14 +85,14 @@ Dependências entre camadas: `cli, painel → agentes → integracoes, dados →
 | Fila de pedidos, retomada, limite de stories | Héstia + banco (`dados/fila.js`, `pontos.js`) | Mostra a fila pelos eventos `pedido` |
 | Etapas, casos, builds, resultados | Zeus e os agentes; gravado no Jira/Zephyr e em `saida/` | Anima as cenas e o placar |
 | Aprovação antes de gravar | Têmis (portão) e a pessoa (`npm run temis -- aprovar`) | Só mostra que está esperando |
-| Incidente: abrir, orientar e registrar | Têmis (`saida/temis/incidentes.md`, `resolvidos.jsonl`) | Abre e fecha a **sala** pelas mesmas regras (ADR 0024), só para ver |
+| Incidente: abrir, orientar e resolver | Têmis (`decidirIncidentes`, tabela `incidentes`, ADR 0028) | Acende a sala no `incidente_aberto` e apaga no `incidente_resolvido` |
 | Cronômetro, gargalo, replay, modo TV | — (é visão) | Calcula a partir dos eventos |
 
-Ponto de atenção (próximo degrau): o fechamento do incidente por "outra story passou da etapa" ainda é calculado só no painel. O registro oficial é o da Têmis; levar essa regra para a Têmis gravar `incidente_resolvido` no banco deixa o painel só mostrando.
+Não há regra de negócio no front: um teste garante que `web/` não tem as regras do incidente (ADR 0028).
 
 ## Banco do escritório
 
-Um arquivo SQLite (`saida/agentes.db`, fora do Git) guarda a fila, os pontos de controle e os eventos. Vários processos usam o mesmo arquivo (o escritório, o `npm run pedir`, um `npm run zeus` avulso): WAL, espera de 5 s quando outro grava e transações curtas. Migrações versionadas rodam ao abrir. Detalhes no [guia do escritório](guias/escritorio.md) e no [ADR 0026](adr/0026-escritorio-fila-e-banco.md).
+Um arquivo SQLite (`saida/agentes.db`, fora do Git) guarda a fila, os pontos de controle, os eventos e os incidentes. Vários processos usam o mesmo arquivo (o escritório, o `npm run pedir`, um `npm run zeus` avulso): WAL, espera de 5 s quando outro grava e transações curtas. Migrações versionadas rodam ao abrir. Detalhes no [guia do escritório](guias/escritorio.md) e no [ADR 0026](adr/0026-escritorio-fila-e-banco.md).
 
 Trocar o Zephyr por outro gerenciador de testes, por exemplo, significa escrever outra `integracoes/<sistema>.js` com as mesmas funções. Os agentes não mudam.
 

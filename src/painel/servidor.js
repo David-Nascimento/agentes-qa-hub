@@ -56,8 +56,15 @@ export function criarFonte({ banco = '', arquivo = 'saida/eventos.jsonl' } = {})
     const desde = db.prepare('SELECT id, dados FROM eventos WHERE id > ? ORDER BY id LIMIT 500');
     const ultimos = db.prepare('SELECT id, dados FROM (SELECT id, dados FROM eventos ORDER BY id DESC LIMIT ?) ORDER BY id');
     let id = 0;
+    // incidentes abertos (ADR 0028): os antigos podem estar fora da janela de eventos; banco de antes da versão 2 não tem a tabela
+    let abertos = null;
+    try { abertos = db.prepare('SELECT id, story, etapa, agente, categoria, ambiente, job, msg, acao, aberto_em FROM incidentes WHERE resolvido_em IS NULL ORDER BY id'); } catch { /* sem a tabela */ }
     return {
       tipo: 'banco',
+      incidentes() {
+        if (!abertos) return [];
+        return abertos.all().map(i => ({ tipo: 'incidente_aberto', agente: 'Têmis', incidente: i.id, story: i.story, etapa: i.etapa, alvo: i.agente, categoria: i.categoria, ambiente: !!i.ambiente, job: i.job, erro: i.msg, acao: i.acao, abertoEm: i.aberto_em, ts: i.aberto_em }));
+      },
       origem: banco,
       inicio() { const r = ultimos.all(HISTORICO_MAX); id = r.length ? r.at(-1).id : 0; return r.map(x => x.dados); },
       novos() { const r = desde.all(id); if (r.length) id = r.at(-1).id; return r.map(x => x.dados); },
@@ -68,6 +75,7 @@ export function criarFonte({ banco = '', arquivo = 'saida/eventos.jsonl' } = {})
   return {
     tipo: 'arquivo',
     origem: arquivo,
+    incidentes: () => null, // sem banco: o painel monta a lista pelos eventos do arquivo
     inicio() { const r = lerNovos(arquivo, 0); posicao = r.posicao; return r.linhas.slice(-HISTORICO_MAX); },
     novos() { const r = lerNovos(arquivo, posicao); const recomecou = r.posicao < posicao; posicao = r.posicao; return recomecou ? null : r.linhas; },
     fechar: () => {},
@@ -121,6 +129,9 @@ export function criarPainel({ arquivo = 'saida/eventos.jsonl', banco = '', porta
     if (url.pathname === '/eventos') {
       res.writeHead(200, { ...seguranca, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       res.write(`event: historico\ndata: [${historico.join(',')}]\n\n`);
+      let abertos = null;
+      try { abertos = fonte.incidentes(); } catch { /* banco ocupado: fica só o histórico */ }
+      if (abertos) res.write(`event: incidentes\ndata: ${JSON.stringify(abertos)}\n\n`);
       clientes.add(res);
       const pulso = setInterval(() => res.write(': pulso\n\n'), 15000);
       req.on('close', () => {

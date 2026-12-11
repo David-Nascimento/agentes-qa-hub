@@ -144,6 +144,8 @@ if (parametros.has('demo')) {
     for (const e of JSON.parse(m.data)) { guardar(e); aplicar(e, false); }   // o passado entra sem animação
     setStatus(document.body.classList.contains('tv') ? 'ao vivo · modo TV' : 'ao vivo');
   });
+  // os incidentes abertos no banco, decididos pela Têmis (ADR 0028)
+  fonteEventos.addEventListener('incidentes', m => { incidentesAbertos(JSON.parse(m.data)); atualizarIncidente(); });
   fonteEventos.onmessage = m => {
     const e = guardar(JSON.parse(m.data));
     if (replay) aoVivoEmEspera.push(e); else receber(e);
@@ -331,7 +333,9 @@ async function demo() {
     [0, { agente: 'Hermes', tipo: 'casos', novos: 3, reaproveitados: 0 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
     [2500, { agente: 'Hefesto', tipo: 'erro', etapa: 4, msg: 'Etapa 4/5 · executar o job karate-api-tests no Jenkins: Jenkins: login recusado: confira o usuário e o token no .env (HTTP 401)' }],
-    [0, { agente: 'Têmis', tipo: 'escalada', story: 'PROJ-105', etapa: 4, alvo: 'Hefesto', categoria: 'acesso', acao: 'Confira ou renove o token no .env (ou peça a permissão a quem administra o sistema).' }],
+    [0, { agente: 'Têmis', tipo: 'incidente_aberto', incidente: 1, story: 'PROJ-105', etapa: 4, alvo: 'Hefesto', categoria: '', ambiente: true, job: 'karate-api-tests', erro: 'Etapa 4/5 · executar o job karate-api-tests no Jenkins: Jenkins: login recusado: confira o usuário e o token no .env (HTTP 401)' }],
+    [0, { agente: 'Têmis', tipo: 'escalada', story: 'PROJ-105', etapa: 4, alvo: 'Hefesto', categoria: 'acesso', ambiente: true, acao: 'Confira ou renove o token no .env (ou peça a permissão a quem administra o sistema).' }],
+    [0, { agente: 'Têmis', tipo: 'incidente_orientado', incidente: 1, story: 'PROJ-105', categoria: 'acesso', ambiente: true, acao: 'Confira ou renove o token no .env (ou peça a permissão a quem administra o sistema).' }],
     [9000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-104', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-104' }],
     [600, { agente: 'Hermes', tipo: 'story', titulo: 'Cadastro de produtos', story: 'PROJ-104' }],

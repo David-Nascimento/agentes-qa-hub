@@ -8,8 +8,8 @@ import { Script, createContext } from 'node:vm';
 import { criarMock } from '../../mock/servidor.js';
 import { carregarConfig } from '../../src/core/config.js';
 import { executarVarias, resumoVarias } from '../../src/agentes/zeus.js';
-import { outrasNoJob, relatorioDoDia, resolverIncidente } from '../../src/agentes/temis.js';
-import { comStory, emitir } from '../../src/core/eventos.js';
+import { criarVigiaDeIncidentes, decidirIncidentes, incidentesEmMemoria, outrasNoJob, relatorioDoDia, resolverIncidente } from '../../src/agentes/temis.js';
+import { adicionarDestino, comStory, emitir } from '../../src/core/eventos.js';
 import { lerPainel } from '../apoio/painel.js';
 
 let mock, base, pasta;
@@ -95,51 +95,88 @@ test('comStory: evento sem story ganha a do contexto; com story explícita, vale
   assert.deepEqual((await lerEventos(cfg.eventos.arquivo)).map(e => e.story ?? null), ['PROJ-7', 'PROJ-8', null]);
 });
 
-// ---------------- painel: regras do incidente (funções do index.html, rodadas fora do navegador)
-async function regrasDoPainel() {
-  const { tudo: html, script } = await lerPainel();
-  const ini = script.indexOf('let incidente = null;');
-  const fim = script.indexOf('\n}\n', script.indexOf('function resolverIncidentes(')) + 3;
-  const ctx = createContext({ historico: [] });
-  new Script(`const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
-${script.slice(ini, fim)}
-this.abrir = abrirIncidente; this.resolver = resolverIncidentes; this.abertos = () => incidentes.map(i => i.story + '@' + i.etapa); this.atual = () => incidente;`).runInContext(ctx);
-  return ctx;
+// ---------------- incidentes: a regra mora na Têmis (ADR 0028); o painel só mostra
+const ev = (tipo, extra = {}) => ({ tipo, ts: new Date().toISOString(), ...extra });
+function vigiar() {
+  const loja = incidentesEmMemoria();
+  const saidas = [];
+  const remover = adicionarDestino(e => saidas.push(e));
+  const vigia = criarVigiaDeIncidentes({ eventos: {} }, loja);
+  const passar = e => vigia(e);
+  return { loja, saidas, passar, abertos: () => loja.abertos().map(i => `${i.story}@${i.etapa}`), fim: remover };
 }
 
-test('painel: incidente de ambiente fecha quando qualquer story passa da etapa; o de dados, só quando a própria story passa', async () => {
-  const p = await regrasDoPainel();
-  p.abrir({ story: 'PROJ-105', etapa: 4, agente: 'Hefesto', msg: 'Jenkins 401', ts: 10, categoria: 'acesso', job: 'karate' });
-  p.abrir({ story: 'PROJ-107', etapa: 3, agente: 'Hermes', msg: 'Zephyr recusou', ts: 11, categoria: 'dados' });
-  p.historico.push({ story: 'PROJ-105', erro: true });
-  assert.deepEqual([...p.abertos()], ['PROJ-105@4', 'PROJ-107@3']);
-  // outra story chegando na etapa 4 ainda não passou do Jenkins
-  assert.equal(p.resolver({ tipo: 'etapa', story: 'PROJ-106', etapa: 4 }, null, 20).length, 0);
-  // a PROJ-106 chegou na etapa 5: passou do Jenkins → o 401 (ambiente) fecha; o erro de dados da PROJ-107 não
-  const r = p.resolver({ tipo: 'etapa', story: 'PROJ-106', etapa: 5 }, null, 30);
-  assert.deepEqual(Array.from(r, i => i.story), ['PROJ-105']);
-  assert.match(r[0].via, /PROJ-106 passou da etapa 4/);
-  assert.equal(p.historico[0].resolvido, r[0].via);
-  assert.deepEqual([...p.abertos()], ['PROJ-107@3']);
-  // a PROJ-107 terminando bem fecha o dela
-  assert.equal(p.resolver({ tipo: 'fluxo_fim', story: 'PROJ-107', bloqueado: false }, null, 40).length, 1);
-  assert.equal(p.atual(), null);
+test('Têmis: incidente de ambiente fecha quando qualquer story passa da etapa; o de dados, só quando a própria story passa', () => {
+  const v = vigiar();
+  try {
+    v.passar(ev('erro', { story: 'PROJ-105', etapa: 4, agente: 'Hefesto', msg: 'Jenkins 401', categoria: 'acesso', job: 'karate' }));
+    v.passar(ev('erro', { story: 'PROJ-107', etapa: 3, agente: 'Hermes', msg: 'Zephyr recusou', categoria: 'dados' }));
+    assert.deepEqual(v.abertos(), ['PROJ-105@4', 'PROJ-107@3']);
+    const aberto = v.saidas.find(e => e.tipo === 'incidente_aberto');
+    assert.equal(aberto.ambiente, true);
+    assert.equal(aberto.alvo, 'Hefesto');
+    // outra story chegando na etapa 4 ainda não passou do Jenkins
+    v.passar(ev('etapa', { story: 'PROJ-106', etapa: 4 }));
+    assert.equal(v.loja.abertos().length, 2);
+    // a PROJ-106 chegou na etapa 5: passou do Jenkins → o 401 (ambiente) fecha; o de dados da PROJ-107 não
+    v.passar(ev('etapa', { story: 'PROJ-106', etapa: 5 }));
+    const r = v.saidas.filter(e => e.tipo === 'incidente_resolvido');
+    assert.deepEqual(r.map(e => e.story), ['PROJ-105']);
+    assert.match(r[0].via, /PROJ-106 passou da etapa 4/);
+    assert.deepEqual(v.abertos(), ['PROJ-107@3']);
+    // terminar só os cenários não passa da etapa 3; terminar bem, sim
+    v.passar(ev('fluxo_fim', { story: 'PROJ-107', parcial: 'cenarios' }));
+    assert.deepEqual(v.abertos(), ['PROJ-107@3']);
+    v.passar(ev('fluxo_fim', { story: 'PROJ-107' }));
+    assert.deepEqual(v.abertos(), []);
+  } finally { v.fim(); }
 });
 
-test('painel: o Argos ver o job voltar fecha o incidente do Jenkins; temis resolver fecha à mão; "Fechar" só esconde', async () => {
-  const p = await regrasDoPainel();
-  p.abrir({ story: 'PROJ-105', etapa: 4, agente: 'Hefesto', msg: 'Jenkins 401', ts: 10, categoria: 'acesso', job: 'karate' });
-  p.atual().oculto = true; // o botão Fechar do cartão
-  assert.deepEqual([...p.abertos()], ['PROJ-105@4'], 'continua aberto');
-  assert.equal(p.resolver({ tipo: 'alerta', nivel: 'ok', categoria: 'pipeline_voltou', chave: 'jenkins:outro', msg: 'outro #3 voltou' }, null, 20).length, 0);
-  assert.equal(p.resolver({ tipo: 'alerta', nivel: 'ok', categoria: 'pipeline_voltou', chave: 'jenkins:karate', msg: 'karate #13 voltou' }, null, 21).length, 1);
-  p.abrir({ story: 'PROJ-200', etapa: 1, agente: 'Hermes', msg: 'story não existe', ts: 30, categoria: 'dados' });
-  p.abrir({ story: 'PROJ-201', etapa: 2, agente: 'Atena', msg: 'x', ts: 31, categoria: 'dados' });
-  assert.equal(p.resolver({ tipo: 'incidente_resolvido', story: 'PROJ-200', por: 'david' }, null, 40)[0].via, 'resolvido por david');
-  assert.deepEqual([...p.abertos()], ['PROJ-201@2']);
-  assert.equal(p.resolver({ tipo: 'incidente_resolvido', por: 'david' }, null, 41).length, 1, 'sem story: fecha todos');
-  // o mesmo erro de novo na mesma story e etapa não duplica
-  p.abrir({ story: 'PROJ-9', etapa: 4, ts: 50, categoria: 'acesso' });
-  p.abrir({ story: 'PROJ-9', etapa: 4, ts: 60, categoria: 'acesso' });
-  assert.deepEqual([...p.abertos()], ['PROJ-9@4']);
+test('Têmis: o Argos ver o job voltar fecha o do Jenkins; temis resolver fecha à mão; escalada reclassifica; mesmo erro não duplica', () => {
+  const v = vigiar();
+  try {
+    v.passar(ev('erro', { story: 'PROJ-105', etapa: 4, agente: 'Hefesto', msg: 'Jenkins 401', categoria: 'acesso', job: 'karate' }));
+    v.passar(ev('alerta', { nivel: 'ok', categoria: 'pipeline_voltou', chave: 'jenkins:outro', msg: 'outro #3 voltou' }));
+    assert.equal(v.loja.abertos().length, 1);
+    v.passar(ev('alerta', { nivel: 'ok', categoria: 'pipeline_voltou', chave: 'jenkins:karate', msg: 'karate #13 voltou' }));
+    assert.equal(v.loja.abertos().length, 0);
+    // sem categoria no erro conta como ambiente; a escalada diz que é de dados: passa a ser só da story
+    v.passar(ev('erro', { story: 'PROJ-200', etapa: 1, agente: 'Hermes', msg: 'story não existe' }));
+    v.passar(ev('escalada', { story: 'PROJ-200', categoria: 'dados', acao: 'Confira a chave da story' }));
+    assert.equal(v.loja.abertos()[0].ambiente, false);
+    assert.ok(v.saidas.some(e => e.tipo === 'incidente_orientado' && e.acao === 'Confira a chave da story'));
+    v.passar(ev('etapa', { story: 'PROJ-300', etapa: 3 }));
+    assert.equal(v.loja.abertos().length, 1, 'outra story não fecha erro de dados');
+    v.passar(ev('erro', { story: 'PROJ-201', etapa: 2, agente: 'Atena', msg: 'x', categoria: 'dados' }));
+    v.passar(ev('incidente_resolvido', { story: 'PROJ-200', por: 'david', via: 'manual' }));
+    assert.deepEqual(v.abertos(), ['PROJ-201@2']);
+    assert.equal(v.saidas.filter(e => e.tipo === 'incidente_resolvido').at(-1).via, 'resolvido por david');
+    v.passar(ev('incidente_resolvido', { por: 'david' }));
+    assert.deepEqual(v.abertos(), [], 'sem story: fecha todos');
+    v.passar(ev('erro', { story: 'PROJ-9', etapa: 4, categoria: 'acesso' }));
+    v.passar(ev('erro', { story: 'PROJ-9', etapa: 4, categoria: 'acesso' }));
+    assert.deepEqual(v.abertos(), ['PROJ-9@4']);
+    // a decisão da própria Têmis (com `incidente`) não vira outra decisão
+    assert.deepEqual(decidirIncidentes(v.loja.abertos(), { tipo: 'incidente_resolvido', incidente: 99 }), {});
+  } finally { v.fim(); }
+});
+
+test('painel: não decide incidente (ADR 0028): abre e fecha só pelos eventos da Têmis', async () => {
+  const { script } = await lerPainel();
+  for (const regra of ['passouDaEtapa', 'DE_AMBIENTE', 'pipeline_voltou']) assert.ok(!script.includes(regra), `regra no front: ${regra}`);
+  assert.match(script, /case 'incidente_aberto':/);
+  assert.match(script, /addEventListener\('incidentes'/);
+  const ini = script.indexOf('function abrirIncidente(');
+  const fim = script.indexOf('\n}\n', script.indexOf('function resolverIncidentes(')) + 3;
+  const ctx = createContext({ historico: [{ story: 'PROJ-105', erro: true }], estado: { Hefesto: {} }, agora: () => 1 });
+  new Script(`let incidente = null; const incidentes = [];\n${script.slice(ini, fim)}\nthis.abrir = abrirIncidente; this.resolver = resolverIncidentes; this.retrato = incidentesAbertos; this.lista = () => incidentes;`).runInContext(ctx);
+  ctx.abrir({ incidente: 7, story: 'PROJ-105', etapa: 4, alvo: 'Hefesto', erro: '401', ambiente: true }, 10);
+  ctx.lista()[0].oculto = true; // "Fechar" só esconde
+  ctx.retrato([{ incidente: 7, story: 'PROJ-105', etapa: 4, alvo: 'Hefesto', erro: '401', ambiente: true }]);
+  assert.equal(ctx.lista().length, 1);
+  assert.equal(ctx.lista()[0].oculto, true, 'o retrato do servidor mantém o que a pessoa escondeu');
+  assert.equal(ctx.resolver({ tipo: 'incidente_resolvido', incidente: 8 }).length, 0);
+  const r = ctx.resolver({ tipo: 'incidente_resolvido', incidente: 7, via: 'PROJ-106 passou da etapa 4' });
+  assert.equal(r[0].via, 'PROJ-106 passou da etapa 4');
+  assert.equal(ctx.historico[0].resolvido, 'PROJ-106 passou da etapa 4');
 });

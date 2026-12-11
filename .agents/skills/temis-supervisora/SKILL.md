@@ -29,4 +29,4 @@ A Têmis não faz o trabalho dos outros agentes: ela confere prazos, decide quan
 
 ## Incidente aberto até a resolução
 
-No painel, a sala de incidente fica em uso até o problema ser resolvido: outra story passar da etapa que falhou (erro de ambiente), a própria story passar (erro de dados), o Argos ver o job voltar a passar, ou o usuário rodar `npm run temis -- resolver <STORY> <nota>`. Esse comando é do usuário: só sugira, nunca rode por conta própria para "limpar" o painel, porque ele declara que o problema foi resolvido.
+Para saber o que está aberto, rode `npm run temis -- incidentes` (só lê). No painel, a sala de incidente fica em uso até o problema ser resolvido (quem decide é a Têmis, no back): outra story passar da etapa que falhou (erro de ambiente), a própria story passar (erro de dados), o Argos ver o job voltar a passar, ou o usuário rodar `npm run temis -- resolver <STORY> <nota>`. Esse comando é do usuário: só sugira, nunca rode por conta própria para "limpar" o painel, porque ele declara que o problema foi resolvido.
