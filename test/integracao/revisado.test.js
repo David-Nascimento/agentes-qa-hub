@@ -93,3 +93,30 @@ test('hermes campos lista o campo de critérios primeiro', async () => {
   assert.deepEqual(campos[0], { id: 'customfield_10500', nome: 'Critérios de Aceitação', previa: campos[0].previa });
   assert.ok(campos.some(c => c.id === 'summary'));
 });
+
+test('Esquema do Cenário no .feature revisado: um caso com a tabela no Zephyr e o resultado com os exemplos (ADR 0029)', async () => {
+  mock.reset();
+  const arquivo = join(pasta, 'PROJ-101-esquema.feature');
+  await writeFile(arquivo, `@PROJ-101
+Funcionalidade: Login
+
+  Esquema do Cenário: Entrar como <perfil>
+    Dado um usuário <perfil>
+    Quando tentar entrar
+    Então vê a página de <perfil>
+
+    Exemplos:
+      | perfil |
+      | admin  |
+      | leitor |
+`);
+  const r = await executarFluxo(cfg(), 'PROJ-101', { saida: pasta, feature: arquivo });
+  const [caso] = mock.estado().casos;
+  assert.equal(caso.name, 'Entrar como <perfil>');
+  assert.match(caso.testScript.text, /Exemplos:\n {2}\| perfil \|\n {2}\| admin {2}\|\n {2}\| leitor \|/);
+  assert.equal(r.resultados[0].status, 'pass');
+  assert.equal(r.resultados[0].exemplos.total, 1); // o mock roda um teste por caso
+  assert.match(mock.estado().resultados[0].comment, /exemplos: 1 ok, 0 falha de 1 \(1 sem resultado\)/);
+  assert.match(await readFile(arquivo, 'utf8'), /Esquema do Cenário: PROJ-T1 Entrar como <perfil>/);
+  assert.match(await readFile(join(pasta, 'PROJ-101', 'resumo.md'), 'utf8'), /esquema: 1\/1 exemplos ok/);
+});

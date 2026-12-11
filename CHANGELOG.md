@@ -2,6 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.27.0] - 2026-12-11
+
+### Adicionado
+- **Esquema do Cenário** no `.feature` revisado (ADR 0029): um caso no Zephyr por esquema, com a tabela de Exemplos no script; cada linha do relatório conta para o mesmo caso, que só passa se todas passarem. O comentário no Zephyr e o resumo dizem quantos exemplos passaram.
+- **Bug de falha nova** (Mnemósine, ADR 0030): `MNEMOSINE_BUGS=propor` deixa o rascunho em `saida/<STORY>/bugs-propostos.md` (abra com `npm run mnemosine -- abrir-bugs <STORY>`); `abrir` cria no Jira no fluxo inteiro. Sem duplicar (rótulo `erro-<assinatura>`), ligado à story e à memória de erros.
+- **Eco, avisos fora do terminal** (ADR 0031): Teams, webhook ou e-mail para escalada, aprovação pendente, bug aberto e incidente resolvido (também falha e pedido parado), com silêncio contra repetição. `npm run eco` e `npm run eco -- testar`. No painel, a mesa AVISOS no andar de cima.
+
 ## [0.26.1] - 2026-12-11
 
 Fecha as pontas do degrau 1 (ADR 0028).

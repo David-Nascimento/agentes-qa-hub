@@ -93,6 +93,16 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 | `MNEMOSINE_BUSCA_JIRA` | `true` | Procura no Jira bugs abertos parecidos com cada erro sem bug |
 | `MNEMOSINE_MAX_BUSCAS` | `3` | Buscas JQL por execução |
 | `MNEMOSINE_SEMELHANCA` | `0.6` | A partir de quanto (0,3 a 1) um erro guardado conta como parecido |
+| `MNEMOSINE_BUGS` | `off` | `propor` (rascunho) ou `abrir` (cria no Jira) o bug de falha nova ([guia](guias/mnemosine.md#bug-para-falha-nova-opcional)) |
+| `MNEMOSINE_BUG_TIPO` | `Bug` | Tipo da issue |
+| `MNEMOSINE_BUG_LIGACAO` | `Relates` | Tipo de ligação do bug com a story |
+| `MNEMOSINE_MAX_BUGS` | `3` | Bugs por execução |
+| `AVISOS_CANAIS` | vazio | Eco: `teams`, `webhook`, `email` ([guia](guias/eco.md)) |
+| `AVISOS_EVENTOS` | `escalada,aprovacao,bug,resolvido` | O que vira aviso (também `falha`, `pedido`) |
+| `AVISOS_SILENCIO_MIN` | `30` | Minutos sem repetir o mesmo aviso |
+| `AVISOS_EM_DRY_RUN` | `false` | Envia avisos mesmo com `DRY_RUN=true` |
+| `TEAMS_WEBHOOK_URL` · `AVISOS_WEBHOOK_URL` | vazio | Endereços dos webhooks (segredos) |
+| `SMTP_HOST` · `SMTP_PORTA` · `SMTP_USUARIO` · `SMTP_SENHA` · `AVISOS_EMAIL_DE` · `AVISOS_EMAIL_PARA` | — · `587` | E-mail (senha é segredo; TLS obrigatório fora do servidor local) |
 
 ## Têmis (supervisora)
 

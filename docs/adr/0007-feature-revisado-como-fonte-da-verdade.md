@@ -20,4 +20,4 @@ Na empresa, o fluxo roda sem chave de LLM: quem melhora os cenários é o QA com
 
 - O trabalho do QA e da IDE nunca se perde, e rodar de novo não duplica casos.
 - O `.feature` revisado pode ir para o repositório de testes e ser versionado junto com o código.
-- "Esquema do Cenário" (tabela de exemplos) ainda não é suportado: vira aviso.
+- "Esquema do Cenário" (tabela de exemplos) ainda não é suportado: vira aviso. Suportado a partir do [ADR 0029](0029-esquema-do-cenario.md).

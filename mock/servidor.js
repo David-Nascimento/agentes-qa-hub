@@ -68,7 +68,7 @@ export function criarMock({
 } = {}) {
   let estado;
   const reset = () => {
-    estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], escritas: 0, seq: { caso: 0, fila: 0, build: 0, resultado: 0 } };
+    estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], issues: [], escritas: 0, seq: { caso: 0, fila: 0, build: 0, resultado: 0 } };
     if (historico) semearHistorico(estado);
   };
   reset();
@@ -233,12 +233,33 @@ export function criarMock({
       const sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const termos = sem(jql.match(/text\s*~\s*"([^"]*)"/)?.[1] || '').split(/\s+/).filter(Boolean).map(t => t.slice(0, 6));
       const soAbertos = /statusCategory\s*!=\s*Done/i.test(jql);
+      // bug aberto pelos agentes, pelo rótulo do erro (Mnemósine, ADR 0030)
+      const rotulo = jql.match(/labels\s*=\s*"([^"]+)"/)?.[1];
+      if (rotulo) {
+        const achados = estado.issues.filter(i => (i.fields.labels || []).includes(rotulo));
+        return json(res, 200, { total: achados.length, issues: achados.map(i => ({ key: i.key, fields: { summary: i.fields.summary, status: { name: 'Aberto' } } })) });
+      }
       const issues = Object.entries(STORIES)
         .filter(([, f]) => /issuetype\s*=\s*Bug/i.test(jql) ? f.issuetype?.name === 'Bug' : true)
         .filter(([, f]) => !soAbertos || f.status?.statusCategory?.key !== 'done')
         .filter(([, f]) => { const t = sem(`${f.summary} ${typeof f.description === 'string' ? f.description : ''}`); return termos.some(x => t.includes(x)); })
         .map(([key, f]) => ({ key, fields: { summary: f.summary, description: f.description, status: f.status } }));
       return json(res, 200, { total: issues.length, issues });
+    }
+    if (p === '/rest/api/2/issue' && req.method === 'POST') {
+      const b = await lerCorpo(req);
+      const f = b.fields || {};
+      if (!f.project?.key || !f.summary || !f.issuetype?.name) return json(res, 400, { errors: { summary: 'project, issuetype e summary são obrigatórios' } });
+      const key = `${f.project.key}-${900 + estado.issues.length + 1}`;
+      estado.issues.push({ key, fields: f, links: [] });
+      return json(res, 201, { id: String(10000 + estado.issues.length), key });
+    }
+    if (p === '/rest/api/2/issueLink' && req.method === 'POST') {
+      const b = await lerCorpo(req);
+      const i = estado.issues.find(x => x.key === b.inwardIssue?.key);
+      if (!i || !STORIES[b.outwardIssue?.key]) return json(res, 404, { errorMessages: ['Issue não existe'] });
+      i.links.push({ tipo: b.type?.name, com: b.outwardIssue.key });
+      return json(res, 201, {});
     }
     let m = p.match(/^\/rest\/api\/2\/issue\/([^/]+)$/);
     if (m && req.method === 'GET') {

@@ -2,6 +2,17 @@
 // O arquivo revisado passa a ser a fonte da verdade: o Zeus executa o que está nele em vez de gerar de novo.
 // Funções puras.
 
+// Texto do caso no Zephyr (script BDD): os passos e, num Esquema do Cenário, a tabela de Exemplos.
+export function scriptDoCenario(c) {
+  const linhas = [...c.passos];
+  if (c.esquema && c.exemplos?.linhas?.length) {
+    const tabela = [c.exemplos.cabecalho, ...c.exemplos.linhas];
+    const larg = c.exemplos.cabecalho.map((_, k) => Math.max(...tabela.map(l => String(l[k] ?? '').length)));
+    linhas.push('', 'Exemplos:', ...tabela.map(l => `  | ${l.map((x, k) => String(x ?? '').padEnd(larg[k])).join(' | ')} |`));
+  }
+  return linhas.join('\n');
+}
+
 const CENARIO = /^\s*(?:Cen[áa]rio|Exemplo|Scenario):\s*(.+?)\s*$/i;
 const ESQUEMA = /^\s*(?:Esquema do Cen[áa]rio|Delinea[çc][ãa]o do Cen[áa]rio|Scenario Outline|Scenario Template):\s*(.+?)\s*$/i;
 const FUNC = /^\s*(?:Funcionalidade|Caracter[íi]stica|Feature):\s*(.+?)\s*$/i;
@@ -21,10 +32,21 @@ export function lerFeature(texto, storyKey) {
   let atual = null;
   let tagsDaFeature = [];
 
+  let lendoExemplos = false;
+  let novoBloco = false;
   const fechar = () => {
     if (!atual) return;
-    if (!atual.passos.length) avisos.push(`Cenário "${atual.nome}" sem passos: ignorado`);
-    else cenarios.push(atual);
+    lendoExemplos = false;
+    if (!atual.passos.length) avisos.push(`${atual.esquema ? 'Esquema do Cenário' : 'Cenário'} "${atual.nome}" sem passos: ignorado`);
+    else if (atual.esquema && !atual.exemplos.linhas.length) avisos.push(`Esquema do Cenário "${atual.nome}" sem linhas de Exemplos: ignorado`);
+    else {
+      if (atual.esquema) {
+        const usadas = new Set([...atual.passos.join(' ').matchAll(/<([^>]+)>/g)].map(x => x[1]));
+        const faltam = [...usadas].filter(c => !atual.exemplos.cabecalho.includes(c));
+        if (faltam.length) avisos.push(`Esquema "${atual.nome}": ${faltam.map(c => `<${c}>`).join(', ')} sem coluna nos Exemplos`);
+      }
+      cenarios.push(atual);
+    }
     atual = null;
   };
 
@@ -47,15 +69,8 @@ export function lerFeature(texto, storyKey) {
       linhaTags = -1;
       return;
     }
-    if ((m = t.match(ESQUEMA))) {
-      fechar();
-      avisos.push(`Esquema do Cenário "${m[1]}" não é suportado: separe em cenários simples`);
-      tagsPendentes = [];
-      linhaTags = -1;
-      atual = null;
-      return;
-    }
-    if ((m = t.match(CENARIO))) {
+    const esquema = t.match(ESQUEMA);
+    if ((m = esquema || t.match(CENARIO))) {
       fechar();
       const tags = tagsPendentes;
       const chave = tags.map(x => x.match(CHAVE_CASO)?.[1]).find(Boolean) || null;
@@ -76,13 +91,34 @@ export function lerFeature(texto, storyKey) {
         ...(camadas.length ? { camadas } : {}),
         linhaCenario: i,
         linhaTags: tagsPendentes.length ? linhaTags : -1,
+        // Esquema do Cenário (ADR 0029): um caso no Zephyr com a tabela; cada linha é uma execução
+        ...(esquema ? { esquema: true, exemplos: { cabecalho: [], linhas: [] } } : {}),
       };
+      lendoExemplos = false;
       tagsPendentes = [];
       linhaTags = -1;
       return;
     }
+    if (EXEMPLOS.test(t) && atual?.esquema) {
+      lendoExemplos = true; // vários blocos de Exemplos se juntam (mesmo cabeçalho)
+      novoBloco = true;
+      return;
+    }
     if (BLOCO.test(t) || EXEMPLOS.test(t)) {
       fechar();
+      return;
+    }
+    if (lendoExemplos && atual?.esquema && t.startsWith('|')) {
+      const celulas = t.replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+      const ex = atual.exemplos;
+      if (novoBloco) {
+        novoBloco = false;
+        if (!ex.cabecalho.length) ex.cabecalho = celulas;
+        else if (celulas.join('|') !== ex.cabecalho.join('|')) avisos.push(`Esquema "${atual.nome}": bloco de Exemplos com outras colunas (${celulas.join(', ')}): ignorado`), (lendoExemplos = false);
+        return;
+      }
+      if (celulas.length !== ex.cabecalho.length) { avisos.push(`Esquema "${atual.nome}": linha de exemplo com ${celulas.length} coluna(s), esperado ${ex.cabecalho.length}: ignorada`); return; }
+      ex.linhas.push(celulas);
       return;
     }
     if (atual && PASSO.test(t)) atual.passos.push(t);

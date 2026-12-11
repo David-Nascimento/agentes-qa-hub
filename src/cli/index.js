@@ -27,7 +27,8 @@ import { aprovar, conexoesTexto, criarVigiaDeIncidentes, diagnosticarConexoes, r
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 import { criarClienteJenkins } from '../integracoes/jenkins.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
-import { criarMnemosine } from '../agentes/mnemosine.js';
+import { CANAIS, configurado, criarEco, enderecoMascarado } from '../agentes/eco.js';
+import { bugsMarkdown, criarMnemosine } from '../agentes/mnemosine.js';
 import { chamarAgente, lerRegistro, montarEntrada, planoDoRegistro, planoTexto, PONTOS } from '../agentes/jano.js';
 import { criarIris } from '../agentes/iris.js';
 import { lerFeature } from '../agentes/atena/feature.js';
@@ -52,6 +53,8 @@ Uso:
   npm run pedir   -- <STORY> ... [--tarefas …] [--prioridade alta]   põe stories na fila do escritório
   npm run pedir   -- fila | ver <ID> | cancelar <ID> | retomar <ID>
   npm run hestia                            situação do escritório e da fila
+  npm run eco                               canais de aviso (Teams, webhook, e-mail) e o que o Eco avisa
+  npm run eco -- testar [canal]             envia um aviso de teste (mesmo com DRY_RUN)
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
   npm run zeus    -- <STORY> --camadas web,app            só estas camadas (ou --camadas todas)
   npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
@@ -70,6 +73,7 @@ Qualquer comando aceita --ambiente <nome>: o .env.<nome> (ex.: .env.empresa) val
   npm run mnemosine -- erros                 erros já vistos: quantas vezes, em que casos e com que bug
   npm run mnemosine -- buscar "<ERRO>"       o mesmo erro na memória e bugs abertos parecidos no Jira
   npm run mnemosine -- ligar <CASO> <BUG>    liga um bug aos erros de um caso (só na memória local)
+  npm run mnemosine -- abrir-bugs <STORY> [CASO…]  abre no Jira os bugs propostos (MNEMOSINE_BUGS=propor)
   npm run iris    -- <STORY>                 plano e cobertura por camada da última execução da story
   npm run iris    -- plano <STORY>           em quais camadas a story rodaria e por quê (não executa)
 
@@ -127,6 +131,10 @@ async function main() {
   if (banco) adicionarDestino(e => banco.eventos.gravar(e));
   // a Têmis decide abrir e resolver incidentes no back (ADR 0028); o painel só mostra
   adicionarDestino(criarVigiaDeIncidentes(cfg, banco ? banco.incidentes : undefined));
+  // o Eco avisa fora do terminal o que precisa da pessoa (ADR 0031); só liga com canal configurado
+  const eco = criarEco(cfg);
+  if (eco.ligado) adicionarDestino(eco.destino);
+  ecoAtual = eco;
   cfgAtual = cfg;
   // --junit <caminho>: usa o resultado que já existe, de qualquer pipeline (EXECUTOR=junit só nesta execução)
   if (junit) cfg.executor = { ...cfg.executor, tipo: 'junit', junit };
@@ -224,9 +232,30 @@ async function main() {
         parar = true;
         await hestia.parar({ esperarMs: 30000 });
         if (painel) await painel.parar();
+        await eco.esvaziar(); // avisos em andamento saem antes de fechar
         fim();
       }));
       process.exit(0);
+      break;
+    }
+    case 'eco': {
+      // Eco (ADR 0031): situação dos canais ou um aviso de teste (envia mesmo com DRY_RUN: é pedido seu)
+      const [acao, canal] = resto;
+      const av = cfg.avisos;
+      if (acao === 'testar') {
+        if (!eco.canais.length && !canal) { console.log('Eco: nenhum canal configurado. Veja docs/guias/eco.md (AVISOS_CANAIS e o endereço de cada canal no .env).'); process.exitCode = 1; break; }
+        if (canal && !configurado(av, canal)) { console.log(`Eco: o canal ${canal} não está configurado no .env.`); process.exitCode = 1; break; }
+        const res = await eco.avisar({ tipo: 'teste', story: null, ts: new Date().toISOString(), nivel: 'ok', titulo: 'Teste do Eco', texto: 'Se você leu isto, os avisos dos agentes de QA chegam aqui.', acao: '' }, { forcar: true, so: canal || null });
+        for (const r of res) console.log(`${r.ok ? '✓' : '✗'} ${r.canal}${r.ok ? '' : `: ${r.motivo}`}`);
+        if (res.some(r => !r.ok)) process.exitCode = 1;
+        break;
+      }
+      console.log(`Eco · canais ligados: ${eco.canais.length ? eco.canais.join(', ') : 'nenhum'} · avisa: ${eco.eventos.join(', ')} · silêncio: ${av.silencioMin} min${cfg.dryRun && !av.emDryRun ? ' · DRY_RUN: só simula' : ''}`);
+      for (const c of CANAIS) {
+        const ok = configurado(av, c);
+        const onde = c === 'email' ? (ok ? `${av.email.host}:${av.email.porta} → ${av.email.para.join(', ')}` : 'SMTP_HOST, AVISOS_EMAIL_DE e AVISOS_EMAIL_PARA') : ok ? enderecoMascarado(av[c]) : c === 'teams' ? 'TEAMS_WEBHOOK_URL' : 'AVISOS_WEBHOOK_URL';
+        console.log(`  ${ok ? (av.canais.includes(c) ? '●' : '○') : '·'} ${c.padEnd(8)} ${ok ? onde : `falta ${onde}`}${ok && !av.canais.includes(c) ? ' (configurado, fora de AVISOS_CANAIS)' : ''}`);
+      }
       break;
     }
     case 'pedir': {
@@ -304,6 +333,22 @@ async function main() {
         const { memoria, jira } = await m.buscar(alvo.join(' '));
         console.log(memoria ? `Memória: ${memoria.igual ? 'mesmo erro' : `erro parecido (${Math.round(memoria.semelhanca * 100)}%)`} visto ${memoria.vezes}x desde ${memoria.primeira.slice(0, 10)} em ${memoria.cenarios.join(', ')}${memoria.bugs.length ? ` · bug ${memoria.bugs.join(', ')}` : ''}` : 'Memória: nada parecido.');
         console.log(jira.length ? `Jira (bugs abertos):\n${jira.slice(0, 5).map(b => `  ${b.chave} ${Math.round(b.pontos * 100)}% · ${b.resumo} (${b.status})`).join('\n')}` : 'Jira: nenhum bug aberto parecido.');
+      } else if (acao === 'abrir-bugs' && alvo.length) {
+        // a pessoa decide: abre os bugs que o Zeus deixou propostos (ADR 0030). Respeita DRY_RUN.
+        const story = alvo[0];
+        const arq = join('saida', story, 'bugs-propostos.json');
+        const propostos = JSON.parse(await readFile(arq, 'utf8').catch(() => '[]'));
+        const so = alvo.slice(1);
+        const escolhidos = propostos.filter(b => !b.bug && (!so.length || so.includes(b.caso)));
+        if (!escolhidos.length) { console.log(propostos.length ? `Nada a abrir: os bugs de ${story} já foram abertos (veja ${arq}).` : `Sem bugs propostos para ${story}. Rode o Zeus com MNEMOSINE_BUGS=propor.`); break; }
+        const feitos = await m.abrirBugs(story, escolhidos, { abrir: true });
+        const porCaso = new Map(feitos.map(b => [b.caso, b]));
+        const todos = propostos.map(b => porCaso.get(b.caso) || b);
+        if (!cfg.dryRun) {
+          await writeFile(arq, JSON.stringify(todos, null, 2));
+          await writeFile(join('saida', story, 'bugs-propostos.md'), bugsMarkdown(story, todos));
+        }
+        for (const b of feitos) console.log(`${b.bug ? (b.jaExistia ? '=' : '✓') : b.simulado ? '~' : '·'} ${b.caso}: ${b.bug ? `${b.bug}${b.jaExistia ? ' (já existia)' : ''}` : b.simulado ? 'simulado (DRY_RUN)' : b.pulado || 'não aberto'}`);
       } else if (acao === 'ligar' && alvo.length === 2) {
         const ligados = await m.ligar(alvo[0], alvo[1]);
         console.log(ligados.length ? `${alvo[1]} ligado a ${ligados.length} erro(s) de ${alvo[0]}: daqui em diante o mesmo erro vira "conhecida".` : `Nenhum erro guardado para ${alvo[0]}. Use a chave do caso (PROJ-T3) ou a assinatura de "npm run mnemosine -- erros".`);
@@ -381,6 +426,7 @@ async function main() {
 }
 
 let cfgAtual = null;
+let ecoAtual = null;
 let contexto = { agente: 'Zeus', acao: 'iniciar o comando' };
 
 // qual agente e qual ação, para o erro dizer só o que falhou
@@ -395,8 +441,9 @@ function descreverComando(agente, resto, cfg) {
     case 'escritorio': return { agente: 'Héstia', acao: 'abrir o escritório' };
     case 'pedir': return { agente: 'Héstia', acao: resto[0] && /^[a-z]/.test(resto[0]) ? `${resto[0]} na fila` : `pedir ${resto.join(', ') || '?'}` };
     case 'hestia': return { agente: 'Héstia', acao: 'mostrar o escritório' };
+    case 'eco': return { agente: 'Eco', acao: resto[0] === 'testar' ? `enviar um aviso de teste${resto[1] ? ` pelo ${resto[1]}` : ''}` : 'mostrar os canais de aviso' };
     case 'jano': return { agente: 'Jano', acao: resto[0] === 'testar' ? `testar o agente ${resto[1] || '?'}` : resto[0] === 'plano' ? `montar o plano da ${resto[1] || '?'}` : 'ler o registro de agentes' };
-    case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };
+    case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}`, 'abrir-bugs': `abrir os bugs propostos da ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };
     case 'iris': return resto[0] === 'plano' ? { agente: 'Íris', acao: `planejar as camadas da ${resto[1] || '?'}` } : { agente: 'Íris', acao: `mostrar a cobertura da ${resto[0] || '?'}` };
     case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia', conexoes: 'testar as conexões' }[resto[0]] || 'supervisionar' };
     default: return { agente: 'Zeus', acao: `executar o fluxo da ${resto[0] || '?'}` };

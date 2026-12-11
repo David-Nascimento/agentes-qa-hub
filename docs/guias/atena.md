@@ -83,4 +83,4 @@ Boas práticas na revisão (também na rule `cenarios-gherkin` do Antigravity):
 - um `Quando` por cenário;
 - cenários `@negativo` e `@borda` só para regras que a story já tem;
 - **não apague** as tags `@<STORY>-CAxx` nem `@PROJ-T…`;
-- "Esquema do Cenário" (tabela de exemplos) ainda não é suportado: separe em cenários simples.
+- "Esquema do Cenário" com `Exemplos` vira **um caso** no Zephyr, com a tabela no script; cada linha do relatório conta para esse caso e ele só passa se todas passarem ([ADR 0029](../adr/0029-esquema-do-cenario.md)). Use `<coluna>` só com colunas que existem na tabela.

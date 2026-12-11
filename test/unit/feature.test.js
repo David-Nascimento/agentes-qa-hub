@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lerFeature, anotarFeature, criteriosDoCampo, criteriosDaStory } from '../../src/agentes/atena/index.js';
+import { scriptDoCenario } from '../../src/agentes/atena/feature.js';
+import { casarResultados } from '../../src/agentes/zeus.js';
 
 const REVISADO = `# language: pt
 # revisado pelo QA
@@ -76,4 +78,88 @@ test('critérios de campo próprio: texto, lista, objeto e ADF', () => {
 test('critérios do campo têm prioridade sobre a descrição', () => {
   assert.deepEqual(criteriosDaStory({ descricao: 'Critérios de aceite:\n- da descrição', criterios: ['do campo'] }), ['do campo']);
   assert.deepEqual(criteriosDaStory({ descricao: 'Critérios de aceite:\n- da descrição', criterios: [] }), ['da descrição']);
+});
+
+// ---------------- Esquema do Cenário (ADR 0029)
+const ESQUEMA_TXT = `@PROJ-110
+Funcionalidade: Login por perfil
+
+  @PROJ-110-CA01 @api
+  Esquema do Cenário: Login como <perfil>
+    Dado um usuário <perfil> com senha <senha>
+    Quando faz login
+    Então vê o painel de <perfil>
+
+    Exemplos:
+      | perfil | senha |
+      | admin  | 123   |
+      | leitor | 456   |
+
+    Exemplos:
+      | perfil | senha |
+      | gestor | 789   |
+
+  Cenário: Logout
+    Dado logado
+    Quando sai
+    Então volta ao login
+`;
+
+test('esquema do cenário: um caso com a tabela de exemplos (vários blocos se juntam)', () => {
+  const r = lerFeature(ESQUEMA_TXT, 'PROJ-110');
+  assert.deepEqual(r.avisos, []);
+  const [e, s] = r.cenarios;
+  assert.equal(e.esquema, true);
+  assert.deepEqual(e.exemplos, { cabecalho: ['perfil', 'senha'], linhas: [['admin', '123'], ['leitor', '456'], ['gestor', '789']] });
+  assert.deepEqual(e.camadas, ['api']);
+  assert.ok(!s.esquema);
+  assert.match(scriptDoCenario(e), /Exemplos:\n {2}\| perfil \| senha \|\n {2}\| admin {2}\| 123 {3}\|/);
+  assert.equal(scriptDoCenario(s), s.passos.join('\n'));
+  // a chave vai no próprio esquema, como num cenário
+  const anotado = anotarFeature(ESQUEMA_TXT, r.cenarios, { 'PROJ-110-CA01': 'PROJ-T9' });
+  assert.match(anotado, /@PROJ-T9 @PROJ-110-CA01 @api\n {2}Esquema do Cenário: PROJ-T9 Login como <perfil>/);
+  assert.equal(lerFeature(anotado, 'PROJ-110').cenarios[0].chave, 'PROJ-T9');
+});
+
+test('esquema do cenário: avisos de tabela vazia, coluna faltando e linha torta', () => {
+  const r = lerFeature(`Funcionalidade: X
+  Esquema do Cenário: A <x>
+    Dado <x> e <y>
+    Quando b
+    Exemplos:
+      | x |
+      | 1 |
+      | 2 | 3 |
+  Esquema do Cenário: B
+    Dado a
+    Quando b
+`, 'P-1');
+  assert.equal(r.cenarios.length, 1);
+  assert.ok(r.avisos.some(a => /<y> sem coluna/.test(a)));
+  assert.ok(r.avisos.some(a => /2 coluna\(s\), esperado 1/.test(a)));
+  assert.ok(r.avisos.some(a => /"B" sem linhas de Exemplos/.test(a)));
+});
+
+test('esquema do cenário: cada linha do relatório conta para o mesmo caso; passa só se todas passarem', () => {
+  const r = lerFeature(ESQUEMA_TXT, 'PROJ-110');
+  const chaves = { 'PROJ-110-CA01': 'PROJ-T9', 'PROJ-110-RV01': 'PROJ-T10' };
+  const casos = [
+    { nome: 'Login como admin', status: 'pass', duracao: 1 },
+    { nome: 'Login como leitor', status: 'fail', erro: 'esperado 200', duracao: 2 },
+    { nome: 'Login como gestor', status: 'pass', duracao: 1 },
+    { nome: 'Logout', status: 'pass', duracao: 1 },
+  ];
+  const [e, s] = casarResultados(r.cenarios, chaves, casos);
+  assert.equal(e.status, 'fail');
+  assert.equal(e.duracao, 4);
+  assert.match(e.erro, /1 de 3 exemplo\(s\) falharam: esperado 200/);
+  assert.deepEqual(e.testes, ['Login como admin', 'Login como leitor', 'Login como gestor']);
+  assert.equal(s.status, 'pass');
+  assert.equal(s.teste, 'Logout');
+  // Karate repete o nome com <coluna> e o índice; faltar linha não reprova, mas fica registrado
+  const k = casarResultados(r.cenarios.slice(0, 1), {}, [{ nome: '[1.1:5] Login como <perfil> [1]', status: 'pass' }, { nome: 'Login como <perfil> [2]', status: 'pass' }]);
+  assert.equal(k[0].status, 'pass');
+  assert.equal(k[0].exemplos.faltam, 1);
+  // pela chave no nome, qualquer formato
+  assert.equal(casarResultados(r.cenarios.slice(0, 1), chaves, [{ nome: 'PROJ-T9 [admin]', status: 'pass' }])[0].exemplos.total, 1);
 });

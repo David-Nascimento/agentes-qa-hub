@@ -19,7 +19,7 @@ import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from './hermes.js';
 import { cfgDaCamada, criarHefesto, descreverExecutor } from './hefesto.js';
 import { coberturaMarkdown, criarIris, jobDinamico, planoMarkdown, resolverJobs, slugDoComponente } from './iris.js';
-import { criarMnemosine, frase, triagemMarkdown, ROTULO } from './mnemosine.js';
+import { bugsMarkdown, candidatosABug, criarMnemosine, frase, rascunhoDeBug, triagemMarkdown, ROTULO } from './mnemosine.js';
 import { logger } from '../core/log.js';
 import { comStory, emitir, storyAtual } from '../core/eventos.js';
 import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
@@ -51,15 +51,47 @@ export function variantesDoTeste(nome) {
   return [...new Set([n, ultimo, py].map(normalizar).filter(Boolean))];
 }
 
+// Esquema do Cenário (ADR 0029): o relatório traz uma linha por exemplo, com o nome igual ("Login [2]")
+// ou com os valores no lugar de <coluna> ("Login como admin"). Todas valem para o mesmo caso.
+export function casaEsquema(alvo, formas) {
+  const partes = alvo.split(/<[^>]+>/);
+  if (partes.length === 1) return formas.includes(alvo) || (alvo.length > 8 && formas.some(f => f.endsWith(alvo)));
+  const re = new RegExp(`(^|\\s)${partes.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?')}$`);
+  return formas.includes(alvo) || formas.some(f => re.test(f));
+}
+// o caso do esquema passa só se todas as linhas passaram; o comentário diz quantas
+export function juntarExemplos(c, chave, achados, onde = 'Jenkins') {
+  const conta = { pass: 0, fail: 0, skip: 0, blocked: 0 };
+  for (const r of achados) conta[r.status] = (conta[r.status] || 0) + 1;
+  const esperado = c.exemplos?.linhas?.length || 0;
+  const status = !achados.length ? 'skip' : conta.fail ? 'fail' : conta.blocked ? 'blocked' : conta.pass ? 'pass' : 'skip';
+  const falhas = achados.filter(r => r.status === 'fail');
+  const faltam = esperado > achados.length ? esperado - achados.length : 0;
+  return {
+    cenario: c.id, tipo: c.tipo || 'positivo', nome: c.nome, chave, status,
+    encontrado: achados.length > 0,
+    teste: achados.length ? `${achados.length} exemplo(s)` : null,
+    duracao: achados.reduce((s, r) => s + (r.duracao || 0), 0),
+    erro: !achados.length ? `Esquema não encontrado no relatório do ${onde}` : falhas.length ? `${falhas.length} de ${achados.length} exemplo(s) falharam: ${falhas[0].erro || falhas[0].nome}` : '',
+    exemplos: { total: achados.length, esperado, ...conta, ...(faltam ? { faltam } : {}) },
+    testes: achados.map(r => r.nome),
+  };
+}
+
 // casa cada cenário com um teste do relatório: chave no nome/classe (qualquer caixa) > nome igual > nome no fim
 export function casarResultados(cenarios, chaves, casosJenkins, onde = 'Jenkins') {
   const formas = casosJenkins.map(r => variantesDoTeste(r.nome));
+  // um teste com o nome exato de um cenário simples é dele, não de um esquema parecido
+  const simples = new Set(cenarios.filter(c => !c.esquema).map(c => normalizar(c.nome)));
+  const deSimples = formas.map(f => f.some(x => simples.has(x)));
   return cenarios.map(c => {
     const chave = chaves[c.id];
     const alvo = normalizar(c.nome);
     const reChave = chave ? new RegExp(`(^|[^A-Za-z0-9])${chave.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^0-9])`, 'i') : null;
+    const porChave = r => reChave && reChave.test(`${r.nome} ${r.classe || ''} ${r.nome.replace(/_/g, '-')} ${(r.classe || '').replace(/_/g, '-')}`);
+    if (c.esquema) return juntarExemplos(c, chave, casosJenkins.filter((r, i) => porChave(r) || (!deSimples[i] && casaEsquema(alvo, formas[i]))), onde);
     const achado =
-      casosJenkins.find(r => reChave && reChave.test(`${r.nome} ${r.classe || ''} ${r.nome.replace(/_/g, '-')} ${(r.classe || '').replace(/_/g, '-')}`)) ||
+      casosJenkins.find(porChave) ||
       casosJenkins.find((r, i) => formas[i].includes(alvo)) ||
       casosJenkins.find((r, i) => alvo.length > 8 && formas[i].some(f => f.endsWith(alvo)));
     return {
@@ -91,7 +123,7 @@ export function resumoMarkdown(r) {
     '',
     '| Caso | Cenário | Tipo | Status | Tempo |',
     '| --- | --- | --- | --- | --- |',
-    ...r.resultados.map(x => `| ${x.chave || '—'} | ${x.nome} | ${x.tipo || 'positivo'} | ${icone[x.status] || ''} ${x.status} | ${x.duracao.toFixed(2)}s |`),
+    ...r.resultados.map(x => `| ${x.chave || '—'} | ${x.nome}${x.exemplos ? ` (esquema: ${x.exemplos.pass}/${x.exemplos.total} exemplos ok)` : ''} | ${x.tipo || 'positivo'} | ${icone[x.status] || ''} ${x.status} | ${x.duracao.toFixed(2)}s |`),
   ];
   if (r.testesSemCenario?.length) {
     linhas.push('', `## Testes do relatório que não casaram com nenhum cenário (${r.testesSemCenario.length})`, '',
@@ -390,7 +422,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const casados = multi ? avaliado.resultados : casarResultados(gerado.cenarios, chaves, build.casos, rodaram[0].onde);
   const cob = avaliado?.cobertura || null;
   // o que veio no relatório e não casou com nenhum cenário: mostra a diferença de nomes (ADR 0019)
-  const usados = new Set(casados.map(r => r.teste).filter(Boolean));
+  const usados = new Set(casados.flatMap(r => r.testes || [r.teste]).filter(Boolean));
   const naoCasados = multi ? [] : (build.casos || []).filter(t => !usados.has(t.nome)).map(t => t.nome);
   const semResultado = casados.filter(r => !r.encontrado).length;
   if (!multi && semResultado && (build.casos || []).length) {
@@ -406,6 +438,26 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
 
   // tarefa "executar": mostra o resultado sem gravar no ciclo
   const gravar = !simulado && ateN >= nivel('gravar');
+
+  // bugs das falhas novas (ADR 0030): "propor" deixa o rascunho; "abrir" cria no Jira (só no fluxo inteiro)
+  const modoBugs = cfg.mnemosine?.bugs || 'off';
+  let bugs = [];
+  if (modoBugs !== 'off' && !simulado) {
+    const pedirBugs = candidatosABug(resultados);
+    if (pedirBugs.length) {
+      const mnem = criarMnemosine(cfg, { saida });
+      const origemBug = rodaram.map(x => `${x.build.job}${x.build.numero != null ? ` #${x.build.numero}` : ''}`).join(' · ');
+      bugs = ponto.ler('bugs') || await mnem.abrirBugs(storyKey, pedirBugs.map(r => rascunhoDeBug(r, { story: storyKey, origem: origemBug, ref: rodaram[0].ref })), { abrir: modoBugs === 'abrir' && gravar });
+      ponto.gravar('bugs', bugs);
+      await writeFile(join(pasta, 'bugs-propostos.json'), JSON.stringify(bugs, null, 2));
+      await writeFile(join(pasta, 'bugs-propostos.md'), bugsMarkdown(storyKey, bugs));
+      for (const b of bugs) if (b.bug) { const r = resultados.find(x => x.chave === b.caso); if (r?.triagem) Object.assign(r.triagem, { bug: b.bug, bugAberto: !b.jaExistia }); }
+      const abertos = bugs.filter(b => b.bug && !b.jaExistia).length;
+      log(modoBugs === 'abrir' && gravar
+        ? `Mnemósine: ${abertos} bug(s) aberto(s)${bugs.some(b => b.jaExistia) ? `, ${bugs.filter(b => b.jaExistia).length} já existia(m)` : ''} · saida/${storyKey}/bugs-propostos.md`
+        : `Mnemósine: ${bugs.length} bug(s) proposto(s) em saida/${storyKey}/bugs-propostos.md (abra com npm run mnemosine -- abrir-bugs ${storyKey})`);
+    }
+  }
   if (ateN === nivel('executar')) log('Tarefa "executar": resultados no resumo, sem gravar no ciclo do Zephyr');
   const gravados = new Set(ponto.ler('gravados') || []);
   if (gravar) {
@@ -413,7 +465,8 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     for (const r of resultados) {
       if (!r.chave || (multi && !Object.keys(r.camadas).length)) continue;
       const marca = r.triagem && r.triagem.tipo !== 'voltou' ? `[falha ${ROTULO[r.triagem.tipo]}${r.triagem.bug ? `: ${r.triagem.bug}` : ''}] ` : '';
-      const comentario = `${origemTexto}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
+      const ex = r.exemplos ? ` · exemplos: ${r.exemplos.pass} ok, ${r.exemplos.fail} falha de ${r.exemplos.total}${r.exemplos.faltam ? ` (${r.exemplos.faltam} sem resultado)` : ''}` : '';
+      const comentario = `${origemTexto}${ex}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
       if (gravados.has(r.chave)) continue; // já gravado antes de o pedido cair: não grava duas vezes
       await hermes.gravarResultado(r.chave, r, { comentario });
       gravados.add(r.chave);
@@ -437,6 +490,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     totais,
     triagem,
     resultados,
+    ...(bugs.length ? { bugs: bugs.map(({ descricao: _d, ...b }) => b) } : {}),
     ...(ateN === nivel('executar') ? { parcial: 'executar' } : {}),
     geradoEm: new Date().toISOString(),
   };

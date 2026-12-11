@@ -23,7 +23,7 @@ export function casarCamadas(cenarios, chaves, execucoes) {
     const camadas = {};
     for (const x of ok) {
       const r = porCamada[x.camada][i];
-      if (r.encontrado) camadas[x.camada] = { status: r.status, duracao: r.duracao, erro: r.erro, teste: r.teste, origem: x.origem, ref: x.ref };
+      if (r.encontrado) camadas[x.camada] = { status: r.status, duracao: r.duracao, erro: r.erro, teste: r.teste, origem: x.origem, ref: x.ref, ...(r.exemplos ? { exemplos: r.exemplos } : {}) };
     }
     const lista = Object.entries(camadas);
     const falhas = lista.filter(([, r]) => r.status === 'fail');

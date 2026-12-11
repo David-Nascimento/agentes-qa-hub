@@ -241,6 +241,44 @@ export function pontuarBug(erro, issue) {
 const dataCurta = ts => (ts ? `${ts.slice(8, 10)}/${ts.slice(5, 7)}` : '?');
 
 // ---------------------------------------------------------------- o agente
+// ------------------------------------------------------------------ bugs de falhas novas (ADR 0030)
+// Só as falhas que pedem bug: nova ou recorrente, sem bug ligado e sem bug provável parecido no Jira.
+export function candidatosABug(resultados) {
+  return resultados.filter(r => r.status === 'fail' && r.erro && r.chave && r.triagem &&
+    ['nova', 'recorrente'].includes(r.triagem.tipo) && !r.triagem.bug && !r.triagem.bugProvavel);
+}
+
+// rascunho do bug (puro): resumo curto, descrição em texto do Jira e o rótulo com a assinatura do erro,
+// que é o que evita abrir o mesmo bug duas vezes
+export function rascunhoDeBug(r, { story = '', origem = '', ref = '' } = {}) {
+  const assinatura = assinaturaDoErro(r.erro);
+  const primeira = String(r.erro).split('\n')[0].replace(/\s+/g, ' ').trim();
+  const resumo = `[${r.chave}] ${r.nome}: ${primeira}`.slice(0, 200);
+  const descricao = [
+    `Falha ${ROTULO[r.triagem?.tipo] || 'nova'} encontrada pelos agentes de QA.`,
+    '',
+    `*Story:* ${story || '—'}`,
+    `*Caso no Zephyr:* ${r.chave}`,
+    `*Cenário:* ${r.nome}`,
+    `*Execução:* ${origem || '—'}${ref ? ` (${ref})` : ''}`,
+    ...(r.triagem?.camada ? [`*Camada:* ${r.triagem.camada}`] : []),
+    ...(r.exemplos ? [`*Exemplos:* ${r.exemplos.fail} de ${r.exemplos.total} falharam`] : []),
+    `*Triagem:* ${r.triagem?.motivo || '—'}`,
+    '',
+    '*Erro:*',
+    '{noformat}',
+    String(r.erro).slice(0, 3000),
+    '{noformat}',
+  ].join('\n');
+  return { caso: r.chave, nome: r.nome, story, assinatura, resumo, descricao, rotulos: ['agentes-ia', `erro-${assinatura}`] };
+}
+
+export function bugsMarkdown(story, rascunhos) {
+  const linhas = [`# Bugs propostos · ${story}`, '', 'A Mnemósine encontrou falhas novas sem bug. Confira e, se fizer sentido, abra com:', '', '```', `npm run mnemosine -- abrir-bugs ${story}`, '```', ''];
+  for (const b of rascunhos) linhas.push(`## ${b.caso} · ${b.nome}`, '', `**Resumo:** ${b.resumo}`, '', `Rótulos: ${b.rotulos.join(', ')}${b.bug ? ` · **aberto: ${b.bug}**` : ''}`, '', '```', b.descricao, '```', '');
+  return linhas.join('\n');
+}
+
 export function criarMnemosine(cfg, { saida = 'saida' } = {}) {
   const log = logger('Mnemósine', cfg);
   const jira = criarClienteJira(cfg);
@@ -369,5 +407,42 @@ export function criarMnemosine(cfg, { saida = 'saida' } = {}) {
     return { memoria: procurarErro(memoria, erro, opcoes.limite), jira: opcoes.buscaJira ? await buscarBugs(erro).catch(() => []) : [] };
   }
 
-  return { triarExecucao, bugsDosCasos, buscarBugs, ligar, erros, buscar };
+  // Abre (ou só propõe) um bug por falha que pede bug. Antes de abrir, procura no Jira um bug aberto com o
+  // mesmo rótulo de erro: se houver, só liga. Respeita DRY_RUN. Devolve os rascunhos com o bug de cada um.
+  async function abrirBugs(story, rascunhos, { abrir = false } = {}) {
+    const feitos = [];
+    for (const b of rascunhos.slice(0, opcoes.maxBugs ?? 3)) {
+      if (b.bug) { feitos.push(b); continue; }
+      if (!abrir) { feitos.push(b); continue; }
+      let existente = null;
+      try {
+        const d = await jira.buscarIssues(`project = ${cfg.jira.project} AND labels = "erro-${b.assinatura}" AND statusCategory != Done`, ['summary', 'status'], 1);
+        existente = d.issues?.[0]?.key || null;
+      } catch (e) {
+        log(`Não consegui conferir se o bug de ${b.caso} já existe (${e.status ? `HTTP ${e.status}` : 'sem resposta'}): não abro para não duplicar`);
+        feitos.push({ ...b, pulado: 'busca indisponível' });
+        continue;
+      }
+      if (existente) {
+        log(`${b.caso}: o mesmo erro já tem o bug ${existente} aberto (só liguei na memória)`);
+        feitos.push({ ...b, bug: existente, jaExistia: true });
+      } else if (cfg.dryRun) {
+        log(`[dry-run] abriria o bug "${b.resumo}"`);
+        feitos.push({ ...b, simulado: true });
+        continue;
+      } else {
+        const d = await jira.criarIssue({ project: { key: cfg.jira.project }, issuetype: { name: opcoes.bugTipo || 'Bug' }, summary: b.resumo, description: b.descricao, labels: b.rotulos });
+        log(`Bug ${d.key} aberto: ${b.resumo}`);
+        if (story) await jira.ligarIssues(opcoes.bugLigacao || 'Relates', d.key, story).catch(e => log(`Bug ${d.key} aberto, mas não consegui ligar à ${story} (${e.status ? `HTTP ${e.status}` : 'sem resposta'}): ligue à mão`));
+        feitos.push({ ...b, bug: d.key });
+      }
+      const f = feitos.at(-1);
+      emitir(cfg, { agente: 'Mnemósine', tipo: 'bug', story, caso: b.caso, bug: f.bug, jaExistia: !!f.jaExistia, msg: `${f.jaExistia ? 'Bug já aberto' : 'Bug aberto'}: ${f.bug} para ${b.caso}` });
+      await ligar(b.caso, f.bug); // a próxima falha igual já vira "conhecida"
+    }
+    if (rascunhos.length > (opcoes.maxBugs ?? 3)) log(`${rascunhos.length - opcoes.maxBugs} falha(s) a mais sem bug: limite de ${opcoes.maxBugs} por execução (MNEMOSINE_MAX_BUGS)`);
+    return feitos;
+  }
+
+  return { triarExecucao, bugsDosCasos, buscarBugs, ligar, erros, buscar, abrirBugs };
 }

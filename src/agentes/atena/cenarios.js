@@ -203,8 +203,12 @@ export function montarFeature({ story, titulo, cenarios, origem }, chaves = {}) 
     }
     const tipo = c.tipo && c.tipo !== 'positivo' ? ` @${c.tipo}` : '';
     out.push(`  ${chave ? `@${chave} ` : ''}@${c.id}${tipo}`);
-    out.push(`  Cenário: ${chave ? `${chave} ` : ''}${c.nome}`);
+    out.push(`  ${c.esquema ? 'Esquema do Cenário' : 'Cenário'}: ${chave ? `${chave} ` : ''}${c.nome}`);
     for (const p of c.passos) out.push(`    ${p}`);
+    if (c.esquema && c.exemplos?.linhas?.length) {
+      out.push('', '    Exemplos:');
+      for (const l of [c.exemplos.cabecalho, ...c.exemplos.linhas]) out.push(`      | ${l.join(' | ')} |`);
+    }
     out.push('');
   }
   return out.join('\n');

@@ -32,12 +32,13 @@ src/
 │       └── js/  base · estado (regras e dados dos eventos, sem tela) · interface (HTML) · planta (mesas e A*)
 │                cenas (o que cada evento vira) · desenho · personagens · principal (laço, SSE, demonstração, replay)
 ├── agentes/      Regras do negócio de QA (o que fazer, quando parar, DRY_RUN)
-│   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado) · pacote.js (QA Automation Kit)
+│   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado, Esquema do Cenário) · pacote.js (QA Automation Kit)
 │   ├── hermes.js   casos e resultados
 │   ├── hefesto.js  executores (jenkins, github, local, junit) e leitura dos testes
 │   ├── iris.js     plano das camadas por story e cobertura (API, web, app)
-│   ├── mnemosine.js memória: triagem, erros já vistos, busca de bug
+│   ├── mnemosine.js memória: triagem, erros já vistos, busca de bug, bug de falha nova (ADR 0030)
 │   ├── jano.js     porteiro: agentes de fora (registro/*.json), em qualquer linguagem (ADR 0025)
+│   ├── eco.js      avisos fora do terminal: Teams, webhook, e-mail (ADR 0031)
 │   ├── hestia.js   guardiã do escritório: fila de pedidos, retomada e tarefas (ADR 0026)
 │   ├── zeus.js     orquestração, pontos de controle por etapa e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada

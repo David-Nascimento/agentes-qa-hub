@@ -380,7 +380,7 @@ function puffs() { [[456, 358, '#F59E0B'], [482, 364, '#8B5CF6'], [508, 358, '#E
 function maquinaLanches() { caixa(446, 120, 470, 140, 48, ['#14B8A6', '#0F766E', '#0B5E57']); }
 
 // ---------- salas dos agentes (ADR 0021): divisórias baixas com vidro, porta na frente e etiqueta de ocupação
-const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA', Jano: 'PORTARIA', 'Héstia': 'RECEPÇÃO' };
+const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA', Jano: 'PORTARIA', 'Héstia': 'RECEPÇÃO', Eco: 'AVISOS' };
 const nomeSala = n => NOME_SALA[n] || n.toUpperCase();
 function trechosDivisoria(m) { // cada parede em pedaços curtos, para a ordem de desenho funcionar com quem passa
   const { x0, x1, y0, y1, porta } = m.sala, t = [];
@@ -508,6 +508,13 @@ function objetoDaMesa(extra, x, y, t) {
     }
     case 'mnemosine': rr(cx - 7, cy - 8, 14, 9, 1, '#8E6B4E'); ['#FFF7E0', '#F6D7E4', '#D6E9F8'].forEach((c, k) => rr(cx - 5 + k * 4, cy - 11 + (k % 2), 3, 5, 0.5, c)); break;
     case 'hestia': rr(cx - 3, cy - 4, 6, 4, 1.5, '#8A5A2B'); g.fillStyle = `rgba(255,170,60,${0.75 + Math.sin(t / 180) * 0.2})`; g.beginPath(); g.ellipse(cx, cy - 7, 2.2, 3.4 + Math.sin(t / 120) * 0.5, 0, 0, Math.PI * 2); g.fill(); break;
+    case 'eco': { // megafone; as ondas aparecem logo depois de um aviso
+      g.fillStyle = '#E9E4D8'; g.beginPath(); g.moveTo(cx - 6, cy - 6); g.lineTo(cx + 2, cy - 10); g.lineTo(cx + 2, cy - 1); g.lineTo(cx - 6, cy - 4); g.fill();
+      rr(cx - 8, cy - 6, 3, 3, 0.8, '#3E8E7E');
+      const vivo = (estado.Eco?.badgeAte || 0) > agora();
+      if (vivo) { g.strokeStyle = 'rgba(110,231,183,0.9)'; g.lineWidth = 1; for (const r of [3, 6]) { g.beginPath(); g.arc(cx + 3, cy - 5.5, r + (t / 150) % 2, -0.7, 0.7); g.stroke(); } }
+      break;
+    }
     case 'jano': circ(cx - 2, cy - 5, 3.2, null, '#C9A24A', 1.4); ['#C9A24A', '#B7B2C4'].forEach((c, k) => { rr(cx + 1 + k * 3, cy - 6 + k, 6, 1.6, 0.8, c); rr(cx + 5 + k * 3, cy - 6 + k, 1.4, 3, 0.5, c); }); break;
     case 'iris': g.fillStyle = '#CFE8F8'; g.beginPath(); g.moveTo(cx - 4, cy); g.lineTo(cx + 4, cy); g.lineTo(cx, cy - 9); g.fill(); ['#E4572E', '#F2C14E', '#2F9E6B', '#3FA7D6'].forEach((c, k) => { g.fillStyle = c; g.fillRect(cx + 4, cy - 6 + k * 1.6, 7, 1.2); }); break;
     case 'temis': {

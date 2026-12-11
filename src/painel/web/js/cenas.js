@@ -255,6 +255,19 @@ async function cena(e, r) {
       if (para === M) await r.falar(M, 'Vou gravar no ciclo', 'fala', 1000);
       break;
     }
+    case 'aviso': {
+      // ADR 0031: o Eco repete fora do terminal (Teams, e-mail) o que precisa da pessoa
+      if (!tem('Eco')) break;
+      await r.falar('Eco', (e.canais || []).length ? `Avisei no ${e.canais.join(' e ')}` : 'Não consegui avisar!', (e.canais || []).length ? 'ok' : 'erro', 1500);
+      break;
+    }
+    case 'bug': {
+      // ADR 0030: o Hermes leva o bug ao quiosque do Jira, como leva os casos ao Zephyr
+      const M2 = MENSAGEIRO();
+      await r.falar('Mnemósine', e.jaExistia ? `Já tem bug: ${e.bug}` : `Bug para ${e.caso}!`, e.jaExistia ? 'fala' : 'alerta', 1500);
+      if (!e.jaExistia && M2) await r.levar('Mnemósine', M2, 'relatorio', { fala: `Abre o ${e.bug} no Jira` });
+      break;
+    }
     case 'triagem': {
       // a Mnemósine lembra: separa o que olhar primeiro do que já se sabe (falando da mesa dela)
       const itens = e.itens || [];

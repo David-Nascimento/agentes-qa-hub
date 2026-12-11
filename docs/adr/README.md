@@ -32,3 +32,6 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0026](0026-escritorio-fila-e-banco.md) | Escritório (Héstia): fila, retomada por etapa e banco SQLite do Node | Aceito |
 | [0027](0027-pastas-e-back-front.md) | Pastas por responsabilidade e painel separado em back e front | Aceito |
 | [0028](0028-incidentes-no-back-e-retomada-no-zephyr.md) | Incidentes decididos pela Têmis no back e retomada sem duplicar casos no Zephyr | Aceito |
+| [0029](0029-esquema-do-cenario.md) | Esquema do Cenário no .feature revisado: um caso por esquema, resultado junta os exemplos | Aceito |
+| [0030](0030-bug-de-falha-nova.md) | Bug no Jira para falha nova (Mnemósine): propor ou abrir, sem duplicar | Aceito |
+| [0031](0031-eco-avisos.md) | Eco: avisos fora do terminal (Teams, webhook, e-mail) | Aceito |

@@ -10,6 +10,7 @@ const ICONES = {
   iris: new Path2D('M12 3 21 19H3z'), mnemosine: new Path2D('M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14'),
   hestia: new Path2D('M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-2-1-4 0-7z'),
   jano: new Path2D('M8 9a4 4 0 1 0 0.01 0zM12 11h9M18 11v4M21 11v3'),
+  eco: new Path2D('M3 10v4h4l5 4V6L7 10zM15 9c1.5 1.5 1.5 4.5 0 6M18 6c3 3 3 9 0 12'),
 };
 function cabeloPadrao(cor) { g.fillStyle = cor; g.beginPath(); g.moveTo(-11, -2); g.bezierCurveTo(-11, -11, -5, -15, 0, -15); g.bezierCurveTo(5, -15, 11, -11, 11, -2); g.bezierCurveTo(7, -6, 3, -7, 0, -7); g.bezierCurveTo(-3, -7, -7, -6, -11, -2); g.fill(); }
 // a cabeça é desenhada com o centro em (0, 0) e raio 11
@@ -65,6 +66,13 @@ function cabeca(a, costas, t, piscando, olhar, humor = 0) {
       olhos('#2A2433'); cabeloPadrao('#4A2A1C');
       circ(0, -11.5, 5, '#4A2A1C');
       g.fillStyle = '#F2A13A'; g.beginPath(); g.moveTo(5.5, -11); g.quadraticCurveTo(8.5, -15, 6.5, -18); g.quadraticCurveTo(4, -14.5, 5.5, -11); g.fill();
+      break;
+    case 'eco':
+      // ninfa da montanha: cabelo longo com coroa de folhas
+      olhos('#2A2433'); cabeloPadrao('#6B4A2E');
+      g.fillStyle = '#6B4A2E'; g.beginPath(); g.moveTo(-11, -2); g.quadraticCurveTo(-14, 6, -10, 12); g.lineTo(-7, 10); g.quadraticCurveTo(-9, 4, -9, -1); g.fill();
+      g.beginPath(); g.moveTo(11, -2); g.quadraticCurveTo(14, 6, 10, 12); g.lineTo(7, 10); g.quadraticCurveTo(9, 4, 9, -1); g.fill();
+      for (const dx of [-8, -4, 0, 4, 8]) { g.fillStyle = dx % 8 ? '#5FAF6E' : '#3E8E57'; g.beginPath(); g.ellipse(dx, -11.5 + Math.abs(dx) * 0.35, 2.4, 1.3, dx / 12, 0, Math.PI * 2); g.fill(); }
       break;
     case 'jano':
       olhos('#2A2433'); cabeloPadrao('#2E2A26');

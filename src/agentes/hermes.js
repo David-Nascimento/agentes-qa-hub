@@ -1,5 +1,6 @@
 // Hermes: agente do Jira e do Zephyr Scale. Lê a story, cria os casos de teste e grava o resultado de cada caso.
 // Decide o conteúdo dos casos e o DRY_RUN; as chamadas à API ficam em src/integracoes/jira-zephyr.js.
+import { scriptDoCenario } from './atena/feature.js';
 import { erroCom } from '../core/erros.js';
 import { criarClienteJira, STATUS_ZEPHYR as STATUS } from '../integracoes/jira-zephyr.js';
 import { criteriosDoCampo } from './atena/index.js';
@@ -57,7 +58,7 @@ export function criarHermes(cfg) {
       status: 'Draft',
       labels: ['agentes-ia', cenario.id],
       issueLinks: [storyKey],
-      testScript: { type: 'BDD', text: cenario.passos.join('\n') },
+      testScript: { type: 'BDD', text: scriptDoCenario(cenario) },
     });
     log(`Caso ${d.key} criado: ${cenario.nome}`);
     return d.key;

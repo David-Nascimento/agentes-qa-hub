@@ -43,6 +43,18 @@ project = PROJ AND issuetype = Bug AND statusCategory != Done AND text ~ "bloque
 
 O mais parecido aparece como **possível bug**: `nova · possível bug PROJ-88 ("Conta não bloqueia após 3 senhas erradas")`. Possível não é certeza: o tipo não muda até você ligar o bug. São no máximo 3 buscas por execução (`MNEMOSINE_MAX_BUSCAS`); `MNEMOSINE_BUSCA_JIRA=false` desliga. Tudo só leitura.
 
+## Bug para falha nova (opcional)
+
+Com `MNEMOSINE_BUGS`, a Mnemósine cuida do bug das falhas **novas** ou **recorrentes** que não têm bug ligado nem bug provável parecido ([ADR 0030](../adr/0030-bug-de-falha-nova.md)):
+
+| `MNEMOSINE_BUGS` | O que acontece |
+| --- | --- |
+| `off` (padrão) | Nada: só a triagem |
+| `propor` | Rascunho em `saida/<STORY>/bugs-propostos.md`; você abre com `npm run mnemosine -- abrir-bugs <STORY> [CASO…]` |
+| `abrir` | O Zeus abre no Jira, só no fluxo inteiro e nunca com `DRY_RUN` |
+
+Antes de abrir, ela procura um bug aberto com o rótulo `erro-<assinatura>` do mesmo erro: se existe, só liga. O bug vai ligado à story (`MNEMOSINE_BUG_LIGACAO`, padrão `Relates`) e entra na memória, então a próxima falha igual já vira "conhecida". No máximo `MNEMOSINE_MAX_BUGS` (padrão 3) por execução; tipo da issue em `MNEMOSINE_BUG_TIPO` (padrão `Bug`). No Jira corporativo, comece com `propor`.
+
 ## Comandos
 
 | Comando | O que faz |
@@ -50,6 +62,7 @@ O mais parecido aparece como **possível bug**: `nova · possível bug PROJ-88 (
 | `npm run mnemosine -- erros` | Erros já vistos: quantas vezes, em que casos, desde quando e com que bug |
 | `npm run mnemosine -- buscar "<erro>"` | O mesmo erro (ou parecido) na memória e bugs abertos parecidos no Jira |
 | `npm run mnemosine -- ligar PROJ-T3 PROJ-88` | Liga um bug aos erros de um caso. Fica só na memória local: o Jira não muda |
+| `npm run mnemosine -- abrir-bugs PROJ-101 [PROJ-T3]` | Abre no Jira os bugs propostos (respeita `DRY_RUN`) |
 
 ```
 $ npm run mnemosine -- erros

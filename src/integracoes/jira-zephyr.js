@@ -7,6 +7,7 @@
 //   GET  {ZEPHYR_API}/testrun/{ciclo}/testresults            (Argos: execuções do ciclo, com executionTime)
 //   GET  {ZEPHYR_API}/testcase/{caso}                        (Mnemósine: bugs ligados ao caso, issueLinks)
 //   GET  {ZEPHYR_API}/testcase/search?query=<TQL>             (Hermes, na retomada: o caso já existe?)
+//   POST /rest/api/2/issue · POST /rest/api/2/issueLink      (Mnemósine: bug de falha nova, só com MNEMOSINE_BUGS=abrir)
 //   GET  /rest/api/2/search?jql=…                            (Mnemósine: bugs abertos parecidos com o erro)
 import { criarCliente } from '../core/http.js';
 
@@ -29,6 +30,9 @@ export function criarClienteJira(cfg) {
     // só leitura: busca por JQL (Mnemósine: bugs abertos parecidos com um erro)
     buscarIssues: (jql, campos = ['summary', 'status'], max = 10) =>
       http(`/rest/api/2/search?jql=${encodeURIComponent(jql)}&fields=${campos.join(',')}&maxResults=${max}`),
+    // escrita (Mnemósine, ADR 0030): abre o bug e liga à story
+    criarIssue: campos => http('/rest/api/2/issue', { method: 'POST', body: { fields: campos } }),
+    ligarIssues: (tipo, de, para) => http('/rest/api/2/issueLink', { method: 'POST', body: { type: { name: tipo }, inwardIssue: { key: de }, outwardIssue: { key: para } } }),
     // só leitura: o caso de teste com as issues ligadas (issueLinks)
     lerCasoTeste: caso => http(`${api}/testcase/${encodeURIComponent(caso)}`),
     gravarResultado: (ciclo, caso, corpo) =>

@@ -132,3 +132,59 @@ test('sem bug e sem busca no Jira: diz que o mesmo erro já foi visto, quantas v
     assert.equal(f.triagem.bugProvavel, undefined);
   }, { MNEMOSINE_BUSCA_JIRA: 'false' });
 });
+
+// ---------------- bugs de falhas novas (ADR 0030)
+test('MNEMOSINE_BUGS=propor: deixa o rascunho e não escreve no Jira; abrir-bugs abre uma vez só e liga à story', async () => {
+  const saida = join(pasta, 'bugs-propor');
+  await comMock({}, async ({ mock, cfg }) => {
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida });
+    assert.equal(mock.estado().issues.length, 0, 'propor não abre nada');
+    assert.equal(r.bugs.length, 1);
+    const [b] = JSON.parse(await readFile(join(saida, 'PROJ-101', 'bugs-propostos.json'), 'utf8'));
+    assert.match(b.resumo, /^\[PROJ-T\d+\] .*bloqueada/);
+    assert.match(b.descricao, /\*Story:\* PROJ-101/);
+    assert.match(b.rotulos[1], /^erro-[0-9a-f]{12}$/);
+    assert.match(await readFile(join(saida, 'PROJ-101', 'bugs-propostos.md'), 'utf8'), /npm run mnemosine -- abrir-bugs PROJ-101/);
+    // a pessoa decide abrir
+    const m = criarMnemosine(cfg, { saida });
+    const [aberto] = await m.abrirBugs('PROJ-101', [b], { abrir: true });
+    assert.equal(mock.estado().issues.length, 1);
+    assert.equal(aberto.bug, mock.estado().issues[0].key);
+    assert.deepEqual(mock.estado().issues[0].fields.labels, b.rotulos);
+    assert.deepEqual(mock.estado().issues[0].links, [{ tipo: 'Relates', com: 'PROJ-101' }]);
+    // de novo, o mesmo erro: acha pelo rótulo e não abre outro
+    const [denovo] = await m.abrirBugs('PROJ-101', [b], { abrir: true });
+    assert.equal(denovo.jaExistia, true);
+    assert.equal(mock.estado().issues.length, 1);
+    // e a próxima execução já classifica a falha como conhecida (o bug entrou na memória)
+    assert.match(JSON.stringify(await m.erros()), new RegExp(aberto.bug));
+  }, { MNEMOSINE_BUGS: 'propor', MNEMOSINE_BUSCA_JIRA: 'false' });
+});
+
+test('MNEMOSINE_BUGS=abrir: abre no fluxo inteiro, põe o bug no comentário do Zephyr; com DRY_RUN ou "executar", não abre', async () => {
+  const saida = join(pasta, 'bugs-abrir');
+  await comMock({}, async ({ mock, cfg }) => {
+    const x = await executarFluxo(cfg, 'PROJ-101', { saida, ate: 'executar' });
+    assert.equal(mock.estado().issues.length, 0, 'tarefa executar não escreve');
+    assert.equal(x.bugs.length, 1);
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida });
+    assert.equal(mock.estado().issues.length, 1);
+    const f = r.resultados.find(y => y.status === 'fail');
+    assert.equal(f.triagem.bug, mock.estado().issues[0].key);
+    assert.match(mock.estado().resultados.find(y => y.testCaseKey === f.chave).comment, new RegExp(`\\[falha \\S+: ${f.triagem.bug}\\]`));
+  }, { MNEMOSINE_BUGS: 'abrir', MNEMOSINE_BUSCA_JIRA: 'false' });
+  await comMock({}, async ({ mock, cfg }) => {
+    await executarFluxo(cfg, 'PROJ-101', { saida: join(pasta, 'bugs-dry') });
+    assert.equal(mock.estado().issues.length, 0, 'DRY_RUN simula tudo');
+  }, { MNEMOSINE_BUGS: 'abrir', MNEMOSINE_BUSCA_JIRA: 'false', DRY_RUN: 'true' });
+});
+
+test('falha com bug provável parecido no Jira não pede bug novo', async () => {
+  const saida = join(pasta, 'bugs-provavel');
+  await comMock({}, async ({ mock, cfg }) => {
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida });
+    assert.ok(r.resultados.find(y => y.status === 'fail').triagem.bugProvavel);
+    assert.equal(r.bugs, undefined);
+    assert.equal(mock.estado().issues.length, 0);
+  }, { MNEMOSINE_BUGS: 'abrir' });
+});

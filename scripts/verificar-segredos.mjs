@@ -15,6 +15,8 @@ const PADROES = [
   ['Chave privada', /-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/],
   ['Token do Jenkins (API token)', /\b11[0-9a-f]{32}\b/],
   ['Valor de segredo no código', /\b(?:JIRA|JENKINS|IA)_(?:TOKEN|API_KEY)\s*=\s*['"]?(?!token-do-mock|chave-do-mock|<|\$\{|\s*$)[A-Za-z0-9_\-.]{12,}/],
+  ['Senha de SMTP no código', /\bSMTP_SENHA\s*=\s*['"]?(?!<|\$\{|\s*$)\S{6,}/],
+  ['Webhook com segredo no código', /https:\/\/[a-z0-9.-]*(?:webhook\.office\.com|logic\.azure\.com|hooks\.slack\.com)\/[^\s'"`)]{20,}/i],
 ];
 
 // Arquivos versionados; sem git (ex.: container da esteira), percorre a pasta ignorando o que nunca vai para o Git

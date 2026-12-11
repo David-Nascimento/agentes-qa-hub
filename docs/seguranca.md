@@ -44,6 +44,10 @@ Só leitura (só `GET`), sem IA. O `GITHUB_TOKEN` deve ser fine-grained, limitad
 
 Somente leitura: só `GET`, só `127.0.0.1`, verificação do `Host` e CSP sem script embutido. Lê os eventos do banco do escritório, aberto só para leitura (ou `saida/eventos.jsonl`), que já saem sem segredos.
 
+## Avisos (Eco)
+
+`TEAMS_WEBHOOK_URL`, `AVISOS_WEBHOOK_URL` e `SMTP_SENHA` são segredos: só no `.env`, mascarados em logs e eventos e procurados pela varredura (`npm run check`). Webhook só por HTTPS e e-mail só com TLS, fora do servidor local. O aviso nasce de eventos já mascarados.
+
 ## Banco do escritório
 
 `saida/agentes.db` fica na sua máquina e fora do Git. Guarda a fila, os pontos de controle e os eventos, todos já mascarados (nenhum token). Não guarde cópias dele em lugar público: a fila e os eventos têm títulos de stories. Detalhes no [guia do painel](guias/painel.md).

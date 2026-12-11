@@ -129,6 +129,11 @@ export function carregarConfig(e = env) {
       buscaJira: e.MNEMOSINE_BUSCA_JIRA !== 'false',
       maxBuscas: Math.max(0, num(e.MNEMOSINE_MAX_BUSCAS, 3)),
       limite: Math.min(1, Math.max(0.3, num(e.MNEMOSINE_SEMELHANCA, 0.6))),
+      // bug para falha nova ou recorrente sem bug (ADR 0030): off (padrão) · propor (rascunho) · abrir (cria no Jira)
+      bugs: ['off', 'propor', 'abrir'].includes(e.MNEMOSINE_BUGS) ? e.MNEMOSINE_BUGS : 'off',
+      bugTipo: e.MNEMOSINE_BUG_TIPO || 'Bug',
+      bugLigacao: e.MNEMOSINE_BUG_LIGACAO || 'Relates',
+      maxBugs: Math.max(0, num(e.MNEMOSINE_MAX_BUGS, 3)),
     },
     // Têmis: supervisora. Prazos por etapa (s), nova tentativa segura e portão de revisão antes de gravar.
     temis: {
@@ -150,6 +155,16 @@ export function carregarConfig(e = env) {
     eventos: { arquivo: e.EVENTOS_ARQUIVO || '' },
     // banco do escritório (ADR 0026): o CLI liga (saida/agentes.db); os testes, só com BANCO_ARQUIVO
     banco: { arquivo: e.BANCO_ARQUIVO || '' },
+    // Eco: avisos fora do terminal (ADR 0031). Os endereços e a senha são segredos: só no .env.
+    avisos: {
+      canais: lista(e.AVISOS_CANAIS).map(c => c.toLowerCase()),
+      eventos: lista(e.AVISOS_EVENTOS).map(c => c.toLowerCase()),
+      silencioMin: Math.max(0, num(e.AVISOS_SILENCIO_MIN, 30)),
+      emDryRun: e.AVISOS_EM_DRY_RUN === 'true',
+      teams: e.TEAMS_WEBHOOK_URL || '',
+      webhook: e.AVISOS_WEBHOOK_URL || '',
+      email: { host: e.SMTP_HOST || '', porta: num(e.SMTP_PORTA, 587), usuario: e.SMTP_USUARIO || '', senha: e.SMTP_SENHA || '', de: e.AVISOS_EMAIL_DE || '', para: lista(e.AVISOS_EMAIL_PARA) },
+    },
     escritorio: { diasEventos: num(e.ESCRITORIO_DIAS_EVENTOS, 30) },
     dryRun: e.DRY_RUN === 'true',
     buildTimeoutMs: num(e.BUILD_TIMEOUT_S, 900) * 1000,
@@ -232,7 +247,7 @@ export function exigirHttps(nome, valor) {
 }
 
 // Valores que nunca podem aparecer em log ou relatório.
-export const segredos = cfg => [cfg.jira?.token, cfg.jenkins?.token, cfg.ia?.key, cfg.github?.token].filter(s => s && s.length >= 4);
+export const segredos = cfg => [cfg.jira?.token, cfg.jenkins?.token, cfg.ia?.key, cfg.github?.token, cfg.avisos?.teams, cfg.avisos?.webhook, cfg.avisos?.email?.senha].filter(s => s && s.length >= 4);
 
 export function mascarar(texto, cfg) {
   let t = String(texto);
