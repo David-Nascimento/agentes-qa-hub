@@ -78,7 +78,7 @@ Em cada rodada o Argos grava:
 | --- | --- |
 | ![O Argos avisa o Hefesto que o build falhou](../img/argos-alerta.png) | ![Pipelines e cenários mais lentos](../img/argos-monitoramento.png) |
 
-No **coworking** (`npm run painel`), o Argos tem mesa própria, um telão na parede do térreo com a luz de cada pipeline e a caixa **Monitoramento · Argos** abaixo do coworking. Quando um alerta chega, ele vai até quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus.
+No **coworking** (`npm run painel`), o Argos tem mesa própria, um telão na parede do térreo com a luz de cada pipeline e a caixa **Monitoramento · Argos** abaixo do coworking. Quando um alerta chega, ele fala da mesa e o Hermes, o mensageiro, leva o aviso a quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus.
 
 ## Deixar ligado sem você precisar lembrar (Windows)
 

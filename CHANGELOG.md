@@ -2,6 +2,16 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.22.0] - 2026-12-11
+
+### Alterado
+- **Um mensageiro, todos nas mesas** (ADR 0023, [guia](docs/guias/painel.md)): os agentes trabalham da mesa deles; só o Hermes anda, buscando a demanda na mesa de quem terminou e levando até quem faz a próxima etapa (Jira → Atena → Zephyr → Hefesto → Hermes → Zeus). Ele também leva o plano da Íris, a triagem da Mnemósine, os avisos do Argos e o relato do erro até a sala de incidente. Sem execução, só ele passeia; os outros tomam café, se alongam e olham o celular sentados.
+- **Personagens arredondados**: cabeça com luz e sombra, bochechas, brilho nos olhos e boca que muda com o humor; tronco com ombros e volume; braços e pernas em dois segmentos com pontas redondas; sapatos, sombra macia, cadeira com encosto redondo. Eles respiram e olham para o Hermes quando ele passa.
+- **Movimento suave**: curvas nas quinas do caminho, aceleração na saída e freada na chegada, giro gradual, passos sincronizados com a distância, poses interpoladas (nada troca num quadro só) e papéis voando com aceleração. Um trajeto novo sai de onde o Hermes está, sem teletransporte.
+
+### Removido
+- Passeios dos outros agentes (café em dupla, sofá, torcida no Jenkins, idas à sala de incidente).
+
 ## [0.21.0] - 2026-12-11
 
 ### Adicionado

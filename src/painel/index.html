@@ -217,7 +217,7 @@ function garantirAgente(nome) {
   ORDEM.push(nome);
   estado[nome] = { situacao: 'ocioso', ultimo: 0, badgeAte: 0 };
   distribuirMesas();
-  atores[nome] = { nome, x: 0, y: 0, piso: MESAS[nome].piso, oculto: false, local: `mesa:${nome}`, caminho: [], destino: null, chegou: null, pose: 'sentado', passo: 0, carregando: null, bolha: null, emote: null, pulaAte: 0 };
+  atores[nome] = { nome, x: 0, y: 0, piso: MESAS[nome].piso, oculto: false, local: `mesa:${nome}`, caminho: [], destino: null, chegou: null, pose: 'sentado', fase: 0, carregando: null, bolha: null, emote: null, pulaAte: 0 };
   for (const a of Object.values(atores)) if (!a.caminho.length) teleportar(a, a.local);
 }
 // ================================================================== estado (vem dos eventos)
@@ -743,17 +743,47 @@ function focar(piso) {
   pisoVisivel = piso; ultimaTroca = performance.now(); focoPendente = null;
 }
 
+// curva nas quinas (ADR 0023): cada canto do caminho vira uma curva curta (raio até 8), sem sair do corredor livre
+function suavizar(ini, cam) {
+  const pts = [ini, ...cam];
+  if (pts.length < 3) return cam;
+  const out = [];
+  for (let k = 1; k < pts.length - 1; k++) {
+    const A = pts[k - 1], Q = pts[k], B = pts[k + 1];
+    const la = Math.hypot(A.x - Q.x, A.y - Q.y), lb = Math.hypot(B.x - Q.x, B.y - Q.y);
+    const raio = Math.min(8, la / 2, lb / 2);
+    if (raio < 1) { out.push(Q); continue; }
+    const p1 = { x: Q.x + (A.x - Q.x) / la * raio, y: Q.y + (A.y - Q.y) / la * raio };
+    const p2 = { x: Q.x + (B.x - Q.x) / lb * raio, y: Q.y + (B.y - Q.y) / lb * raio };
+    for (let i = 0; i <= 4; i++) { const u = i / 4, v = 1 - u; out.push({ x: v * v * p1.x + 2 * u * v * Q.x + u * u * p2.x, y: v * v * p1.y + 2 * u * v * Q.y + u * u * p2.y }); }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+// no meio de um trajeto, o novo caminho sai de onde a pessoa está (sem teletransporte)
+function rotaDoPonto(a, para) {
+  const B = pontos(para)[0], de = { x: a.x, y: a.y };
+  let melhor = null;
+  for (const chega of ladosDe(para)) {
+    const cam = [...caminhoNaGrade(pisoDe(para), de, chega), ...(para.startsWith('mesa:') ? [B] : [])];
+    const c = comprimento(de, cam);
+    if (!melhor || c < melhor.c) melhor = { c, cam };
+  }
+  return melhor.cam;
+}
 function caminhar(a, chave) {
-  if (a.local === chave) return Promise.resolve();
+  if (!a.caminho.length && a.local === chave) return Promise.resolve();
   if (pular) { teleportar(a, chave); return Promise.resolve(); }
   focar(a.piso);
-  return new Promise(res => { a.caminho = rota(a.local, chave); a.destino = chave; a.chegou = res; });
+  const antes = a.chegou; a.chegou = null; if (antes) antes(); // a cena que esperava o trajeto antigo já foi trocada
+  const bruto = a.caminho.length ? rotaDoPonto(a, chave) : rota(a.local, chave);
+  return new Promise(res => { a.caminho = suavizar({ x: a.x, y: a.y }, bruto); a.destino = chave; a.chegou = res; a.percorrido = 0; });
 }
 async function andar(nome, chave) {
   const a = atores[nome];
   if (!a || !existe(chave)) return;
-  if (a.caminho.length) teleportar(a, a.destino);
-  if (a.local === chave) return;
+  if (a.caminho.length && pisoDe(a.destino) !== a.piso) teleportar(a, a.destino); // no meio da troca de andar: termina a troca
+  if (!a.caminho.length && a.local === chave) return;
   if (pular) { teleportar(a, chave); return; }
   const g = geracao;
   const destino = pisoDe(chave);
@@ -810,9 +840,35 @@ function roteiro() {
     pegar: (n, item) => { if (ok() && atores[n]) atores[n].carregando = item; },
     emote: (n, tipo, ms) => { if (ok() && atores[n]) atores[n].emote = { tipo, ate: performance.now() + ms / vel }; },
     comemorar: (nomes, ms) => { if (ok()) for (const n of nomes) if (atores[n]) atores[n].pulaAte = performance.now() + ms / vel; },
+    // o mensageiro (Hermes) vai até quem entrega, pega o item, leva até quem recebe e entrega na mão.
+    // Sem Hermes, o papel voa de mesa em mesa como antes.
+    levar: async (de, para, item, o = {}) => {
+      if (!ok() || !atores[de] || !atores[para] || de === para) return;
+      const m = MENSAGEIRO();
+      if (!m) { await lancar(maos(atores[de]), maos(atores[para]), item); if (ok() && o.resposta) await falar(para, o.resposta, 'fala', 1000); return; }
+      if (de !== m) {
+        await andar(m, `visita:${de}`);
+        if (!ok()) return;
+        if (o.pede) await falar(de, o.pede, o.tipoPede || 'fala', 1100);
+        if (!ok()) return;
+        await lancar(maos(atores[de]), maos(atores[m]), item, 380);
+      }
+      if (!ok()) return;
+      atores[m].carregando = item;
+      if (para === m) return;
+      await andar(m, `visita:${para}`);
+      if (!ok()) return;
+      if (o.fala) await falar(m, o.fala, o.tipo || 'fala', 1100);
+      if (!ok()) return;
+      atores[m].carregando = null;
+      await lancar(maos(atores[m]), maos(atores[para]), item, 380);
+      if (ok() && o.resposta) await falar(para, o.resposta, 'fala', 1000);
+    },
     vivo: ok,
   };
 }
+// Só uma pessoa anda pelo escritório (ADR 0023): o Hermes, mensageiro dos deuses, leva as demandas de mesa em mesa.
+const MENSAGEIRO = () => (atores.Hermes ? 'Hermes' : null);
 
 const ORDENS = {
   1: e => [`${e.ativo}, busca a ${e.story || fluxo?.story || 'story'} no Jira`, 'Indo pro Jira!'],
@@ -826,42 +882,32 @@ const tem = n => !!atores[n];
 
 async function cena(e, r) {
   const quem = tem(e.agente) ? e.agente : 'Zeus';
+  const M = MENSAGEIRO();
   switch (e.tipo) {
     case 'fluxo_inicio': {
-      // quem estava na sala de incidente volta para a mesa
-      for (const n of ORDEM) if (atores[n].local.startsWith('incidente')) r.andar(n, `mesa:${n}`);
       for (const n of ORDEM) r.emote(n, '!', 1000);
-      await r.esperar(500);
-      await r.andar('Zeus', 'quadro');
+      await r.esperar(400);
       await r.falar('Zeus', `Nova story: ${e.story}!`, 'fala', 1700);
       if (e.dryRun) await r.falar('Zeus', 'Modo simulado (DRY_RUN)', 'alerta', 1300);
       if (e.feature) await r.falar('Zeus', 'Usando a .feature revisada', 'fala', 1300);
-      await r.andar('Zeus', 'mesa:Zeus');
       break;
     }
     case 'etapa': {
+      // o Zeus dá a ordem da mesa dele; só o mensageiro sai para o Jira ou o Zephyr
       const alvo = e.ativo;
       if (!tem(alvo)) break;
       if (alvo !== 'Zeus') {
         const [ordem, resposta] = ORDENS[e.etapa] ? ORDENS[e.etapa](e) : [`${alvo}, sua vez`, 'Deixa comigo!'];
-        await r.andar('Zeus', 'mesa:Zeus');
         await r.falar('Zeus', ordem, 'fala', 1500);
-        await r.entregar('Zeus', alvo, 'bilhete');
         await r.falar(alvo, resposta, 'fala', 1000);
       }
-      await r.andar(alvo, ESTACAO_DA_ETAPA[e.etapa] || `mesa:${alvo}`);
+      if (alvo === M && ESTACAO_DA_ETAPA[e.etapa] && ESTACAO_DA_ETAPA[e.etapa] !== 'jenkins') await r.andar(M, ESTACAO_DA_ETAPA[e.etapa]);
       break;
     }
     case 'story': {
       const destino = tem('Atena') ? 'Atena' : 'Zeus';
-      r.pegar(quem, 'envelope');
       await r.falar(quem, `${e.story}: ${e.titulo || ''}`, 'fala', 1800);
-      await r.andar(quem, `visita:${destino}`);
-      await r.falar(quem, 'Story nova pra você!', 'fala', 1100);
-      r.pegar(quem, null);
-      await r.entregar(quem, destino, 'envelope');
-      r.falar(destino, 'Vou ler os critérios', 'fala', 1300);
-      await r.andar(quem, `mesa:${quem}`);
+      await r.levar(quem, destino, 'envelope', { fala: 'Story nova pra você!', resposta: 'Vou ler os critérios' });
       break;
     }
     case 'avaliacao': {
@@ -869,54 +915,54 @@ async function cena(e, r) {
       const tipo = p == null ? 'alerta' : p >= 70 ? 'ok' : p >= 40 ? 'alerta' : 'erro';
       await r.falar(quem, p == null || !e.total ? 'Story sem critérios de aceite' : `Critérios: ${p}/100`, tipo, 1800);
       if (e.vagos > 0 && tem('Zeus') && quem !== 'Zeus') {
-        await r.andar(quem, 'visita:Zeus');
-        await r.falar(quem, `${e.vagos} critério(s) vago(s)!`, 'erro', 1600);
+        await r.falar(quem, `Zeus, ${e.vagos} critério(s) vago(s)!`, 'erro', 1600);
         await r.falar('Zeus', 'Precisa revisar a story', 'alerta', 1300);
-        await r.andar(quem, `mesa:${quem}`);
       }
       break;
     }
     case 'cenarios': {
-      const para = tem('Hermes') ? 'Hermes' : 'Zeus';
       const como = /^ia/.test(e.origem || '') ? 'pela IA' : e.origem === 'revisado' ? 'revisados' : 'prontos';
       await r.falar(quem, `${e.total} cenário(s) ${como}`, 'ok', 1500);
-      const cartas = [];
-      for (let i = 0; i < Math.min(5, Math.max(1, e.total || 1)); i++) { cartas.push(r.entregar(quem, para, 'cartao', 850)); await r.esperar(170); }
-      await Promise.all(cartas);
-      await r.falar(para, 'Recebi! Vou cadastrar', 'fala', 1100);
+      if (M) {
+        await r.levar(quem, M, 'cartao', { pede: 'Leva pro Zephyr?' });
+        await r.falar(M, 'Recebi! Vou cadastrar', 'fala', 1100);
+      } else {
+        const cartas = [];
+        for (let i = 0; i < Math.min(5, Math.max(1, e.total || 1)); i++) { cartas.push(r.entregar(quem, 'Zeus', 'cartao', 850)); await r.esperar(170); }
+        await Promise.all(cartas);
+      }
       break;
     }
     case 'casos': {
       const prox = tem('Hefesto') ? 'Hefesto' : 'Zeus';
       await r.falar(quem, `${e.novos} caso(s) novo(s)${e.reaproveitados ? ` · ${e.reaproveitados} reuso` : ''}`, 'ok', 1500);
-      r.pegar(quem, 'caixa');
-      await r.andar(quem, `visita:${prox}`);
-      await r.falar(quem, 'Casos prontos, pode rodar!', 'fala', 1200);
-      r.pegar(quem, null);
-      await r.entregar(quem, prox, 'caixa');
-      r.falar(prox, 'Forja acesa!', 'fala', 1100);
-      await r.andar(quem, `mesa:${quem}`);
+      await r.levar(quem, prox, 'caixa', { fala: 'Casos prontos, pode rodar!', resposta: 'Forja acesa!' });
+      break;
+    }
+    case 'plano': {
+      // a Íris decide as camadas; o mensageiro leva o plano para o Hefesto
+      if (!tem('Íris')) break;
+      const para = tem('Hefesto') ? 'Hefesto' : 'Zeus';
+      const nomes = (e.escolhidas || []).map(c => c.nome);
+      await r.falar('Íris', `Esta roda em ${nomes.join(', ')}`, 'fala', 1400);
+      for (const c of (e.escolhidas || []).slice(0, 3)) await r.falar('Íris', `${c.nome}: ${c.motivo}`.slice(0, 48), 'fala', 1000);
+      if ((e.puladas || []).length) await r.falar('Íris', `Fora: ${e.puladas.join(', ')}`, 'alerta', 1000);
+      await r.levar('Íris', para, 'bilhete', { fala: `Plano da Íris: ${nomes.join(', ')}`, resposta: 'Fechado!' });
       break;
     }
     case 'build': {
       const falhou = e.fail > 0 || e.resultado === 'FAILURE';
       const simulado = e.resultado === 'SIMULADO';
       await r.falar(quem, simulado ? 'Build simulado (DRY_RUN)' : `${e.camada ? `${e.camada}: ` : ''}${e.job}${e.numero != null ? ` #${e.numero}` : ''}: ${e.resultado}`, simulado ? 'alerta' : falhou ? 'erro' : 'ok', 1800);
-      const para = tem('Hermes') ? 'Hermes' : 'Zeus';
-      r.pegar(quem, 'relatorio');
-      await r.andar(quem, `visita:${para}`);
-      await r.falar(quem, `${e.pass} ok · ${e.fail} falha`, falhou ? 'erro' : 'ok', 1500);
-      r.pegar(quem, null);
-      await r.entregar(quem, para, 'relatorio');
-      r.falar(para, 'Vou gravar no ciclo', 'fala', 1100);
-      await r.andar(quem, `mesa:${quem}`);
+      const para = M || 'Zeus';
+      await r.levar(quem, para, 'relatorio', { pede: `${e.pass} ok · ${e.fail} falha`, tipoPede: falhou ? 'erro' : 'ok', resposta: 'Vou gravar no ciclo' });
+      if (para === M) await r.falar(M, 'Vou gravar no ciclo', 'fala', 1000);
       break;
     }
     case 'triagem': {
-      // a Mnemósine lembra: separa o que olhar primeiro do que já se sabe
+      // a Mnemósine lembra: separa o que olhar primeiro do que já se sabe (falando da mesa dela)
       const itens = e.itens || [];
       if (!itens.length) break;
-      await r.andar(quem, 'visita:Zeus');
       const nova = itens.find(i => i.tipo === 'nova');
       const conhecida = itens.find(i => i.tipo === 'conhecida');
       const instavel = itens.find(i => i.tipo === 'instavel');
@@ -929,91 +975,60 @@ async function cena(e, r) {
       const visto = itens.find(i => i.jaVisto && i.tipo !== 'conhecida');
       if (visto) await r.falar(quem, `Esse erro já vi ${visto.jaVisto}x`, 'fala', 1300);
       if (instavel) await r.falar(quem, `${instavel.chave || instavel.nome} instável de novo`, 'alerta', 1500);
+      await r.levar(quem, 'Zeus', 'bilhete', { fala: 'Triagem da Mnemósine' });
       await r.falar('Zeus', nova ? 'Prioridade: a falha nova' : recorrente ? 'Abre um bug para ela' : 'Nada novo: segue', nova ? 'alerta' : 'fala', 1500);
-      await r.andar(quem, `mesa:${quem}`);
       break;
     }
     case 'fluxo_fim': {
       const tot = e.totais || {};
-      const voltas = ORDEM.filter(n => n !== 'Zeus' && n !== 'Hermes').map(n => r.andar(n, `mesa:${n}`));
-      if (tem('Hermes')) {
-        if (!e.bloqueado) {
-          r.pegar('Hermes', 'relatorio');
-          await r.andar('Hermes', 'visita:Zeus');
-          await r.falar('Hermes', 'Resultados gravados!', 'ok', 1200);
-          r.pegar('Hermes', null);
-          await r.entregar('Hermes', 'Zeus', 'relatorio');
-        }
-        voltas.push(r.andar('Hermes', 'mesa:Hermes'));
-      }
+      if (M && !e.bloqueado) await r.levar(M, 'Zeus', 'relatorio', { fala: 'Resultados gravados!', tipo: 'ok' });
       const fala = e.motivo === 'aprovacao' ? `${e.story}: esperando aprovação` : e.motivo === 'revisao' ? `${e.story} barrada pela Têmis` : e.bloqueado ? `${e.story} bloqueada: revisar critérios` : `${e.story}: ${tot.pass ?? 0} ok · ${tot.fail ?? 0} falha`;
       await r.falar('Zeus', fala, e.bloqueado ? 'alerta' : tot.fail ? 'erro' : 'ok', 2400);
-      await Promise.all(voltas);
       if (!e.bloqueado && !tot.fail) { r.comemorar(ORDEM, 2200); await r.esperar(2200); }
       else if (!e.bloqueado && tem('Hefesto')) await r.falar('Hefesto', 'Vou olhar a falha', 'alerta', 1500);
       else if (e.bloqueado && e.motivo !== 'aprovacao' && tem('Atena')) await r.falar('Atena', 'Mando os pontos vagos pro PO', 'alerta', 1500);
+      if (M) await r.andar(M, `mesa:${M}`);
       break;
     }
     case 'erro': {
-      // sala de incidente: quem falhou e o Zeus vão para a mesa de reunião
+      // sala de incidente: o mensageiro leva o relato de quem falhou até a mesa de reunião; os outros falam das mesas
       const motivo = (e.msg || 'Erro').replace(/^Etapa \d+\/5 · [^:]+: /, '');
       await r.falar(quem, motivo, 'erro', 2200);
-      const idas = [r.andar(quem, 'incidente1')];
-      if (quem !== 'Zeus') idas.push(r.andar('Zeus', 'incidente2'));
-      const memoria = tem('Mnemósine') && quem !== 'Mnemósine';
-      if (memoria) idas.push(r.andar('Mnemósine', 'incidente4'));
-      await Promise.all(idas);
+      if (M) {
+        await r.levar(quem, M, 'relatorio', { pede: 'Leva pra sala de incidente!', tipoPede: 'erro' });
+        await r.andar(M, 'incidente1');
+        r.pegar(M, null);
+        await r.lancarPara(M, { ...ESTACOES.incidente2.visita, piso: 0 }, 'relatorio', 450);
+      }
       await r.falar('Zeus', 'Sala de incidente: o que houve?', 'alerta', 1500);
-      await r.falar(quem, motivo, 'erro', 2400);
-      if (memoria) await r.falar('Mnemósine', 'Vou ver se já vimos esse erro', 'fala', 1600);
-      break;
-    }
-    case 'plano': {
-      // antes de executar, a Íris diz ao Hefesto em quais camadas a story roda e por quê
-      if (!tem('Íris')) break;
-      const para = tem('Hefesto') ? 'Hefesto' : 'Zeus';
-      await r.andar('Íris', `visita:${para}`);
-      const nomes = (e.escolhidas || []).map(c => c.nome);
-      await r.falar('Íris', `Esta roda em ${nomes.join(', ')}`, 'fala', 1400);
-      for (const c of (e.escolhidas || []).slice(0, 3)) await r.falar('Íris', `${c.nome}: ${c.motivo}`.slice(0, 48), 'fala', 1000);
-      if ((e.puladas || []).length) await r.falar('Íris', `Fora: ${e.puladas.join(', ')}`, 'alerta', 1000);
-      await r.falar(para, 'Fechado!', 'ok', 700);
-      await r.andar('Íris', 'mesa:Íris');
+      if (quem !== 'Zeus') await r.falar(quem, motivo, 'erro', 2400);
+      if (tem('Mnemósine') && quem !== 'Mnemósine') await r.falar('Mnemósine', 'Vou ver se já vimos esse erro', 'fala', 1600);
       break;
     }
     case 'cobertura': {
-      // a Íris mostra o arco-íris das camadas: o que cada uma cobriu
       if (!tem('Íris')) break;
-      await r.andar('Íris', 'quadro');
       for (const c of (e.camadas || []).slice(0, 3)) {
         await r.falar('Íris', c.erro ? `${c.nome}: não rodou` : `${c.nome}: ${c.pass} ok · ${c.fail} falha`, c.erro ? 'erro' : c.fail ? 'alerta' : 'ok', 1200);
       }
       await r.falar('Íris', e.faltando ? `${e.cobertos}/${e.total} cobertos · ${e.faltando} faltando` : `${e.cobertos}/${e.total} cenários cobertos`, e.faltando || e.cobertos < e.total ? 'alerta' : 'ok', 1600);
-      await r.andar('Íris', 'mesa:Íris');
       break;
     }
     case 'revisao': {
       if (!tem('Têmis')) break;
-      const para = tem('Hermes') ? 'Hermes' : 'Zeus';
       if (e.aprovado) {
-        await r.andar('Têmis', `visita:${para}`);
         await r.falar('Têmis', e.avisos ? `Revisado: ${e.avisos} aviso(s), pode gravar` : 'Revisado: pode gravar ✓', 'ok', 1400);
-        await r.falar(para, 'Valeu, Têmis!', 'fala', 800);
+        if (M) await r.falar(M, 'Valeu, Têmis!', 'fala', 800);
       } else {
-        await r.andar('Têmis', 'visita:Zeus');
         await r.falar('Têmis', 'Barrado antes do Zephyr!', 'erro', 1400);
         await r.falar('Têmis', e.msg || 'Revisão reprovada', 'erro', 2400);
         await r.falar('Zeus', 'Ninguém grava nada então', 'alerta', 1300);
       }
-      await r.andar('Têmis', 'mesa:Têmis');
       break;
     }
     case 'aguardando_aprovacao': {
       if (!tem('Têmis')) break;
-      await r.andar('Têmis', 'quadro');
       await r.falar('Têmis', 'Pausa: preciso de um humano', 'alerta', 1600);
       await r.falar('Têmis', `npm run temis -- aprovar ${e.story}`, 'alerta', 2200);
-      await r.andar('Têmis', 'mesa:Têmis');
       break;
     }
     case 'aprovacao': {
@@ -1029,17 +1044,14 @@ async function cena(e, r) {
     case 'lenta': {
       if (!tem('Têmis')) break;
       const alvo = tem(e.alvo) ? e.alvo : 'Zeus';
-      const onde = ESTACAO_DA_ETAPA[e.etapa] && atores[alvo]?.local === ESTACAO_DA_ETAPA[e.etapa] ? ESTACAO_DA_ETAPA[e.etapa] : `visita:${alvo}`;
-      await r.andar('Têmis', onde);
       r.emote('Têmis', '!', 900);
-      await r.falar('Têmis', e.tipo === 'prazo' ? 'Passou do prazo!' : 'Bem mais lento que o normal', 'alerta', 1500);
+      await r.falar('Têmis', e.tipo === 'prazo' ? `${alvo}, passou do prazo!` : `${alvo}, bem mais lento que o normal`, 'alerta', 1500);
       await r.falar(alvo, e.tipo === 'prazo' ? 'Quase lá, o build tá pesado' : 'Vou ver o que pesou', 'fala', 1300);
-      await r.andar('Têmis', 'mesa:Têmis');
       break;
     }
     case 'escalada': {
       if (!tem('Têmis')) break;
-      await r.andar('Têmis', 'incidente3');
+      r.emote('Têmis', '!', 900);
       await r.falar('Têmis', `Escalado: ${e.categoria}`, 'alerta', 1400);
       await r.falar('Têmis', e.acao || 'Precisa de uma pessoa', 'alerta', 2600);
       break;
@@ -1056,14 +1068,12 @@ async function cena(e, r) {
     case 'alerta': {
       const tipoFala = e.nivel === 'erro' ? 'erro' : e.nivel === 'ok' ? 'ok' : e.nivel === 'info' ? 'fala' : 'alerta';
       if (e.nivel === 'ok' || e.nivel === 'info' || !tem('Argos')) { await r.falar('Argos', e.msg, tipoFala, 1500); break; }
-      // quem precisa saber: build do Jenkins → Hefesto; cenário → Atena; GitHub e fontes → Zeus
+      // quem precisa saber: build do Jenkins → Hefesto; cenário → Atena; GitHub e fontes → Zeus. O mensageiro leva o aviso.
       const para = /^Jenkins/.test(e.msg || '') && tem('Hefesto') ? 'Hefesto' : /^cenario/.test(e.categoria || '') && tem('Atena') ? 'Atena' : 'Zeus';
       const resposta = { Hefesto: 'Vou investigar o build', Atena: 'Vou revisar esse cenário', Zeus: 'Anotado, aviso o time' }[para];
       await r.falar('Argos', e.msg, tipoFala, 1500);
-      await r.andar('Argos', `visita:${para}`);
-      await r.falar('Argos', e.categoria === 'cenario_instavel' ? 'Esse cenário está instável' : e.categoria?.endsWith('lenta') || e.categoria?.endsWith('lento') ? 'Ficou mais lento que o normal' : 'Olha isso aqui', tipoFala, 1100);
-      await r.falar(para, resposta, 'fala', 1100);
-      await r.andar('Argos', 'mesa:Argos');
+      const aviso = e.categoria === 'cenario_instavel' ? 'Aviso do Argos: cenário instável' : e.categoria?.endsWith('lenta') || e.categoria?.endsWith('lento') ? 'Aviso do Argos: ficou lento' : 'Aviso do Argos';
+      await r.levar('Argos', para, 'bilhete', { fala: aviso, tipo: tipoFala, resposta });
       break;
     }
     case 'log': {
@@ -1113,110 +1123,76 @@ async function processar() {
   }
   vel = 1;
   processando = false;
+  setTimeout(voltaDoMensageiro, 2500);
+}
+// sem nada para entregar, o Hermes volta para a mesa dele (de onde estiver, sem teletransporte)
+function voltaDoMensageiro() {
+  const m = MENSAGEIRO();
+  if (!m || processando || fila.length || ambienteAtivo || pular) return;
+  const a = atores[m];
+  if ((a.local !== `mesa:${m}` && !a.caminho.length) || (a.caminho.length && a.destino !== `mesa:${m}`)) andar(m, `mesa:${m}`);
 }
 function receber(e) {
-  if (ambienteAtivo) {
-    const leve = vidaTipo === 'torcida' && !['build', 'erro', 'fluxo_fim', 'fluxo_inicio', 'etapa'].includes(e.tipo);
-    if (!leve) { geracao++; ambienteAtivo = false; voltarParaMesa(vidaAtores); }
-  }
+  // evento novo interrompe o passeio do mensageiro: ele segue de onde está para a próxima entrega
+  if (ambienteAtivo) { geracao++; ambienteAtivo = false; vidaTipo = null; }
   fila.push(e);
   if (fila.length > 120) for (const velho of fila.splice(0, fila.length - 30)) aplicar(velho, true);
   processar();
 }
 document.addEventListener('visibilitychange', () => { pular = document.hidden; if (pular) finalizarMovimentos(); });
 
-// vida no coworking: sem fluxo rodando, alguém vai tomar um café de vez em quando
-// vida no escritório (ADR 0020): sem fluxo, os agentes tomam café, visitam colegas, vão ao sofá,
-// ao bebedouro e ao quadro; durante o build, quem está livre vai torcer perto do Jenkins.
+// vida no escritório (ADR 0023): todos ficam nas mesas (café, alongamento e celular sem levantar);
+// só o Hermes, o mensageiro, circula. Sem fluxo, ele passa no café, no bebedouro, no quadro
+// ou na mesa de um colega para um papo rápido, e volta para a mesa dele.
 const CONVERSAS = [
   ['Critério bem escrito é outra vida', 'Nem me fale'],
   ['Viu o build de hoje?', 'Verdinho!'],
   ['Bora revisar a .feature depois?', 'Bora!'],
   ['Dia tranquilo no Jira', 'Por enquanto…'],
-  ['Pausa rápida e volto', 'Traz um pra mim'],
+  ['Alguma entrega pra mim?', 'Agora não, valeu!'],
   ['Aquele teste instável voltou?', 'Tô de olho'],
   ['Quem quebrou o ambiente?', 'Não fui eu!'],
   ['Cobertura da web subiu', 'Boa!'],
 ];
-let vidaTipo = null, vidaAtores = [];
+let vidaTipo = null;
 let proximaVida = agora() + 6000;
 const sorteio = lista => lista[Math.floor(Math.random() * lista.length)];
-function livres(piso, fora = []) {
-  const t = performance.now();
-  return ORDEM.filter(n => MESAS[n].piso === piso && !fora.includes(n) && atores[n].local === `mesa:${n}` && !atores[n].caminho.length
-    && estado[n].situacao !== 'trabalhando' && !(atores[n].bolha && t < atores[n].bolha.ate)).sort(() => Math.random() - 0.5);
-}
-function voltarParaMesa(nomes) { for (const n of nomes) if (atores[n] && atores[n].local !== `mesa:${n}`) andar(n, `mesa:${n}`); }
 setInterval(() => {
   if (pular || processando || fila.length || ambienteAtivo || replay) return;
-  const rodando = fluxo && !fluxo.fim;
-  if (rodando) {
-    if (fluxo.etapa === 4 && tem('Hefesto') && fluxo.torcida !== fluxo.story) { fluxo.torcida = fluxo.story; torcida(); }
-    return;
-  }
+  if (fluxo && !fluxo.fim) return;
   if (agora() < proximaVida) return;
-  proximaVida = agora() + 7000 + Math.random() * 9000;
-  const piso = Math.floor(Math.random() * totalAndares());
-  const opcoes = piso === 0 ? ['cafe', 'cafe', 'visita', 'visita', 'sofa', 'agua', 'quadro'] : ['cafe', 'visita', 'visita'];
-  vidaNoEscritorio(sorteio(opcoes), piso);
+  proximaVida = agora() + 9000 + Math.random() * 12000;
+  vidaNoEscritorio(sorteio(['cafe', 'visita', 'visita', 'agua', 'quadro']));
 }, 1000);
-async function vidaNoEscritorio(tipo, piso) {
-  const quem = livres(piso);
-  if (!quem.length) return;
+async function vidaNoEscritorio(tipo) {
+  const m = MENSAGEIRO();
+  if (!m || atores[m].caminho.length) return;
+  const piso = atores[m].piso;
+  if (piso !== 0 && (tipo === 'agua' || tipo === 'quadro')) tipo = 'cafe';
   ambienteAtivo = true; vidaTipo = tipo;
   const r = roteiro();
-  const [a, b] = quem;
-  vidaAtores = [a, b].filter(Boolean);
-  const [fala, resposta] = sorteio(CONVERSAS);
   if (tipo === 'cafe') {
-    const dupla = b && Math.random() < 0.65;
-    await Promise.all([r.andar(a, `pausa:${piso}`), dupla ? r.andar(b, `pausa2:${piso}`) : null]);
-    await r.falar(a, dupla ? fala : 'Hora do café', 'fala', 2000);
-    if (dupla) await r.falar(b, resposta, 'fala', 1600);
-    await r.esperar(700);
-    await Promise.all([r.andar(a, `mesa:${a}`), dupla ? r.andar(b, `mesa:${b}`) : null]);
-  } else if (tipo === 'visita' && b) {
-    vidaAtores = [a];
-    await r.andar(a, `visita:${b}`);
-    await r.falar(a, fala, 'fala', 1900);
-    await r.falar(b, resposta, 'fala', 1500);
-    await r.esperar(400);
-    await r.andar(a, `mesa:${a}`);
-  } else if (tipo === 'sofa') {
-    const dupla = !!b;
-    await Promise.all([r.andar(a, 'sofa1'), dupla ? r.andar(b, 'sofa2') : null]);
-    await r.falar(a, dupla ? fala : 'Pausa de cinco minutos', 'fala', 2000);
-    if (dupla) await r.falar(b, resposta, 'fala', 1600);
-    await r.esperar(1500);
-    await Promise.all([r.andar(a, `mesa:${a}`), dupla ? r.andar(b, `mesa:${b}`) : null]);
+    await r.andar(m, `pausa:${piso}`);
+    await r.falar(m, 'Um café e volto às entregas', 'fala', 1700);
+    await r.esperar(900);
+  } else if (tipo === 'visita') {
+    const b = sorteio(ORDEM.filter(n => n !== m && MESAS[n].piso === piso));
+    if (b) {
+      const [fala, resposta] = sorteio(CONVERSAS);
+      await r.andar(m, `visita:${b}`);
+      await r.falar(m, fala, 'fala', 1900);
+      await r.falar(b, resposta, 'fala', 1500);
+    }
   } else if (tipo === 'agua') {
-    vidaAtores = [a];
-    await r.andar(a, 'agua');
-    await r.falar(a, 'Hidratado testa melhor', 'fala', 1600);
-    await r.andar(a, `mesa:${a}`);
+    await r.andar(m, 'agua');
+    await r.falar(m, 'Hidratado entrega melhor', 'fala', 1500);
   } else if (tipo === 'quadro') {
-    vidaAtores = [a];
-    await r.andar(a, 'quadro');
+    await r.andar(m, 'quadro');
     const f = fluxo;
-    await r.falar(a, f?.story ? `Última: ${f.story}${f.totais ? ` · ${f.totais.pass} ok` : ''}` : 'Quadro limpo, bora testar', 'fala', 1900);
-    await r.andar(a, `mesa:${a}`);
+    await r.falar(m, f?.story ? `Última: ${f.story}${f.totais ? ` · ${f.totais.pass} ok` : ''}` : 'Quadro limpo, bora testar', 'fala', 1900);
   }
-  if (r.vivo()) { ambienteAtivo = false; vidaTipo = null; vidaAtores = []; }
-}
-// durante o build: até dois colegas livres vão ver o Jenkins trabalhar e voltam quando ele termina
-async function torcida() {
-  const quem = livres(0, ['Hefesto', 'Zeus']).slice(0, 2);
-  if (!quem.length) return;
-  ambienteAtivo = true; vidaTipo = 'torcida'; vidaAtores = quem;
-  const r = roteiro();
-  await Promise.all(quem.map((n, i) => r.andar(n, `torcida${i + 1}`)));
-  const falas = [['Vai passar!', 'Tô de olho nos logs'], ['Forja acesa!', 'Quanto falta?'], ['Bora, verdinho!', 'Confio no Hefesto']];
-  const [f1, f2] = sorteio(falas);
-  await r.falar(quem[0], f1, 'fala', 1800);
-  if (quem[1]) await r.falar(quem[1], f2, 'fala', 1600);
-  const ate = agora() + 40000;
-  while (r.vivo() && fluxo && !fluxo.fim && fluxo.etapa === 4 && agora() < ate) await dormir(500);
-  if (r.vivo()) { voltarParaMesa(quem); ambienteAtivo = false; vidaTipo = null; vidaAtores = []; }
+  await r.andar(m, `mesa:${m}`);
+  if (r.vivo()) { ambienteAtivo = false; vidaTipo = null; }
 }
 
 // os agentes conhecidos (CONHECIDOS) já começam com mesa; outros entram quando aparecerem nos eventos
@@ -1664,7 +1640,22 @@ function brilhoDoMonitor(m, cor) { // quem trabalha ilumina a própria mesa
 // ---------- mesas
 function cadeiraDe(nome) {
   const m = MESAS[nome], T = tema(m.piso);
-  caixa(m.cx - 9, m.topo, m.cx + 9, m.topo + 6, 22, [T.cadeira, T.cadeira, T.cadeira]);
+  // pé e base
+  const [bx, by] = P(m.cx, m.topo + 9, 0);
+  g.fillStyle = 'rgba(10,6,20,.3)'; g.beginPath(); g.ellipse(bx, by + 1, 12, 5, 0, 0, Math.PI * 2); g.fill();
+  rr(bx - 1.5, by - 12, 3, 12, 1.5, '#2A2730');
+  // assento oval
+  const [sx, sy] = P(m.cx, m.topo + 9, 12);
+  g.fillStyle = T.cadeira; g.beginPath(); g.ellipse(sx, sy, 12, 6, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; g.stroke();
+  // encosto com cantos redondos, no plano da mesa (atrás de quem senta)
+  const [ex, ey] = P(m.cx, m.topo + 2, 14);
+  g.save(); g.transform(1, 0.5, 0, 1, ex, ey);
+  const enc = new Path2D(); enc.roundRect(-11, -24, 22, 25, 8);
+  g.fillStyle = T.cadeira; g.fill(enc);
+  const gr = g.createLinearGradient(-11, -24, 11, 1); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(0,0,0,.25)');
+  g.fillStyle = gr; g.fill(enc); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1; g.stroke(enc);
+  g.restore();
 }
 function mesaDe(nome, t) {
   const m = MESAS[nome], a = AGENTES[nome], s = estado[nome], at = atores[nome], T = tema(m.piso), L = m.larg;
@@ -1721,10 +1712,23 @@ const ICONES = {
 };
 function cabeloPadrao(cor) { g.fillStyle = cor; g.beginPath(); g.moveTo(-11, -2); g.bezierCurveTo(-11, -11, -5, -15, 0, -15); g.bezierCurveTo(5, -15, 11, -11, 11, -2); g.bezierCurveTo(7, -6, 3, -7, 0, -7); g.bezierCurveTo(-3, -7, -7, -6, -11, -2); g.fill(); }
 // a cabeça é desenhada com o centro em (0, 0) e raio 11
-function cabeca(a, costas, t, piscando, olhar) {
+function cabeca(a, costas, t, piscando, olhar, humor = 0) {
   const extra = a.extra, pele = a.pele || PELE_PADRAO;
+  // orelhas atrás, cabeça com luz de cima à esquerda e contorno suave
+  circ(-10.6, 2, 2.8, pele); circ(10.6, 2, 2.8, pele);
   circ(0, 0, 11, pele);
-  const olhos = cor => { if (costas) return; if (piscando) { g.fillStyle = cor; g.fillRect(-5.5 + olhar, 1, 3, 0.9); g.fillRect(2.5 + olhar, 1, 3, 0.9); } else { circ(-4 + olhar, 1.5, 1.4, cor); circ(4 + olhar, 1.5, 1.4, cor); } };
+  const luz = g.createRadialGradient(-4, -5, 1, 0, 0, 12);
+  luz.addColorStop(0, 'rgba(255,255,255,.28)'); luz.addColorStop(0.55, 'rgba(255,255,255,0)'); luz.addColorStop(1, 'rgba(60,30,40,.18)');
+  circ(0, 0, 11, luz, 'rgba(60,30,40,.22)', 0.8);
+  const olhos = cor => {
+    if (costas) return;
+    circ(-6.2 + olhar * 0.6, 5, 2.1, 'rgba(232,110,110,.22)'); circ(6.2 + olhar * 0.6, 5, 2.1, 'rgba(232,110,110,.22)'); // bochechas
+    if (piscando) { g.strokeStyle = cor; g.lineWidth = 1.1; g.lineCap = 'round'; g.beginPath(); g.moveTo(-5.6 + olhar, 1.6); g.quadraticCurveTo(-4 + olhar, 2.6, -2.4 + olhar, 1.6); g.moveTo(2.4 + olhar, 1.6); g.quadraticCurveTo(4 + olhar, 2.6, 5.6 + olhar, 1.6); g.stroke(); }
+    else { g.fillStyle = cor; g.beginPath(); g.ellipse(-4 + olhar, 1.5, 1.35, 1.75, 0, 0, Math.PI * 2); g.ellipse(4 + olhar, 1.5, 1.35, 1.75, 0, 0, Math.PI * 2); g.fill(); circ(-3.5 + olhar, 0.9, 0.5, '#FFFFFF'); circ(4.5 + olhar, 0.9, 0.5, '#FFFFFF'); }
+    // boca: sorriso (humor > 0), neutra ou preocupada (humor < 0)
+    g.strokeStyle = 'rgba(90,40,40,.75)'; g.lineWidth = 1; g.lineCap = 'round'; g.beginPath();
+    g.moveTo(-2.2 + olhar * 0.5, 6.2); g.quadraticCurveTo(olhar * 0.5, 6.2 + 1.6 * humor + 0.4, 2.2 + olhar * 0.5, 6.2); g.stroke();
+  };
   switch (extra) {
     case 'zeus':
       g.fillStyle = '#ECECEC'; g.beginPath(); g.moveTo(-11, -3); g.bezierCurveTo(-11, -12, -5, -15, 0, -15); g.bezierCurveTo(5, -15, 11, -12, 11, -3); g.bezierCurveTo(8, -6, 4, -7, 0, -7); g.bezierCurveTo(-4, -7, -8, -6, -11, -3); g.fill();
@@ -1778,73 +1782,159 @@ function postura(a, s, t) {
   if (dormindo(a.nome)) return 'dormindo';
   if (a.pose === 'sentado') {
     if (s.situacao === 'trabalhando') return 'digitando';
-    // vida na mesa: um gole de café, um alongamento, uma olhada no celular (cada um no seu ritmo)
+    // vida na mesa, sem levantar: um gole de café, um alongamento, uma olhada no celular (cada um no seu ritmo)
     const ciclo = ((t / 1000) + (hash(a.nome) % 17)) % 17;
-    if (ciclo < 2.2) return 'cafezinho';
-    if (ciclo > 9 && ciclo < 10.6) return 'alongando';
-    if (ciclo > 13 && ciclo < 15) return 'celular';
+    if (ciclo < 2.6) return 'cafezinho';
+    if (ciclo > 9 && ciclo < 10.8) return 'alongando';
+    if (ciclo > 13 && ciclo < 15.2) return 'celular';
     return 'sentado';
   }
   return 'em_pe';
 }
+// alvo de cada parte do corpo na pose (ombro: 0 = braço para baixo, + para fora; cotovelo: dobra para dentro)
+function alvoDaPose(pose, a, t) {
+  const h = hash(a.nome);
+  const alvo = { oE: 0.2, oD: 0.2, cE: 0.18, cD: 0.18, cab: 0, inc: 0 };
+  switch (pose) {
+    case 'digitando': {
+      const n1 = Math.sin(t / 90 + h) * 0.08 + Math.sin(t / 37) * 0.04, n2 = Math.cos(t / 83 + h) * 0.08 + Math.sin(t / 41 + 1) * 0.04;
+      Object.assign(alvo, { oE: -0.32 + n1, oD: -0.32 + n2, cE: 1.25, cD: 1.25, inc: 0.04, cab: Math.sin(t / 1400 + h) * 0.04 }); break;
+    }
+    case 'cafezinho': Object.assign(alvo, { oE: 0.1, oD: -0.15, cE: 0.3, cD: 2.45, cab: -0.06 }); break;
+    case 'alongando': Object.assign(alvo, { oE: 2.75, oD: 2.75, cE: 0.15 + Math.sin(t / 260) * 0.08, cD: 0.15 + Math.cos(t / 260) * 0.08, inc: Math.sin(t / 500) * 0.06 }); break;
+    case 'comemorando': Object.assign(alvo, { oE: 2.6 + Math.sin(t / 110) * 0.18, oD: 2.6 + Math.cos(t / 110) * 0.18, cE: 0.25, cD: 0.25 }); break;
+    case 'celular': Object.assign(alvo, { oE: -0.22, oD: -0.22, cE: 1.55, cD: 1.55, cab: 0.1 }); break;
+    case 'dormindo': Object.assign(alvo, { oE: -0.3, oD: -0.3, cE: 1.7, cD: 1.7, cab: 0.32, inc: 0.08 }); break;
+    case 'andando': {
+      const b = Math.sin(a.fase || 0) * 0.5;
+      Object.assign(alvo, { oE: 0.16 + b, oD: 0.16 - b, cE: 0.3, cD: 0.3, inc: 0.05 }); break;
+    }
+  }
+  if (a.carregando) Object.assign(alvo, { oE: -0.3, oD: -0.3, cE: 1.35, cD: 1.35 }); // segura o item na frente do peito
+  return alvo;
+}
+// cada parte persegue o alvo com suavização exponencial: nada troca de pose num quadro só
+function animar(a, alvo) {
+  if (!a.an) a.an = { ...alvo };
+  const k = 1 - Math.exp(-dtQuadro * 9);
+  for (const c in alvo) a.an[c] += (alvo[c] - a.an[c]) * k;
+  return a.an;
+}
+// para onde olhar: quem está sentado acompanha o mensageiro quando ele passa perto
+function olharPara(a, x, t) {
+  const m = MENSAGEIRO();
+  if (m && m !== a.nome && a.pose === 'sentado') {
+    const h = atores[m];
+    if (h.piso === a.piso && !h.oculto && h.xTela != null && Math.hypot(h.x - a.x, h.y - a.y) < 95) return Math.max(-1, Math.min(1, (h.xTela - x) / 40)) * 2.2;
+  }
+  return Math.sin(t / 1800 + hash(a.nome)) * 1.2;
+}
+// corpo com volume: preenche e passa por cima uma luz de cima à esquerda e sombra embaixo à direita
+function volume(caminho, cor, contorno = 'rgba(25,15,45,.35)') {
+  g.fillStyle = cor; g.fill(caminho);
+  const gr = g.createLinearGradient(-12, -32, 12, 4);
+  gr.addColorStop(0, 'rgba(255,255,255,.24)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.22)');
+  g.fillStyle = gr; g.fill(caminho);
+  g.strokeStyle = contorno; g.lineWidth = 0.9; g.stroke(caminho);
+}
+// braço em dois segmentos com pontas redondas (sem retângulos): ombro → cotovelo → mão
+function braco(d, ombroY, ang, dobra, manga, pele) {
+  const sx = 10.8 * d, sy = ombroY;
+  const ex = sx + Math.sin(ang) * 9 * d, ey = sy + Math.cos(ang) * 9;
+  const a2 = ang - dobra;
+  const hx = ex + Math.sin(a2) * 8.5 * d, hy = ey + Math.cos(a2) * 8.5;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(25,15,45,.35)'; g.lineWidth = 6.6; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke();
+  g.strokeStyle = manga; g.lineWidth = 5; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke();
+  circ(hx, hy, 2.9, pele, 'rgba(60,30,40,.3)', 0.7);
+  return [hx, hy];
+}
 const FS = 0.95; // escala dos personagens
+const base0 = sentado => (sentado ? 2 : -12);
 function desenharAtor(a, t) {
   const s = estado[a.nome], dados = AGENTES[a.nome];
   const pose = postura(a, s, t);
-  const sentado = ['sentado', 'digitando', 'cafezinho', 'alongando', 'celular', 'dormindo'].includes(pose);
-  let pulo = 0;
-  if (pose === 'comemorando') pulo = Math.abs(Math.sin(t / 140)) * 12;
+  const sentado = ['sentado', 'digitando', 'cafezinho', 'alongando', 'celular', 'dormindo'].includes(pose) || (pose === 'comemorando' && a.pose === 'sentado');
+  const an = animar(a, alvoDaPose(pose, a, t));
+  // comemoração: de pé dá pulinhos; sentado, quica na cadeira
+  const pulo = pose === 'comemorando' ? Math.abs(Math.sin(t / 150)) * (sentado ? 2.5 : 10) : 0;
   const [x, y] = P(a.x, a.y, pulo);
-  const costas = pose === 'andando' && a.vy < -0.15;
-  const lado = pose === 'andando' ? Math.sign(a.vx || 1) : 1;
-  const passo = pose === 'andando' ? Math.sin(a.passo * 18) : 0;
-  const balanco = pose === 'andando' ? Math.abs(passo) * 1.6 : Math.sin(t / 700 + hash(a.nome)) * 0.5;
+  const costas = pose === 'andando' && (a.vy ?? 0) < -0.15;
+  const lado = pose === 'andando' ? ((a.vx ?? 1) >= 0 ? 1 : -1) : 1;
+  const fase = a.fase || 0;
+  // andando: sobe e desce a cada passo; parado: respira
+  const balanco = pose === 'andando' ? Math.abs(Math.sin(fase)) * 2 : 0;
+  const respira = 1 + Math.sin(t / 900 + hash(a.nome)) * 0.012;
   const erro = s.situacao === 'erro';
   const camisa = erro && Math.floor(t / 300) % 2 ? '#E5484D' : dados.cor;
+  const pele = dados.pele || PELE_PADRAO, calca = dados.calca || '#3A3F55';
+  // de costas, o que ele carrega fica na frente do corpo dele, escondido: desenha antes
+  if (a.carregando && costas) item(a.carregando, x, y + (base0(sentado) - 14 - balanco) * FS - pulo);
   g.save();
   g.translate(x, y); g.scale(FS, FS);
-  // sombra
-  if (!sentado) { g.fillStyle = 'rgba(30,20,50,.16)'; g.beginPath(); g.ellipse(0, 1, 15, 5.5, 0, 0, Math.PI * 2); g.fill(); }
-  const baseCorpo = sentado ? 2 : -12; // de pé, as pernas aparecem
+  // sombra macia no chão
   if (!sentado) {
-    g.fillStyle = dados.calca || '#3A3F55';
-    rr(-8 + passo * 3 * lado, -14, 6, 14 - Math.max(0, passo) * 2, 3, dados.calca || '#3A3F55');
-    rr(2 - passo * 3 * lado, -14, 6, 14 + Math.min(0, passo) * 2, 3, dados.calca || '#3A3F55');
+    const sg = g.createRadialGradient(0, 1, 1, 0, 1, 16);
+    sg.addColorStop(0, 'rgba(10,6,20,.38)'); sg.addColorStop(1, 'rgba(10,6,20,0)');
+    g.fillStyle = sg; g.beginPath(); g.ellipse(0, 1, 16 - balanco, 6, 0, 0, Math.PI * 2); g.fill();
+  }
+  const base = base0(sentado); // de pé, as pernas aparecem
+  if (!sentado) {
+    // pernas com joelho: a da frente avança enquanto a de trás levanta o pé
+    const sw = pose === 'andando' ? Math.sin(fase) : 0;
+    const perna = (px, f) => {
+      const lev = Math.max(0, -f) * 3.2;
+      const kx = px + f * 2.2 * lado, ky = -7 - lev * 0.6;
+      const fx = px + f * 3.6 * lado, fy = -lev;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(15,10,30,.4)'; g.lineWidth = 6.8; g.beginPath(); g.moveTo(px, base); g.lineTo(kx, ky); g.lineTo(fx, fy - 1.5); g.stroke();
+      g.strokeStyle = calca; g.lineWidth = 5.4; g.beginPath(); g.moveTo(px, base); g.lineTo(kx, ky); g.lineTo(fx, fy - 1.5); g.stroke();
+      g.fillStyle = '#23202B'; g.beginPath(); g.ellipse(fx + 1.2 * lado, fy - 0.4, 3.6, 2.1, 0, 0, Math.PI * 2); g.fill();
+    };
+    perna(-4.5, sw); perna(4.5, -sw);
   }
   g.translate(0, -balanco);
-  if (pose === 'andando') g.rotate(0.05 * lado);
-  // corpo (gota) e braços
-  g.fillStyle = camisa;
-  g.beginPath(); g.moveTo(-14, baseCorpo); g.bezierCurveTo(-14, baseCorpo - 18, -10, baseCorpo - 30, 0, baseCorpo - 30); g.bezierCurveTo(10, baseCorpo - 30, 14, baseCorpo - 18, 14, baseCorpo); g.closePath(); g.fill();
-  const ombro = baseCorpo - 22;
-  const braco = (d, ang, comp = 15) => {
-    g.save(); g.translate(11 * d, ombro); g.rotate(ang * d);
-    rr(-3, 0, 6, comp, 3, camisa); circ(0, comp, 3.4, dados.pele || PELE_PADRAO); g.restore();
-  };
-  if (pose === 'comemorando' || pose === 'alongando') { braco(-1, Math.PI * 0.85 + Math.sin(t / 120) * 0.15); braco(1, Math.PI * 0.85 + Math.cos(t / 120) * 0.15); }
-  else if (pose === 'digitando') { braco(-1, -0.5 + Math.sin(t / 70) * 0.12, 12); braco(1, -0.5 + Math.cos(t / 80) * 0.12, 12); }
-  else if (pose === 'cafezinho') { braco(-1, 0.1); braco(1, Math.PI * 0.62, 13); rr(10, ombro - 22, 7, 8, 1.5, '#FFFFFF'); }
-  else if (pose === 'celular') { braco(-1, -0.6, 12); braco(1, -0.6, 12); rr(-5, ombro + 1, 10, 6, 1.5, '#2A2433'); rr(-4, ombro + 2, 8, 4, 1, '#9FD1F2'); }
-  else if (pose === 'andando') { braco(-1, passo * 0.5); braco(1, -passo * 0.5); }
-  else if (pose !== 'dormindo') { braco(-1, 0.12); braco(1, 0.12); }
-  // emblema no peito
+  g.rotate(an.inc * lado);
+  g.scale(1, respira);
+  // tronco arredondado (ombros, cintura) com volume
+  const topo = base - 30;
+  const tronco = new Path2D();
+  tronco.moveTo(-11.5, base);
+  tronco.bezierCurveTo(-13, base - 10, -12.6, topo + 10, -8.6, topo + 3);
+  tronco.quadraticCurveTo(0, topo - 3, 8.6, topo + 3);
+  tronco.bezierCurveTo(12.6, topo + 10, 13, base - 10, 11.5, base);
+  tronco.quadraticCurveTo(0, base + 3.5, -11.5, base);
+  tronco.closePath();
+  // braço de trás (do lado oposto ao movimento) fica atrás do corpo quando anda
+  const ombroY = topo + 7;
+  let maoE, maoD;
+  if (costas) { maoE = braco(-1, ombroY, an.oE, an.cE, camisa, pele); maoD = braco(1, ombroY, an.oD, an.cD, camisa, pele); }
+  volume(tronco, camisa);
   if (!costas) {
+    // gola com pescoço
+    g.fillStyle = pele; g.beginPath(); g.moveTo(-3.6, topo + 0.8); g.quadraticCurveTo(0, topo + 6.5, 3.6, topo + 0.8); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.1; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4.4, topo + 0.6); g.quadraticCurveTo(0, topo + 7.2, 4.4, topo + 0.6); g.stroke();
+    // emblema no peito
     const ic = ICONES[dados.extra];
-    circ(0, baseCorpo - 13, 6.5, 'rgba(255,255,255,.95)');
-    if (ic) { g.save(); g.translate(-4.5, baseCorpo - 17.5); g.scale(0.375, 0.375); g.strokeStyle = dados.cor; g.lineWidth = 3.6; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(ic); g.restore(); }
+    circ(0, base - 12, 5.6, 'rgba(255,255,255,.94)', 'rgba(25,15,45,.18)', 0.6);
+    if (ic) { g.save(); g.translate(-3.9, base - 15.9); g.scale(0.325, 0.325); g.strokeStyle = dados.cor; g.lineWidth = 3.8; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(ic); g.restore(); }
+    maoE = braco(-1, ombroY, an.oE, an.cE, camisa, pele); maoD = braco(1, ombroY, an.oD, an.cD, camisa, pele);
   }
-  // cabeça
+  // o que está na mão
+  if (pose === 'cafezinho' && maoD) { rr(maoD[0] - 1, maoD[1] - 7, 6.5, 7.5, 2, '#FFFFFF', 'rgba(25,15,45,.3)', 0.7); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(maoD[0] + 2, maoD[1] - 9); g.quadraticCurveTo(maoD[0] + 4, maoD[1] - 12 - Math.sin(t / 300), maoD[0] + 2, maoD[1] - 14); g.stroke(); }
+  if (pose === 'celular' && maoE && maoD) { const cx = (maoE[0] + maoD[0]) / 2, cy = (maoE[1] + maoD[1]) / 2 - 2; rr(cx - 4, cy - 5.5, 8, 11, 2, '#2A2433'); rr(cx - 3, cy - 4.5, 6, 8, 1.2, '#9FD1F2'); }
+  // cabeça (inclina na pose, acompanha o olhar)
   const pisca = Math.floor(t / 90 + hash(a.nome)) % 48 === 0;
-  const olhar = pose === 'celular' ? 0 : Math.sin(t / 1800 + hash(a.nome)) * 1.2;
+  const olhar = pose === 'celular' || pose === 'digitando' ? 0 : olharPara(a, x, t);
+  const humor = erro ? -1 : pose === 'comemorando' || s.situacao === 'ok' ? 1 : 0.4;
   g.save();
-  g.translate(0, baseCorpo - 40 + (pose === 'dormindo' ? 3 : 0));
-  if (pose === 'dormindo') g.rotate(0.35);
-  if (pose === 'cafezinho') g.rotate(-0.08);
-  cabeca(dados, costas, t, pisca || pose === 'dormindo', olhar);
+  g.translate(olhar * 0.5, topo - 9.5 + an.cab * 6);
+  g.rotate(an.cab * 0.9 + olhar * 0.02);
+  cabeca(dados, costas, t, pisca || pose === 'dormindo', olhar, humor);
   if (erro && !costas) { g.fillStyle = '#7CC4F5'; g.beginPath(); g.moveTo(12, -6); g.quadraticCurveTo(16, -1, 12, 1); g.quadraticCurveTo(9, -1, 12, -6); g.fill(); }
   g.restore();
   g.restore();
-  if (a.carregando) item(a.carregando, x, y - (sentado ? 30 : 38) * FS - pulo);
+  if (a.carregando && !costas) item(a.carregando, x, y + (base - 12 - balanco) * FS - pulo);
   a.topoTela = y - (sentado ? 58 : 70) * FS - pulo;
   a.xTela = x;
 }
@@ -1920,20 +2010,33 @@ function atualizarAndares() {
 }
 
 // ---------- movimento (lógica: anda pelo caminho e guarda a direção para o desenho)
-let anterior = performance.now(), ultimoPainel = 0;
+let anterior = performance.now(), ultimoPainel = 0, dtQuadro = 1 / 60;
 function atualizarMovimento(t) {
-  const dt = Math.min(0.05, (t - anterior) / 1000);
-  anterior = t;
+  const dt = Math.min(0.05, Math.max(0, (t - anterior) / 1000));
+  anterior = t; dtQuadro = dt || 1 / 60;
+  const vira = 1 - Math.exp(-dt * 10);
   for (const a of Object.values(atores)) {
     if (!a.caminho.length) continue;
-    const alvo = a.caminho[0];
-    const dx = alvo.x - a.x, dy = alvo.y - a.y, d = Math.hypot(dx, dy), passo = VEL_ANDAR * vel * dt;
-    if (d > 0.01) { a.vx = (dx - dy) / d; a.vy = (dx + dy) / 2 / d; } // direção na tela
-    if (d <= passo) { a.x = alvo.x; a.y = alvo.y; a.caminho.shift(); } else { a.x += dx / d * passo; a.y += dy / d * passo; }
-    a.passo += dt * Math.min(vel, 2);
+    let restante = 0, q = a;
+    for (const p of a.caminho) { restante += Math.hypot(p.x - q.x, p.y - q.y); q = p; }
+    // acelera na saída e freia na chegada
+    const ritmo = Math.min(1, 0.3 + 0.7 * Math.min(1, (a.percorrido || 0) / 16), 0.25 + 0.75 * Math.min(1, restante / 20));
+    let passo = VEL_ANDAR * vel * dt * ritmo;
+    a.fase = (a.fase || 0) + passo * 0.17;
+    a.percorrido = (a.percorrido || 0) + passo;
+    while (passo > 0 && a.caminho.length) {
+      const alvo = a.caminho[0];
+      const dx = alvo.x - a.x, dy = alvo.y - a.y, d = Math.hypot(dx, dy);
+      if (d > 0.01) {
+        const tvx = (dx - dy) / d, tvy = (dx + dy) / 2 / d; // direção na tela, virando aos poucos
+        a.vx = a.vx == null ? tvx : a.vx + (tvx - a.vx) * vira;
+        a.vy = a.vy == null ? tvy : a.vy + (tvy - a.vy) * vira;
+      }
+      if (d <= passo) { a.x = alvo.x; a.y = alvo.y; a.caminho.shift(); passo -= d; } else { a.x += dx / d * passo; a.y += dy / d * passo; passo = 0; }
+    }
     a.pose = 'andando';
     if (!a.caminho.length) {
-      a.local = a.destino; a.destino = null;
+      a.local = a.destino; a.destino = null; a.fase = 0;
       a.pose = a.local.startsWith('mesa:') ? 'sentado' : 'em_pe';
       const r = a.chegou; a.chegou = null; if (r) r();
     }
@@ -1983,8 +2086,9 @@ function quadro(t) {
   else etiquetaArea('LOUNGE', 480, 372, 34);
   for (const v of voos) {
     if (v.piso !== piso) continue;
-    const p = Math.min(1, (t - v.t0) / v.dur);
-    const [x, y] = P(v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p, 28 + Math.sin(Math.PI * p) * 26);
+    const u = Math.min(1, (t - v.t0) / v.dur), p = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const arco = Math.min(26, 8 + Math.hypot(v.x1 - v.x0, v.y1 - v.y0) * 0.25);
+    const [x, y] = P(v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p, 28 + Math.sin(Math.PI * p) * arco);
     item(v.item, x, y);
   }
   vinheta();

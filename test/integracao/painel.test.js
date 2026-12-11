@@ -140,22 +140,50 @@ test('painel: replay, cronômetro com gargalo, sala de incidente e modo TV só m
   assert.equal(g.pct, 70);
 });
 
-test('coworking 2.5D (ADR 0020): personagens com traço, vida no escritório, torcida e sala de incidente', async () => {
+test('coworking 2.5D (ADR 0020): personagens com traço e sala de incidente', async () => {
   const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
   // desenho vetorial: nada de pixel art
   assert.doesNotMatch(html, /image-rendering:\s*pixelated|imageSmoothingEnabled = false/);
   // cada agente conhecido tem um traço próprio na cabeça
   for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine']) assert.match(html, new RegExp(`case '${extra}':`));
-  // lugares novos do escritório
-  for (const k of ['agua', 'sofa1', 'sofa2', 'torcida1', 'torcida2', 'incidente4']) assert.match(html, new RegExp(`\\b${k}:\\s*\\{ visita`));
-  // vida sem execução e torcida durante o build
-  for (const tipo of ['cafe', 'visita', 'sofa', 'agua', 'quadro']) assert.match(html, new RegExp(`tipo === '${tipo}'`));
-  assert.match(html, /async function torcida\(\)/);
-  // eventos leves não interrompem a torcida; quem passeava volta andando
-  assert.match(html, /vidaTipo === 'torcida' && !\['build', 'erro', 'fluxo_fim', 'fluxo_inicio', 'etapa'\]/);
-  assert.match(html, /voltarParaMesa\(vidaAtores\)/);
-  // a Mnemósine entra no incidente
-  assert.match(html, /r\.andar\('Mnemósine', 'incidente4'\)/);
+  assert.match(html, /incidente1:\s*\{ visita/);
+});
+
+test('mensageiro (ADR 0023): todos nas mesas, só o Hermes anda levando as demandas pelo fluxo', async () => {
+  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const cenas = html.slice(html.indexOf('async function cena(e, r)'), html.indexOf('const fila = [];'));
+  // nas cenas, quem anda é só o mensageiro (M); os outros falam e entregam da mesa
+  const andam = [...cenas.matchAll(/r\.andar\(([^,]+),/g)].map(m => m[1].trim());
+  assert.ok(andam.length > 0);
+  assert.deepEqual([...new Set(andam)], ['M']);
+  assert.match(html, /const MENSAGEIRO = \(\) => \(atores\.Hermes \? 'Hermes' : null\);/);
+  // levar: busca na mesa de quem entrega e leva até a mesa de quem recebe; sem Hermes o papel voa
+  assert.match(html, /levar: async \(de, para, item, o = \{\}\) =>/);
+  assert.match(html, /await andar\(m, `visita:\$\{de\}`\)/);
+  assert.match(html, /await andar\(m, `visita:\$\{para\}`\)/);
+  for (const [de, para] of [["quem", "destino"], ["quem", "prox"], ["'Íris'", "para"], ["'Argos'", "para"]]) assert.ok(cenas.includes(`r.levar(${de}, ${para},`), `${de} → ${para}`);
+  // vida no escritório: só o mensageiro passeia; os outros têm café, alongamento e celular sentados
+  const vida = html.slice(html.indexOf('async function vidaNoEscritorio'), html.indexOf('// os agentes conhecidos'));
+  assert.deepEqual([...new Set([...vida.matchAll(/r\.andar\(([^,]+),/g)].map(m => m[1].trim()))], ['m']);
+  assert.doesNotMatch(html, /async function torcida\(\)/);
+  for (const pose of ['cafezinho', 'alongando', 'celular', 'digitando', 'dormindo']) assert.match(html, new RegExp(`case '${pose}'`));
+  // depois das entregas ele volta para a mesa de onde estiver, sem teletransporte
+  assert.match(html, /function voltaDoMensageiro\(\)/);
+  assert.match(html, /function rotaDoPonto\(a, para\)/);
+});
+
+test('movimento suave (ADR 0023): curvas nas quinas, aceleração, partes do corpo interpoladas', async () => {
+  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  assert.match(html, /function suavizar\(ini, cam\)/);
+  assert.match(html, /const raio = Math\.min\(8, la \/ 2, lb \/ 2\)/);       // raio pequeno: não sai do corredor livre (folga do A*)
+  assert.match(html, /const ritmo = Math\.min\(1, 0\.3 \+/);                    // acelera na saída e freia na chegada
+  assert.match(html, /a\.fase = \(a\.fase \|\| 0\) \+ passo \* 0\.17/);    // passos pela distância andada
+  assert.match(html, /function animar\(a, alvo\)/);
+  assert.match(html, /1 - Math\.exp\(-dtQuadro \* 9\)/);                        // suavização exponencial das poses
+  // corpo arredondado: braços em dois segmentos com ponta redonda, sombra e luz em gradiente
+  assert.match(html, /function braco\(d, ombroY, ang, dobra, manga, pele\)/);
+  assert.match(html, /g\.lineCap = 'round'/);
+  assert.match(html, /createRadialGradient/);
 });
 
 test('caminhos (ADR 0020): A* na grade do piso, desviando de mesas, móveis e do vidro da sala', async () => {

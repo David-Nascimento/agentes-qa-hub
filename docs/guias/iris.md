@@ -60,7 +60,7 @@ npm run iris -- plano PROJ-102
 └─────────┴────────┴───────┴──────────────────────────────────────────┘
 ```
 
-No fluxo, o plano aparece no log (`[Íris] Plano: api (label api) · web (componente Portal Web) · fora: app`), no `resumo.md` e no painel, onde a Íris vai até o Hefesto e diz em que camadas a story roda.
+No fluxo, o plano aparece no log (`[Íris] Plano: api (label api) · web (componente Portal Web) · fora: app`), no `resumo.md` e no painel, onde a Íris diz da mesa dela em que camadas a story roda e o Hermes leva o plano ao Hefesto.
 
 ![A Íris conta ao Hefesto em quais camadas a story roda](../img/plano.png)
 

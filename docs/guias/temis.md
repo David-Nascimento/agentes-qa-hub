@@ -60,7 +60,7 @@ A aprovação guarda a impressão digital dos cenários novos: mudou um passo, p
 | 4 · build no Jenkins | 20 min |
 | 5 · gravar resultados | 300 s |
 
-- Passou do prazo: aviso no terminal e no painel (a Têmis vai até o agente). O fluxo continua: build longo não é erro.
+- Passou do prazo: aviso no terminal e no painel (a Têmis chama o agente pelo nome, da mesa dela). O fluxo continua: build longo não é erro.
 - No fim de cada etapa, a Têmis compara com a mediana das últimas 10 execuções (`saida/temis/tempos.jsonl`). Acima de `TEMIS_FATOR_LENTO` (3x), avisa que ficou lenta.
 - Ajuste no `.env`: `TEMIS_PRAZOS=4=1800;5=600`.
 

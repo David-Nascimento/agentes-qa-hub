@@ -62,7 +62,7 @@ $ npm run mnemosine -- erros
 - **Terminal:** `[Mnemósine] Triagem: PROJ-T3 nova (possível PROJ-88) · PROJ-T4 conhecida (PROJ-88)`.
 - **`saida/<STORY>/resumo.md`:** tabela "Triagem das falhas", com as novas primeiro e o porquê de cada uma.
 - **Comentário do resultado no Zephyr:** `karate-api-tests #12 — [falha nova] Esperava a conta bloqueada…`.
-- **Painel:** a Mnemósine (de óculos, com o fichário de erros) vai até o Zeus: "Falha nova: PROJ-T3!", "Parece o bug PROJ-88", "Esse erro já vi 2x".
+- **Painel:** a Mnemósine (de óculos, com o fichário de erros) fala da mesa dela e o Hermes leva a triagem ao Zeus: "Falha nova: PROJ-T3!", "Parece o bug PROJ-88", "Esse erro já vi 2x".
 - **Argos:** o alerta de build com falha diz o tipo, pelo histórico que ele mesmo guarda.
 
 ## De onde vem o histórico
