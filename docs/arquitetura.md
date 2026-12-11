@@ -31,6 +31,7 @@ src/
 │   ├── hefesto.js  executores (jenkins, github, local, junit) e leitura dos testes
 │   ├── iris.js     plano das camadas por story e cobertura (API, web, app)
 │   ├── mnemosine.js memória: triagem, erros já vistos, busca de bug
+│   ├── jano.js     porteiro: agentes de fora (registro/*.json), em qualquer linguagem (ADR 0025)
 │   ├── zeus.js     orquestração e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada
 │   └── argos.js    agente fixo, só leitura: pipelines e tempos dos cenários

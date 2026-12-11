@@ -112,6 +112,9 @@ export function carregarConfig(e = env) {
       branch: (e.ARGOS_GITHUB_BRANCH || '').trim(),
     },
     // Zeus: quantas stories rodam ao mesmo tempo em `npm run zeus -- A B C` (ADR 0024)
+    // Jano: pasta do registro de agentes de fora (ADR 0025)
+    // no terminal vale registro/; numa config montada à mão (testes) só com REGISTRO_PASTA explícito
+    registro: { pasta: e.REGISTRO_PASTA ?? (e === env ? 'registro' : '') },
     zeus: { paralelo: Math.max(1, Math.min(8, num(e.ZEUS_PARALELO, 1))) },
     // IA da Atena: desligada por padrão (IA_PROVIDER vazio = cenários por regras)
     ia: {

@@ -25,6 +25,7 @@ import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 import { criarClienteJenkins } from '../integracoes/jenkins.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
 import { criarMnemosine } from '../agentes/mnemosine.js';
+import { chamarAgente, lerRegistro, montarEntrada, planoDoRegistro, planoTexto, PONTOS } from '../agentes/jano.js';
 import { criarIris } from '../agentes/iris.js';
 import { lerFeature } from '../agentes/atena/feature.js';
 import { readFile } from 'node:fs/promises';
@@ -48,6 +49,9 @@ Uso:
   npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
   npm run argos   -- uma                     uma rodada só (para agendador do sistema ou CI)
   npm run temis   -- revisar <STORY>         mostra a revisão da Têmis (o que bloqueia e os avisos)
+  npm run jano                              lista os agentes registrados (registro/*.json)
+  npm run jano    -- plano <STORY>           quem do registro entra no fluxo desta story e por quê
+  npm run jano    -- testar <NOME> [STORY]   chama um agente registrado sozinho e mostra o parecer
   npm run temis   -- aprovar <STORY>         aprova os cenários para o Zeus gravar no Zephyr
   npm run temis   -- resolver [STORY] [nota]  encerra o incidente aberto no painel (sem STORY: todos)
   npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
@@ -187,6 +191,27 @@ async function main() {
       await vigiar(cfg, { uma: resto[0] === 'uma', parar: () => parar });
       break;
     }
+    case 'jano': {
+      // porteiro dos agentes de fora (ADR 0025): lista, plano por story e teste de um agente sozinho
+      const reg = await lerRegistro(cfg.registro.pasta || 'registro');
+      for (const a of reg.avisos) console.log(`⚠ ${a}`);
+      if (resto[0] === 'plano' && resto[1]) {
+        const story = await criarHermes(cfg).lerStory(resto[1]);
+        console.log(planoTexto(planoDoRegistro(reg, story), resto[1]));
+      } else if (resto[0] === 'testar' && resto[1]) {
+        const def = reg.agentes.find(a => a.nome.toLowerCase() === resto[1].toLowerCase());
+        if (!def) throw erroCom(`Jano: não há agente ${resto[1]} em ${reg.pasta}/`, 'configuracao', 'Veja os nomes com: npm run jano');
+        const story = resto[2] ? await criarHermes(cfg).lerStory(resto[2]) : { key: 'EXEMPLO-1', titulo: 'Story de exemplo', descricao: 'Critérios de aceite:\n- Dado um usuário, quando entrar com e-mail e senha válidos, então acessa a página inicial', labels: [], componentes: [] };
+        const r = await chamarAgente(def, montarEntrada(def, def.ponto, { story, dryRun: true }));
+        console.log(`${def.nome} · ${r.status} · ${r.resumo} (${r.ms} ms)`);
+        for (const i of r.itens) console.log(`  ${i.status}: ${i.nome}${i.detalhe ? ` · ${i.detalhe}` : ''}`);
+        if (r.status === 'falha') process.exitCode = 1;
+      } else {
+        if (!reg.agentes.length) console.log(`Nenhum agente registrado em ${reg.pasta}/. Copie um exemplo de ${reg.pasta}/exemplos/ (guia: docs/guias/jano.md).`);
+        for (const a of reg.agentes) console.log(`${a.ligado ? '●' : '○'} ${a.nome} · ${a.papel} · entra na etapa ${PONTOS[a.ponto].etapa}/5 (${a.ponto}) · ${a.comando ? 'comando' : 'URL'}${a.bloqueia ? ' · bloqueia' : ''}${a.quando.labels.length + a.quando.componentes.length + a.quando.palavras.length ? ' · só algumas stories' : ''}`);
+      }
+      break;
+    }
     case 'mnemosine': {
       const m = criarMnemosine(cfg);
       const [acao, ...alvo] = resto;
@@ -281,6 +306,7 @@ function descreverComando(agente, resto, cfg) {
     case 'hermes': return { agente: 'Hermes', story: resto[1], ref: { story: 1, campos: 1, resultado: 5 }[resto[0]], acao: { story: `ler a story ${resto[1]}`, campos: `listar os campos da ${resto[1]}`, resultado: `gravar o resultado do ${resto[1]}` }[resto[0]] || 'ler o Jira' };
     case 'hefesto': return { agente: 'Hefesto', ref: resto[0] === 'jobs' ? undefined : 4, acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
     case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
+    case 'jano': return { agente: 'Jano', acao: resto[0] === 'testar' ? `testar o agente ${resto[1] || '?'}` : resto[0] === 'plano' ? `montar o plano da ${resto[1] || '?'}` : 'ler o registro de agentes' };
     case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };
     case 'iris': return resto[0] === 'plano' ? { agente: 'Íris', acao: `planejar as camadas da ${resto[1] || '?'}` } : { agente: 'Íris', acao: `mostrar a cobertura da ${resto[0] || '?'}` };
     case 'temis': return { agente: 'Têmis', acao: { aprovar: `aprovar a ${resto[1] || '?'}`, relatorio: 'montar o relatório do dia', conexoes: 'testar as conexões' }[resto[0]] || 'supervisionar' };

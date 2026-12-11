@@ -24,6 +24,7 @@ import { logger } from '../core/log.js';
 import { comStory, emitir, storyAtual } from '../core/eventos.js';
 import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
 import { conferirConfiguracao, criarTemis, faltasDaCamada } from './temis.js';
+import { agentesDoPonto, agentesMarkdown, chamarAgente, erroDoAgente, lerRegistro, montarEntrada, PONTOS } from './jano.js';
 import { existsSync } from 'node:fs';
 
 // Casa cada caso do relatório do Jenkins com a chave do Zephyr: pela chave no nome (PROJ-T12) ou pelo nome do cenário.
@@ -103,6 +104,8 @@ export function resumoMarkdown(r) {
   if (r.cobertura) linhas.push(coberturaMarkdown(r.resultados, r.cobertura));
   const tri = triagemMarkdown(r.resultados);
   if (tri) linhas.push(tri);
+  const ag = agentesMarkdown(r.agentes);
+  if (ag) linhas.push(ag);
   return linhas.join('\n') + '\n';
 }
 
@@ -138,7 +141,7 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   }
 }
 
-async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null, camadas: pedidoCamadas = null } = {}, atual, temis) {
+async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null, camadas: pedidoCamadas = null, registro: registroDado = null } = {}, atual, temis) {
   const log = logger('Zeus', cfg);
   const hermes = criarHermes(cfg);
   const hefesto = criarHefesto(cfg);
@@ -152,11 +155,29 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     log(`${n}/5 ${texto}`);
     emitir(cfg, { agente: 'Zeus', tipo: 'etapa', story: storyKey, etapa: n, ativo: agente, msg: texto });
   };
+  // agentes registrados (Jano, ADR 0025): o Zeus recebe todos e chama cada um no ponto certo do fluxo
+  const registro = registroDado || (cfg.registro?.pasta ? await lerRegistro(cfg.registro.pasta) : { agentes: [], avisos: [] });
+  const jano = logger('Jano', cfg);
+  for (const a of registro.avisos || []) jano(`registro ignorado: ${a}`);
+  const pareceres = [];
+  async function agentesNoPonto(ponto, dados) {
+    for (const def of agentesDoPonto(registro, ponto, dados.story)) {
+      Object.assign(atual, { n: PONTOS[ponto].etapa, agente: def.nome, acao: `ouvir o agente ${def.nome} (${def.papel})` });
+      jano(`${def.nome} (${def.papel}) entra depois de ${PONTOS[ponto].depois}`);
+      emitir(cfg, { agente: 'Jano', tipo: 'trabalho_inicio', story: storyKey, para: def.nome, de: PONTOS[ponto].de, ponto, papel: def.papel, cor: def.cor });
+      const r = await chamarAgente(def, montarEntrada(def, ponto, { ...dados, dryRun: cfg.dryRun, pasta }));
+      logger(def.nome, cfg)(`${r.status}: ${r.resumo} (${(r.ms / 1000).toFixed(1).replace('.', ',')} s)`);
+      emitir(cfg, { agente: def.nome, tipo: 'trabalho', story: storyKey, ponto, status: r.status, resumo: r.resumo, itens: r.itens.length });
+      pareceres.push({ agente: def.nome, papel: def.papel, ponto, ...r });
+      if (r.status === 'falha' && def.bloqueia) throw erroDoAgente(def, r);
+    }
+  }
   emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_inicio', story: storyKey, dryRun: cfg.dryRun, job: cfg.jenkins.job, feature: feature || null });
   etapa(1, 'Hermes', `Lendo a story ${storyKey}`, `ler a story ${storyKey} no Jira`);
   const story = await hermes.lerStory(storyKey);
 
   emitir(cfg, { agente: 'Hermes', tipo: 'story', story: storyKey, titulo: story.titulo });
+  await agentesNoPonto('leitura', { story });
   etapa(2, 'Atena', 'Atena avaliando os critérios e gerando cenários', 'avaliar os critérios e montar os cenários');
   const atena = logger('Atena', cfg);
   const avaliacao = avaliarCriterios(criteriosDaStory(story));
@@ -200,6 +221,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const novos = gerado.cenarios.filter(c => !c.chave);
   emitir(cfg, { agente: 'Atena', tipo: 'cenarios', story: storyKey, total: gerado.cenarios.length, origem: textoRevisado !== null ? 'revisado' : gerado.origem });
 
+  await agentesNoPonto('cenarios', { story, cenarios: gerado.cenarios });
   // portão da Têmis: nada vai para o Zephyr sem passar pelas regras (e, fora da máquina local, por uma pessoa)
   const portao = await temis.portao({ pastaStory: pasta, cenarios: gerado.cenarios, novos, avaliacao, revisado: textoRevisado !== null });
   if (!portao.liberado) {
@@ -214,6 +236,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const criadas = novos.length ? await hermes.criarCasos(novos, story.key) : {};
   const chaves = { ...existentes, ...criadas };
   emitir(cfg, { agente: 'Hermes', tipo: 'casos', story: storyKey, novos: Object.keys(criadas).length, reaproveitados: Object.keys(existentes).length });
+  await agentesNoPonto('casos', { story, cenarios: gerado.cenarios, casos: chaves });
   // cenário → chave do caso: o QA Automation Kit põe a tag @PROJ-T… em cada teste automatizado
   await writeFile(join(pasta, 'casos.json'), JSON.stringify(montarCasosJson(story.key, cfg.zephyr.cycle, gerado.cenarios, chaves, criadas), null, 2));
   if (textoRevisado !== null) {
@@ -313,6 +336,10 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const rodaram = execucoes.filter(x => x.build);
   const simulado = rodaram.every(x => x.build.simulado);
   const build = rodaram[0].build;
+  await agentesNoPonto('execucao', {
+    story, cenarios: gerado.cenarios, casos: chaves,
+    execucoes: execucoes.map(x => ({ camada: x.camada || null, job: x.build?.job || null, numero: x.build?.numero ?? null, resultado: x.build?.simulado ? 'SIMULADO' : x.build?.resultado || null, erro: x.erro || null, casos: (x.build?.casos || []).slice(0, 500).map(c => ({ nome: c.nome, status: c.status, erro: c.erro ? String(c.erro).slice(0, 300) : null })) })),
+  });
 
   etapa(5, 'Hermes', 'Hermes gravando os resultados no ciclo', `gravar os resultados no ciclo ${cfg.zephyr.cycle || '(ZEPHYR_CYCLE vazio)'}`);
   // Íris junta as camadas e mede a cobertura; Mnemósine faz a triagem com o histórico e a memória de erros
@@ -361,6 +388,8 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     resultados,
     geradoEm: new Date().toISOString(),
   };
+  await agentesNoPonto('fim', { story, cenarios: gerado.cenarios, casos: chaves, resultados, totais });
+  if (pareceres.length) relatorio.agentes = pareceres;
   await writeFile(join(pasta, 'relatorio.json'), JSON.stringify(relatorio, null, 2));
   await writeFile(join(pasta, 'resumo.md'), resumoMarkdown(relatorio));
   const porTipo = frase(triagem);

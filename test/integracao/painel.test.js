@@ -145,7 +145,7 @@ test('coworking 2.5D (ADR 0020): personagens com traço e sala de incidente', as
   // desenho vetorial: nada de pixel art
   assert.doesNotMatch(html, /image-rendering:\s*pixelated|imageSmoothingEnabled = false/);
   // cada agente conhecido tem um traço próprio na cabeça
-  for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine']) assert.match(html, new RegExp(`case '${extra}':`));
+  for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine', 'jano']) assert.match(html, new RegExp(`case '${extra}':`));
   assert.match(html, /incidente1:\s*\{ visita/);
 });
 
@@ -169,7 +169,7 @@ test('mensageiro (ADR 0023): no fluxo só o Hermes anda; café e sala de inciden
   assert.match(html, /levar: async \(de, para, item, o = \{\}\) =>/);
   assert.match(html, /await andar\(m, `visita:\$\{de\}`\)/);
   assert.match(html, /await andar\(m, `visita:\$\{para\}`\)/);
-  for (const [de, para] of [["quem", "destino"], ["quem", "prox"], ["'Íris'", "para"], ["'Argos'", "para"]]) assert.ok(cenas.includes(`r.levar(${de}, ${para},`), `${de} → ${para}`);
+  for (const [de, para] of [["quem", "destino"], ["quem", "prox"], ["'Íris'", "para"], ["'Argos'", "para"], ["tem(e.de) ? e.de : 'Zeus'", "e.para"], ["e.agente", "'Zeus'"]]) assert.ok(cenas.includes(`r.levar(${de}, ${para},`), `${de} → ${para}`);
   // vida no escritório: os colegas saem só para o café (um ou dois por vez) e voltam; o Hermes também passeia
   const vida = html.slice(html.indexOf('async function vidaNoEscritorio'), html.indexOf('// os agentes conhecidos'));
   assert.match(vida, /r\.andar\(a, `pausa:\$\{p\}`\)/);

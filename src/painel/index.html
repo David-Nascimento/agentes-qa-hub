@@ -174,6 +174,7 @@ const CONHECIDOS = {
   'Têmis': { cor: '#23877B', papel: 'supervisão',           cabelo: '#3B2A1A', pele: '#E8B98F', calca: '#2B3A55', extra: 'temis' },
   'Mnemósine': { cor: '#8E3B5E', papel: 'memória e triagem', cabelo: '#C9C3BA', pele: '#E3B48C', calca: '#3A2E4A', extra: 'mnemosine' },
   'Íris':    { cor: '#1F7FBF', papel: 'cobertura por camada', cabelo: '#5A3A22', pele: '#B9825A', calca: '#2B3A55', extra: 'iris' },
+  Jano:      { cor: '#9A6B2F', papel: 'porteiro dos agentes', cabelo: '#2E2A26', pele: '#D9A77E', calca: '#3A2E4A', extra: 'jano' },
 };
 const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
 const MAX_AGENTES = 30;
@@ -183,7 +184,7 @@ let monitor = null; // último resumo do Argos
 let incidente = null; // incidente aberto mais recente (a sala fica em uso enquanto houver algum)
 const incidentes = [];  // abertos, um por story/etapa, até a resolução (ADR 0024)
 const fluxos = {};      // story → fluxo; `fluxo` é a story em foco no quadro
-const FLUXO_DO_EVENTO = new Set(['etapa', 'story', 'avaliacao', 'cenarios', 'casos', 'build', 'fluxo_fim', 'erro', 'plano', 'cobertura', 'triagem', 'revisao', 'aguardando_aprovacao']);
+const FLUXO_DO_EVENTO = new Set(['trabalho_inicio', 'trabalho', 'etapa', 'story', 'avaliacao', 'cenarios', 'casos', 'build', 'fluxo_fim', 'erro', 'plano', 'cobertura', 'triagem', 'revisao', 'aguardando_aprovacao']);
 const CORES_STORY = ['#3FA7D6', '#E8A33D', '#B76BD6', '#2F9E6B', '#E5484D', '#5B4BB7', '#D9688A', '#7A8F2E'];
 const corDaStory = s => CORES_STORY[hash(String(s)) % CORES_STORY.length];
 const algumaRodando = (exceto = null) => Object.values(fluxos).some(o => !o.fim && o.story !== exceto);
@@ -280,6 +281,9 @@ function marcar(nome, situacao, ts = agora(), duracao = 0) {
 function aplicar(e, recente) {
   garantirAgente(e.agente);
   garantirAgente(e.ativo);
+  garantirAgente(e.para);
+  // agente registrado (Jano, ADR 0025) pode trazer a cor dele
+  if (e.tipo === 'trabalho_inicio' && e.para && AGENTES[e.para] && !CONHECIDOS[e.para] && /^#[0-9a-f]{6}$/i.test(e.cor || '')) AGENTES[e.para].cor = e.cor;
   const ts = e.ts ? Date.parse(e.ts) : agora();
   const t = recente ? agora() : ts;
   // várias stories (ADR 0024): cada evento vai para o fluxo da story dele; sem story, para o fluxo em foco
@@ -386,8 +390,20 @@ function aplicar(e, recente) {
     case 'incidente_resolvido':
       marcar('Têmis', 'ok', t, 6000);
       break;
+    case 'trabalho_inicio':
+      if (f) f.extra = e.para;
+      marcar('Jano', 'trabalhando', t);
+      marcar(e.para, 'trabalhando', t);
+      break;
+    case 'trabalho':
+      if (f) { f.extra = null; (f.pareceres ||= []).push({ agente: e.agente, status: e.status }); }
+      marcar('Jano', 'ocioso', t);
+      marcar(e.agente, e.status === 'falha' ? 'erro' : 'ok', t, 8000);
+      break;
   }
   for (const i of e._resolveu || []) { feed.unshift({ ts, agente: 'Têmis', msg: `Incidente ${i.story ? `da ${i.story} ` : ''}(etapa ${i.etapa || '?'}) resolvido: ${i.via}`, erro: false }); feed.splice(80); }
+  if (e.tipo === 'trabalho_inicio') { feed.unshift({ ts, agente: 'Jano', msg: `${e.para} (${e.papel || 'agente registrado'}) entra no fluxo da ${e.story || 'story'}`, erro: false }); feed.splice(80); }
+  if (e.tipo === 'trabalho') { feed.unshift({ ts, agente: e.agente, msg: `Parecer ${e.status}: ${e.resumo || ''}`, erro: e.status === 'falha' }); feed.splice(80); }
   if (e.tipo === 'triagem') {
     const rot = { nova: 'nova', recorrente: 'recorrente', conhecida: 'conhecida', instavel: 'instável' };
     feed.unshift({ ts, agente: e.agente || 'Mnemósine', msg: `Triagem: ${(e.itens || []).map(i => `${i.chave || i.nome} ${rot[i.tipo] || i.tipo}${i.camada ? ` no ${i.camada}` : ''}${i.bug ? ` (${i.bug})` : i.provavel ? ` (possível ${i.provavel})` : ''}`).join(' · ')}`, erro: (e.contagem?.nova || 0) > 0 });
@@ -1126,6 +1142,19 @@ async function cena(e, r) {
       await r.falar('Têmis', e.acao || 'Precisa de uma pessoa', 'alerta', 2600);
       break;
     }
+    case 'trabalho_inicio': {
+      // agente registrado (ADR 0025): o Jano chama, o Hermes leva a demanda de quem acabou de trabalhar
+      if (!tem(e.para)) break;
+      if (tem('Jano')) await r.falar('Jano', `${e.para}, sua vez: ${curto(e.papel || 'agente registrado', 26)}`, 'fala', 1500);
+      await r.levar(tem(e.de) ? e.de : 'Zeus', e.para, 'bilhete', { fala: `Demanda da ${e.story || 'story'}`, resposta: 'Deixa comigo!' });
+      break;
+    }
+    case 'trabalho': {
+      if (!tem(e.agente)) break;
+      await r.falar(e.agente, curto(e.resumo || e.status, 44), e.status === 'falha' ? 'erro' : e.status === 'alerta' ? 'alerta' : 'ok', 1800);
+      await r.levar(e.agente, 'Zeus', 'relatorio', { fala: `Parecer do ${e.agente}`, tipo: e.status === 'falha' ? 'erro' : 'fala' });
+      break;
+    }
     case 'monitor_inicio':
       await r.falar('Argos', 'Conferindo pipelines…', 'fala', 900);
       break;
@@ -1678,7 +1707,7 @@ function puffs() { [[456, 358, '#F59E0B'], [482, 364, '#8B5CF6'], [508, 358, '#E
 function maquinaLanches() { caixa(446, 120, 470, 140, 48, ['#14B8A6', '#0F766E', '#0B5E57']); }
 
 // ---------- salas dos agentes (ADR 0021): divisórias baixas com vidro, porta na frente e etiqueta de ocupação
-const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA' };
+const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA', Jano: 'PORTARIA' };
 const nomeSala = n => NOME_SALA[n] || n.toUpperCase();
 function trechosDivisoria(m) { // cada parede em pedaços curtos, para a ordem de desenho funcionar com quem passa
   const { x0, x1, y0, y1, porta } = m.sala, t = [];
@@ -1805,6 +1834,7 @@ function objetoDaMesa(extra, x, y, t) {
       break;
     }
     case 'mnemosine': rr(cx - 7, cy - 8, 14, 9, 1, '#8E6B4E'); ['#FFF7E0', '#F6D7E4', '#D6E9F8'].forEach((c, k) => rr(cx - 5 + k * 4, cy - 11 + (k % 2), 3, 5, 0.5, c)); break;
+    case 'jano': circ(cx - 2, cy - 5, 3.2, null, '#C9A24A', 1.4); ['#C9A24A', '#B7B2C4'].forEach((c, k) => { rr(cx + 1 + k * 3, cy - 6 + k, 6, 1.6, 0.8, c); rr(cx + 5 + k * 3, cy - 6 + k, 1.4, 3, 0.5, c); }); break;
     case 'iris': g.fillStyle = '#CFE8F8'; g.beginPath(); g.moveTo(cx - 4, cy); g.lineTo(cx + 4, cy); g.lineTo(cx, cy - 9); g.fill(); ['#E4572E', '#F2C14E', '#2F9E6B', '#3FA7D6'].forEach((c, k) => { g.fillStyle = c; g.fillRect(cx + 4, cy - 6 + k * 1.6, 7, 1.2); }); break;
     case 'temis': {
       const pende = incidente || fluxo?.revisao === 'bloqueada' ? 2 : 0;
@@ -1822,6 +1852,7 @@ const ICONES = {
   hermes: new Path2D('M3 15c5 0 9-3 11-9 1 5 4 8 7 9-3 2-6 3-10 3-4 0-6-1-8-3z'), hefesto: new Path2D('M14 4l6 6-3 3-6-6zM11 9 3 17l3 3 8-8'),
   argos: new Path2D('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z'), temis: new Path2D('M12 3v18M7 21h10M4 7h16M4 7 2 13h4zM20 7l-2 6h4z'),
   iris: new Path2D('M12 3 21 19H3z'), mnemosine: new Path2D('M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14'),
+  jano: new Path2D('M8 9a4 4 0 1 0 0.01 0zM12 11h9M18 11v4M21 11v3'),
 };
 function cabeloPadrao(cor) { g.fillStyle = cor; g.beginPath(); g.moveTo(-11, -2); g.bezierCurveTo(-11, -11, -5, -15, 0, -15); g.bezierCurveTo(5, -15, 11, -11, 11, -2); g.bezierCurveTo(7, -6, 3, -7, 0, -7); g.bezierCurveTo(-3, -7, -7, -6, -11, -2); g.fill(); }
 // a cabeça é desenhada com o centro em (0, 0) e raio 11
@@ -1872,6 +1903,11 @@ function cabeca(a, costas, t, piscando, olhar, humor = 0) {
       g.fillStyle = '#3B2B25'; g.beginPath(); g.moveTo(-12, 0); g.bezierCurveTo(-12, -10, -7, -15, 0, -15); g.bezierCurveTo(7, -15, 12, -10, 12, 0); g.lineTo(12, 10); g.lineTo(8, 10); g.lineTo(8, 1); g.lineTo(-8, 1); g.lineTo(-8, 10); g.lineTo(-12, 10); g.closePath(); g.fill();
       if (!costas) rr(-11, -1, 22, 5, 2, '#FFFFFF', '#9A8F7A', 0.8);
       g.strokeStyle = '#9A8F7A'; g.lineWidth = 2; g.beginPath(); g.moveTo(11, 1); g.lineTo(15 + Math.sin(t / 400), 5); g.stroke();
+      break;
+    case 'jano':
+      olhos('#2A2433'); cabeloPadrao('#2E2A26');
+      rr(-11.5, -9, 23, 3.6, 1.8, '#C9A24A');
+      circ(0, -7.2, 2.4, '#F2D27A', '#8A6A1E', 0.6);
       break;
     case 'iris':
       olhos('#2A2433'); cabeloPadrao('#2A2433');

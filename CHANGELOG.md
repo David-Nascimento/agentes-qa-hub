@@ -2,6 +2,16 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.25.0] - 2026-12-11
+
+### Adicionado
+- **Jano, o porteiro dos agentes de fora** (ADR 0025, [guia](docs/guias/jano.md)): cada `registro/<nome>.json` põe um agente no fluxo sem mexer no núcleo, em qualquer linguagem. O agente é um comando que lê JSON no stdin e escreve JSON no stdout, ou uma URL que recebe POST. Ele entra num de cinco pontos (`leitura`, `cenarios`, `casos`, `execucao`, `fim`), só nas stories que combinam com o `quando` (labels, componentes, palavras), com tempo-limite e dados mascarados.
+- **O Zeus orquestra os agentes registrados**: em cada ponto, chama quem o Jano indicar, junta os pareceres (`ok`, `alerta`, `falha`) no `resumo.md` e no `relatorio.json`, e para o fluxo na etapa quando um agente com `bloqueia: true` falha.
+- `npm run jano` (lista), `npm run jano -- plano <STORY>` (quem entra e por quê) e `npm run jano -- testar <NOME> [STORY]`.
+- Agente de exemplo **Ares** (`registro/exemplos/`): revisão de segurança dos cenários de stories sensíveis.
+- No painel, o Jano ganha mesa na PORTARIA; o agente registrado ganha mesa sozinho, com a cor do registro; o Hermes leva a demanda até ele e o parecer até o Zeus.
+- `REGISTRO_PASTA` no `.env`.
+
 ## [0.24.0] - 2026-12-11
 
 ### Adicionado

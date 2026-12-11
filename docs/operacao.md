@@ -17,6 +17,9 @@
 | `npm run zeus -- <STORY> --feature <arquivo>` | Fluxo completo com o `.feature` revisado | Sim, exceto com `DRY_RUN=true` |
 | `npm run argos` | Agente fixo: vigia Jenkins, GitHub Actions e Zephyr a cada `ARGOS_INTERVALO_MIN` min | Não (só leitura) |
 | `npm run argos -- uma` | Uma rodada do Argos e sai | Não |
+| `npm run jano` | Lista os agentes registrados em `registro/` | Não |
+| `npm run jano -- plano <STORY>` | Quem do registro entra no fluxo desta story e por quê | Não (lê a story) |
+| `npm run jano -- testar <NOME> [STORY]` | Chama um agente registrado sozinho, com `dryRun: true` | Depende do agente |
 | `npm run temis -- revisar <STORY>` | Mostra a revisão da Têmis | Não |
 | `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar | Não (só grava a aprovação em `saida/`) |
 | `npm run temis -- relatorio [DIA]` | Relatório do dia | Não |

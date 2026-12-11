@@ -1,0 +1,11 @@
+{
+  "nome": "Ares",
+  "papel": "revisão de segurança dos cenários",
+  "ponto": "cenarios",
+  "quando": { "labels": ["seguranca", "login"], "palavras": ["senha", "login", "token", "pagamento", "permissão"] },
+  "comando": "node registro/exemplos/ares.mjs",
+  "tempoLimiteS": 30,
+  "bloqueia": false,
+  "cor": "#B3403A",
+  "acaoNaFalha": "Inclua os cenários de segurança que o Ares apontou no .feature e rode de novo."
+}
