@@ -18,9 +18,9 @@ import { criarIA } from '../integracoes/ia.js';
 import { logger } from '../core/log.js';
 import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
-import { executarFluxo } from '../agentes/zeus.js';
+import { executarFluxo, executarVarias, resumoVarias } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
-import { aprovar, conexoesTexto, diagnosticarConexoes, relatorioDoDia } from '../agentes/temis.js';
+import { aprovar, conexoesTexto, diagnosticarConexoes, relatorioDoDia, resolverIncidente } from '../agentes/temis.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 import { criarClienteJenkins } from '../integracoes/jenkins.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
@@ -42,12 +42,14 @@ Uso:
   npm run hefesto -- junit <CAMINHO>         lê um JUnit de qualquer executor (arquivo, pasta ou pasta/*.xml)
   npm run zeus    -- <STORY> --junit <CAMINHO>   fluxo usando um JUnit já gerado (Playwright, Cypress, RSpec, pytest…)
   npm run zeus    -- <STORY> [--param CHAVE=VALOR ...]   fluxo completo
+  npm run zeus    -- <STORY> <STORY> ...       várias stories (até ZEUS_PARALELO ao mesmo tempo)
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
   npm run zeus    -- <STORY> --camadas web,app            só estas camadas (ou --camadas todas)
   npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
   npm run argos   -- uma                     uma rodada só (para agendador do sistema ou CI)
   npm run temis   -- revisar <STORY>         mostra a revisão da Têmis (o que bloqueia e os avisos)
   npm run temis   -- aprovar <STORY>         aprova os cenários para o Zeus gravar no Zephyr
+  npm run temis   -- resolver [STORY] [nota]  encerra o incidente aberto no painel (sem STORY: todos)
   npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
   npm run temis   -- incidentes              erros escalados pela Têmis
   npm run temis   -- conexoes                testa Jira, Zephyr, Jenkins, GitHub e IA e diz a causa de cada falha
@@ -165,6 +167,14 @@ async function main() {
     }
     case 'zeus': {
       if (!resto[0]) throw erroCom('Faltou a story', 'configuracao', 'Ex.: npm run zeus -- PROJ-101');
+      if (resto.length > 1) {
+        // várias stories (ADR 0024): até ZEUS_PARALELO ao mesmo tempo; uma que falha não para as outras
+        if (feature) throw erroCom('--feature vale para uma story só', 'configuracao', 'Rode a story da .feature sozinha: npm run zeus -- PROJ-101 --feature caminho.feature');
+        const itens = await executarVarias(cfg, resto, { params, camadas });
+        console.log('\n' + resumoVarias(itens));
+        if (itens.some(i => i.erro || i.r.bloqueado || i.r.totais.fail > 0)) process.exitCode = 1;
+        break;
+      }
       const r = await executarFluxo(cfg, resto[0], { params, feature, camadas });
       if (r.aguardandoAprovacao) console.log(`\nTêmis: confira saida/${resto[0]}/revisao-temis.md e aprove com: npm run temis -- aprovar ${resto[0]}`);
       else if (r.revisao && !r.revisao.aprovado) console.log(`\nTêmis: gravação bloqueada. Motivos em saida/${resto[0]}/revisao-temis.md`);
@@ -220,7 +230,12 @@ async function main() {
     }
     case 'temis': {
       const [acao, alvo] = resto;
-      if (acao === 'aprovar' && alvo) {
+      if (acao === 'resolver') {
+        const nota = resto.slice(2).join(' ');
+        const r = await resolverIncidente(alvo, { nota });
+        emitir(cfg, { agente: 'Têmis', tipo: 'incidente_resolvido', story: alvo || null, por: r.por, via: 'manual', msg: `Incidente${alvo ? ` da ${alvo}` : 's'} resolvido${alvo ? '' : 's'} por ${r.por}${nota ? `: ${nota}` : ''}` });
+        console.log(`Têmis: incidente${alvo ? ` da ${alvo}` : 's abertos'} marcado${alvo ? '' : 's'} como resolvido${alvo ? '' : 's'} por ${r.por}. A sala de incidente do painel fecha.`);
+      } else if (acao === 'aprovar' && alvo) {
         const r = await aprovar(alvo);
         emitir(cfg, { agente: 'Têmis', tipo: 'aprovacao', story: alvo, por: r.por, novos: r.novos, msg: `Aprovado por ${r.por}` });
         console.log(`Têmis: ${alvo} aprovada por ${r.por} (${r.novos} caso(s) novo(s)). Agora rode: npm run zeus -- ${alvo}`);

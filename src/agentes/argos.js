@@ -356,7 +356,7 @@ export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => fa
     const rodandoAgora = Object.values(estado.pipelines).some(p => p.rodando != null);
     const esperaMs = rodandoAgora ? (rodandoMs ?? (cfg.argos.intervaloRodandoS || 15) * 1000) : (intervaloMs ?? intervaloMin * 60000);
     const proxima = uma ? null : new Date(Date.now() + esperaMs).toISOString();
-    for (const a of r.alertas) emitir(cfg, { agente: 'Argos', tipo: 'alerta', nivel: a.nivel, categoria: a.tipo, msg: a.msg });
+    for (const a of r.alertas) emitir(cfg, { agente: 'Argos', tipo: 'alerta', nivel: a.nivel, categoria: a.tipo, ...(a.chave ? { chave: a.chave } : {}), msg: a.msg });
     emitir(cfg, eventoResumo(estado, r.alertas, proxima));
     const pipes = Object.values(estado.pipelines);
     // rodadas rápidas (algo rodando) só aparecem no terminal quando trazem novidade

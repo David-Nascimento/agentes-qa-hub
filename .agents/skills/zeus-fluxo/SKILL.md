@@ -31,6 +31,8 @@ npm run zeus -- <CHAVE>
 
 Com parâmetros do job: `npm run zeus -- <CHAVE> --param AMBIENTE=des`.
 
+Várias stories: `npm run zeus -- <CHAVE1> <CHAVE2> ...`. Quantas rodam ao mesmo tempo vem de `ZEUS_PARALELO` no `.env` (padrão 1). No fim sai uma linha por story; apresente essa tabela ao usuário e trate cada ✗ como uma story à parte. `--feature` vale para uma story só.
+
 Com um `.feature` revisado: `npm run zeus -- <CHAVE> --feature saida/<CHAVE>/<CHAVE>.feature`. Cenário com tag `@PROJ-T…` reaproveita o caso; os outros viram casos novos.
 
 ## Depois de rodar

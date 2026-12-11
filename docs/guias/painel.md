@@ -37,7 +37,7 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 | Evento | Cena |
 | --- | --- |
-| `fluxo_inicio` | Quem estava na sala de incidente volta para a mesa; todos levantam a cabeça e o Zeus anuncia a story |
+| `fluxo_inicio` | Quem estava na sala de incidente volta para a mesa (a sala continua em uso até a resolução); todos levantam a cabeça e o Zeus anuncia a story |
 | `etapa` | O Zeus fala a ordem e o agente da vez responde da mesa. Na etapa do Jira ou do Zephyr, o Hermes vai até a estação |
 | `story` | O Hermes pega o envelope no Jira, leva até a mesa da Atena e entrega na mão |
 | `avaliacao` | A Atena fala a nota; com critério vago, avisa o Zeus, que responde da mesa dele |
@@ -49,7 +49,8 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 | log `… → Pass/Fail` | O Hermes fala cada resultado (verde ou vermelho) |
 | `triagem` (Mnemósine) | A Mnemósine fala o que é novo e o que já se sabe; o Hermes leva a triagem ao Zeus |
 | `fluxo_fim` | O Hermes entrega o relatório ao Zeus, que anuncia o resultado; sem falhas, todos comemoram sentados, de braços para cima |
-| `erro` | O agente fala o motivo e entrega o relato ao Hermes; o agente, o Zeus, a Mnemósine e o Hermes se reúnem na sala de incidente, onde o relato vai para a mesa de reunião |
+| `erro` | O agente fala o motivo e entrega o relato ao Hermes; o agente, o Zeus, a Mnemósine e o Hermes se reúnem na sala de incidente, onde o relato vai para a mesa de reunião. Com outra story rodando, só o relato vai: o time segue nas mesas |
+| incidente resolvido | O Zeus anuncia "Incidente da PROJ-105 resolvido ✓" e a Têmis diz como (outra story passou da etapa, o Argos viu o job voltar ou alguém rodou `temis -- resolver`); quem estava na sala comemora e volta para a mesa |
 | `revisao` (Têmis) | A Têmis libera a gravação ("pode gravar") ou barra antes do Zephyr, da mesa dela |
 | `aguardando_aprovacao` / `aprovacao` (Têmis) | A Têmis pede `npm run temis -- aprovar`; depois anuncia quem aprovou |
 | `prazo` / `lenta` (Têmis) | A Têmis chama o agente atrasado pelo nome; ele responde da mesa |
@@ -100,7 +101,11 @@ Os outros só saem da mesa em dois casos:
 
 ## Sala de incidente
 
-Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido e entrega o relato ao Hermes. Ele, o Zeus e a Mnemósine vão para a sala de incidente, e o Hermes leva o relato até a mesa de reunião. O Zeus pergunta o que houve e a Mnemósine diz que vai ver se o erro já apareceu antes. A sala acende: piso avermelhado, giroflex girando, placa **INCIDENTE · EM USO** e a tela de vidro com agente e erro; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). Na próxima story, todos voltam para a mesa e o Hermes volta às entregas. O histórico registra a story como "erro na etapa N".
+Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido e entrega o relato ao Hermes. Ele, o Zeus e a Mnemósine vão para a sala de incidente, e o Hermes leva o relato até a mesa de reunião. O Zeus pergunta o que houve e a Mnemósine diz que vai ver se o erro já apareceu antes. A sala acende: piso avermelhado, giroflex girando, placa **INCIDENTE · EM USO** e a tela de vidro com agente e erro; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). A sala fica em uso **até a resolução**, não só até a próxima story: um erro de ambiente (token, endereço, sistema fora) fecha quando qualquer story passa da etapa que falhou; um erro de dados, quando a própria story passa. O Argos vendo o job voltar a passar e `npm run temis -- resolver [STORY]` também fecham. O cartão diz há quanto tempo o incidente está aberto e como ele fecha; **Fechar** só esconde o cartão. Com mais de um incidente, o cartão mostra o mais recente e "+N aberto(s)". Na próxima story, quem estava na reunião volta para a mesa, e a sala continua acesa se o problema não foi resolvido ([guia da Têmis](temis.md#o-incidente-fica-aberto-até-a-resolução)).
+
+## Várias stories ao mesmo tempo
+
+O painel guarda um fluxo por story: o quadro mostra a que acabou de andar, e as outras em andamento aparecem como fichas no canto do cartão. O que o Hermes leva ganha uma etiqueta com a story. Veja o [guia de várias stories](varias-stories.md). O histórico registra a story como "erro na etapa N".
 
 ![Sala de incidente depois do 401 no Jenkins](../img/sala-incidente.png)
 

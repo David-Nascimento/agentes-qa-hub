@@ -27,3 +27,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0021](0021-noite-no-escritorio.md) | Noite no escritório, com uma sala por agente e etiqueta de ocupação | Aceito |
 | [0022](0022-provedores-de-ia.md) | Provedores de IA mais usados em três formatos (Anthropic, Gemini, OpenAI) | Aceito |
 | [0023](0023-mensageiro-e-movimento-suave.md) | Um mensageiro (Hermes) leva as demandas; todos nas mesas; personagens arredondados e movimento suave | Aceito |
+| [0024](0024-varias-stories-e-incidente-ate-a-resolucao.md) | Várias stories ao mesmo tempo e incidente aberto até a resolução | Aceito |

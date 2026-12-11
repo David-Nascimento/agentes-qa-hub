@@ -180,7 +180,55 @@ const MAX_AGENTES = 30;
 const AGENTES = {}, ORDEM = [], estado = {}, atores = {}, MESAS = {};
 let fluxo = null;
 let monitor = null; // último resumo do Argos
-let incidente = null; // último erro de um fluxo: abre a sala de incidente
+let incidente = null; // incidente aberto mais recente (a sala fica em uso enquanto houver algum)
+const incidentes = [];  // abertos, um por story/etapa, até a resolução (ADR 0024)
+const fluxos = {};      // story → fluxo; `fluxo` é a story em foco no quadro
+const FLUXO_DO_EVENTO = new Set(['etapa', 'story', 'avaliacao', 'cenarios', 'casos', 'build', 'fluxo_fim', 'erro', 'plano', 'cobertura', 'triagem', 'revisao', 'aguardando_aprovacao']);
+const CORES_STORY = ['#3FA7D6', '#E8A33D', '#B76BD6', '#2F9E6B', '#E5484D', '#5B4BB7', '#D9688A', '#7A8F2E'];
+const corDaStory = s => CORES_STORY[hash(String(s)) % CORES_STORY.length];
+const algumaRodando = (exceto = null) => Object.values(fluxos).some(o => !o.fim && o.story !== exceto);
+const rodando = () => Object.values(fluxos).filter(o => !o.fim);
+// guarda só as stories recentes: as em andamento e as 6 últimas que terminaram
+function limparFluxosVelhos() {
+  const fim = Object.values(fluxos).filter(o => o.fim).sort((a, b) => (b.inicio || 0) - (a.inicio || 0));
+  for (const o of fim.slice(6)) delete fluxos[o.story];
+}
+
+// ---------- incidentes até a resolução (ADR 0024)
+// Erro de ambiente (acesso, configuração, instabilidade) é do sistema: resolve quando QUALQUER story passa da etapa.
+// Erro de dados ou do fluxo é da story: resolve quando ELA passa da etapa ou termina bem.
+// Também resolvem: o Argos ver o job do incidente voltar a passar e `npm run temis -- resolver`.
+const DE_AMBIENTE = new Set(['acesso', 'configuracao', 'instabilidade']);
+function abrirIncidente(i) {
+  const igual = incidentes.findIndex(x => x.story === i.story && x.etapa === i.etapa);
+  if (igual >= 0) incidentes.splice(igual, 1);
+  incidentes.push({ ...i, id: `${i.story || '?'}#${i.etapa ?? 0}#${i.ts}`, oculto: false, ambiente: DE_AMBIENTE.has(i.categoria) || !i.categoria });
+  incidente = incidentes.at(-1);
+}
+function passouDaEtapa(e, f) {
+  if (e.tipo === 'etapa') return { story: e.story || f?.story, etapa: e.etapa - 1 };
+  if (e.tipo === 'fluxo_fim' && !e.bloqueado) return { story: e.story || f?.story, etapa: 5 };
+  if (e.tipo === 'build' && !(e.resultado === 'FAILURE' && !e.pass && !e.fail)) return { story: e.story || f?.story, etapa: 4 };
+  return null;
+}
+function resolverIncidentes(e, f, ts) {
+  if (!incidentes.length) return [];
+  let fechar = [];
+  const passo = passouDaEtapa(e, f);
+  if (passo) fechar = incidentes.filter(i => i.ts < ts && (i.etapa || 0) <= passo.etapa && (i.ambiente || i.story === passo.story));
+  else if (e.tipo === 'alerta' && e.nivel === 'ok' && /pipeline_voltou/.test(e.categoria || '')) {
+    const job = String(e.chave || '').replace(/^jenkins:/, '');
+    fechar = incidentes.filter(i => i.etapa === 4 && i.job && (job === i.job || (e.msg || '').includes(i.job)));
+  } else if (e.tipo === 'incidente_resolvido') fechar = incidentes.filter(i => !e.story || i.story === e.story);
+  if (!fechar.length) return [];
+  const via = e.tipo === 'incidente_resolvido' ? `resolvido por ${e.por || 'QA'}` : e.tipo === 'alerta' ? 'o Argos viu o job voltar a passar' : `${passo.story} passou da etapa ${passo.etapa}`;
+  for (const i of fechar) {
+    incidentes.splice(incidentes.indexOf(i), 1);
+    for (const h of historico) if (h.erro && h.story === i.story && !h.resolvido) h.resolvido = via;
+  }
+  incidente = incidentes.at(-1) || null;
+  return fechar.map(i => ({ story: i.story, etapa: i.etapa, agente: i.agente, via }));
+}
 let replay = null;    // { eventos, i, pausado, vel, story } quando revendo uma story
 const todos = [];     // todos os eventos recebidos (para o replay)
 const NOMES_ETAPA = ['story', 'critério', 'casos', 'build', 'grava'];
@@ -234,73 +282,79 @@ function aplicar(e, recente) {
   garantirAgente(e.ativo);
   const ts = e.ts ? Date.parse(e.ts) : agora();
   const t = recente ? agora() : ts;
+  // várias stories (ADR 0024): cada evento vai para o fluxo da story dele; sem story, para o fluxo em foco
+  let f = e.story && e.tipo !== 'fluxo_inicio' ? fluxos[e.story] || null : fluxo;
+  if (f && FLUXO_DO_EVENTO.has(e.tipo)) fluxo = f; // o quadro mostra a story que acabou de andar
+  e._resolveu = resolverIncidentes(e, f, ts);
   switch (e.tipo) {
     case 'fluxo_inicio':
-      fluxo = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, job: e.job, fim: false, tempos: {} };
-      incidente = null;
-      for (const n of ORDEM) marcar(n, 'ocioso', t);
+      f = fluxo = fluxos[e.story] = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, job: e.job, fim: false, tempos: {}, cor: corDaStory(e.story) };
+      limparFluxosVelhos();
+      if (!algumaRodando(e.story)) for (const n of ORDEM) marcar(n, 'ocioso', t);
       marcar('Zeus', 'trabalhando', t);
       break;
     case 'etapa':
-      if (!fluxo) fluxo = { story: e.story, etapa: 0, tempos: {} };
-      fecharEtapa(fluxo, ts);
-      fluxo.tempos ||= {};
-      fluxo.tempos[e.etapa] = { inicio: ts, fim: null };
-      fluxo.etapa = e.etapa;
-      fluxo.ativo = e.ativo;
-      for (const n of ORDEM) if (n !== 'Zeus' && n !== e.ativo && estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
+      if (!f) f = fluxo = fluxos[e.story || '?'] = { story: e.story, etapa: 0, tempos: {}, cor: corDaStory(e.story || '?') };
+      fecharEtapa(f, ts);
+      f.tempos ||= {};
+      f.tempos[e.etapa] = { inicio: ts, fim: null };
+      f.etapa = e.etapa;
+      f.ativo = e.ativo;
+      // quem trabalha numa etapa de outra story continua trabalhando
+      const ocupados = new Set(Object.values(fluxos).filter(o => o !== f && !o.fim && o.ativo).map(o => o.ativo));
+      for (const n of ORDEM) if (n !== 'Zeus' && n !== e.ativo && !ocupados.has(n) && estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
       marcar(e.ativo, 'trabalhando', t);
       marcar('Zeus', 'trabalhando', t);
       break;
-    case 'story': if (fluxo) fluxo.titulo = e.titulo; break;
-    case 'avaliacao': if (fluxo) { fluxo.pontos = e.pontos; fluxo.vagos = e.vagos; } break;
-    case 'cenarios': if (fluxo) { fluxo.cenarios = e.total; fluxo.origem = e.origem; } break;
-    case 'casos': if (fluxo) { fluxo.casosNovos = e.novos; fluxo.casosReuso = e.reaproveitados; } break;
+    case 'story': if (f) f.titulo = e.titulo; break;
+    case 'avaliacao': if (f) { f.pontos = e.pontos; f.vagos = e.vagos; } break;
+    case 'cenarios': if (f) { f.cenarios = e.total; f.origem = e.origem; } break;
+    case 'casos': if (f) { f.casosNovos = e.novos; f.casosReuso = e.reaproveitados; } break;
     case 'build':
-      if (fluxo) {
+      if (f) {
         // com camadas (api, web, app) chega um build por camada: o placar soma e o quadro lista as camadas
-        const antes = e.camada && fluxo.build?.camadas ? fluxo.build : null;
-        fluxo.build = antes
+        const antes = e.camada && f.build?.camadas ? f.build : null;
+        f.build = antes
           ? { ...antes, pass: antes.pass + e.pass, fail: antes.fail + e.fail, camadas: [...antes.camadas, e.camada], resultado: e.fail > 0 ? 'UNSTABLE' : antes.resultado }
           : { job: e.job, numero: e.numero, resultado: e.resultado, pass: e.pass, fail: e.fail, camadas: e.camada ? [e.camada] : null };
       }
       marcar(e.agente || 'Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 8000);
       break;
     case 'fluxo_fim':
-      if (fluxo) { fecharEtapa(fluxo, ts); fluxo.fim = true; fluxo.totais = e.totais; fluxo.etapa = e.bloqueado ? fluxo.etapa : 5; fluxo.ativo = null; fluxo.bloqueado = !!e.bloqueado; }
+      if (f) { fecharEtapa(f, ts); f.fim = true; f.totais = e.totais; f.etapa = e.bloqueado ? f.etapa : 5; f.ativo = null; f.bloqueado = !!e.bloqueado; }
       if (!replay) {
-        historico.unshift({ story: e.story, titulo: e.titulo || fluxo?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? fluxo?.pontos, build: e.build, bloqueado: !!e.bloqueado, motivo: e.motivo || null, triagem: e.triagem || fluxo?.triagem || null, ts, gargalo: gargalo(fluxo), ref: e });
+        historico.unshift({ story: e.story, titulo: e.titulo || f?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? f?.pontos, build: e.build, bloqueado: !!e.bloqueado, motivo: e.motivo || null, triagem: e.triagem || f?.triagem || null, ts, gargalo: gargalo(f), ref: e });
         historico.splice(30);
       }
-      for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;
+      if (!algumaRodando(e.story)) for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;
       marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) ? 'erro' : 'ok', t, 9000);
       break;
     case 'erro':
       marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);
-      incidente = { agente: estado[e.agente] ? e.agente : 'Zeus', etapa: e.etapa || null, msg: e.msg || 'Erro', ts, story: fluxo && !fluxo.fim ? fluxo.story : (e.story || null), oculto: false, acao: e.acao || '', categoria: e.acao ? 'orientação' : '' };
-      if (fluxo && !fluxo.fim) {
-        fecharEtapa(fluxo, ts);
-        fluxo.fim = true;
-        fluxo.erro = true;
+      abrirIncidente({ agente: estado[e.agente] ? e.agente : 'Zeus', etapa: e.etapa || null, msg: e.msg || 'Erro', ts, story: e.story || (f && !f.fim ? f.story : null), categoria: e.categoria || '', job: e.job || f?.job || null, acao: e.acao || '', orientacao: e.acao ? 'orientação' : '' });
+      if (f && !f.fim) {
+        fecharEtapa(f, ts);
+        f.fim = true;
+        f.erro = true;
         if (!replay) {
-          historico.unshift({ story: fluxo.story, titulo: fluxo.titulo || '', totais: {}, pontos: fluxo.pontos, build: '', erro: true, etapaErro: e.etapa || fluxo.etapa, ts, gargalo: gargalo(fluxo), ref: e });
+          historico.unshift({ story: f.story, titulo: f.titulo || '', totais: {}, pontos: f.pontos, build: '', erro: true, etapaErro: e.etapa || f.etapa, ts, gargalo: gargalo(f), ref: e });
           historico.splice(30);
         }
       }
       break;
     case 'triagem':
-      if (fluxo) fluxo.triagem = e.contagem || {};
+      if (f) f.triagem = e.contagem || {};
       break;
     case 'revisao':
-      if (fluxo && !fluxo.fim) fluxo.revisao = e.aprovado ? 'ok' : 'bloqueada';
+      if (f && !f.fim) f.revisao = e.aprovado ? 'ok' : 'bloqueada';
       marcar('Têmis', e.aprovado ? 'ok' : 'erro', t, 6000);
       break;
     case 'aguardando_aprovacao':
-      if (fluxo && !fluxo.fim) fluxo.aguardando = true;
+      if (f && !f.fim) f.aguardando = true;
       marcar('Têmis', 'trabalhando', t);
       break;
     case 'aprovacao':
-      if (fluxo && fluxo.story === e.story) { fluxo.aguardando = false; fluxo.aprovado = e.por || true; }
+      if (f && f.story === e.story) { f.aguardando = false; f.aprovado = e.por || true; }
       for (const h of historico) if (h.story === e.story && h.motivo === 'aprovacao') h.aprovadoPor = e.por || '';
       marcar('Têmis', 'ok', t, 5000);
       break;
@@ -309,11 +363,11 @@ function aplicar(e, recente) {
       break;
     case 'prazo':
     case 'lenta':
-      if (fluxo && !fluxo.fim && e.etapa) { fluxo.prazos ||= {}; fluxo.prazos[e.etapa] = e.tipo; }
+      if (f && !f.fim && e.etapa) { f.prazos ||= {}; f.prazos[e.etapa] = e.tipo; }
       marcar('Têmis', 'trabalhando', t);
       break;
     case 'escalada':
-      if (incidente) { incidente.acao = e.acao; incidente.categoria = e.categoria; }
+      { const alvo = incidentes.filter(i => !e.story || i.story === e.story).at(-1); if (alvo) { alvo.acao = e.acao; alvo.orientacao = e.categoria; } }
       marcar('Têmis', 'erro', t, 9000);
       break;
     case 'monitor_inicio':
@@ -327,9 +381,13 @@ function aplicar(e, recente) {
       marcar('Argos', e.nivel === 'erro' ? 'erro' : 'trabalhando', t, e.nivel === 'erro' ? 6000 : 0);
       break;
     case 'log':
-      if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!fluxo || fluxo.fim || e.agente === fluxo.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
+      if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!f || f.fim || e.agente === f.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
+      break;
+    case 'incidente_resolvido':
+      marcar('Têmis', 'ok', t, 6000);
       break;
   }
+  for (const i of e._resolveu || []) { feed.unshift({ ts, agente: 'Têmis', msg: `Incidente ${i.story ? `da ${i.story} ` : ''}(etapa ${i.etapa || '?'}) resolvido: ${i.via}`, erro: false }); feed.splice(80); }
   if (e.tipo === 'triagem') {
     const rot = { nova: 'nova', recorrente: 'recorrente', conhecida: 'conhecida', instavel: 'instável' };
     feed.unshift({ ts, agente: e.agente || 'Mnemósine', msg: `Triagem: ${(e.itens || []).map(i => `${i.chave || i.nome} ${rot[i.tipo] || i.tipo}${i.camada ? ` no ${i.camada}` : ''}${i.bug ? ` (${i.bug})` : i.provavel ? ` (possível ${i.provavel})` : ''}`).join(' · ')}`, erro: (e.contagem?.nova || 0) > 0 });
@@ -360,7 +418,7 @@ function aplicar(e, recente) {
 function envelhecer() {
   const t = agora();
   for (const [n, s] of Object.entries(estado)) {
-    const emEtapa = fluxo && !fluxo.fim && (fluxo.ativo === n || n === 'Zeus');
+    const emEtapa = rodando().some(o => o.ativo === n || n === 'Zeus');
     if (s.situacao === 'trabalhando' && !emEtapa && t - s.ultimo > 8000) s.situacao = 'ocioso';
     if ((s.situacao === 'ok' || s.situacao === 'erro') && s.badgeAte && t > s.badgeAte) { s.situacao = 'ocioso'; s.badgeAte = 0; }
   }
@@ -368,7 +426,7 @@ function envelhecer() {
 const dormindo = (nome) => {
   if (nome === 'Argos') return false; // o gigante de cem olhos nunca dorme
   const s = estado[nome], a = atores[nome];
-  return a.pose === 'sentado' && s.situacao === 'ocioso' && (!fluxo || fluxo.fim) && agora() - s.ultimo > 20000;
+  return a.pose === 'sentado' && s.situacao === 'ocioso' && !algumaRodando() && agora() - s.ultimo > 20000;
 };
 
 // ================================================================== placar, feed e histórico (HTML)
@@ -457,18 +515,22 @@ function atualizarPainel() {
   }
 }
 
+const aberto = ts => { const m = Math.max(0, Math.round((agora() - ts) / 60000)); return m < 1 ? 'agora há pouco' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
 function atualizarIncidente() {
   const card = $('incidente');
-  if (!incidente || incidente.oculto) { card.hidden = true; return; }
+  const visivel = incidentes.filter(i => !i.oculto).at(-1);
+  if (!visivel) { card.hidden = true; return; }
   card.hidden = false;
-  texto($('incidente-onde'), `${incidente.story ? incidente.story + ' · ' : ''}${incidente.etapa ? `Etapa ${incidente.etapa}/5 · ` : ''}${incidente.agente}`);
-  texto($('incidente-msg'), incidente.msg.replace(/^Etapa \d+\/5 · /, ''));
-  texto($('incidente-quando'), `às ${hora(incidente.ts)} · o fluxo parou aqui`);
+  const outros = incidentes.length - 1;
+  texto($('incidente-onde'), `${visivel.story ? visivel.story + ' · ' : ''}${visivel.etapa ? `Etapa ${visivel.etapa}/5 · ` : ''}${visivel.agente}${outros ? ` · +${outros} aberto(s)` : ''}`);
+  texto($('incidente-msg'), visivel.msg.replace(/^Etapa \d+\/5 · /, ''));
+  texto($('incidente-quando'), `aberto ${aberto(visivel.ts)} (às ${hora(visivel.ts)}) · fecha quando ${visivel.ambiente ? `qualquer story passar da etapa ${visivel.etapa || 1}` : `a ${visivel.story} passar da etapa ${visivel.etapa || 1}`} ou com npm run temis -- resolver ${visivel.story || ''}`.trim());
   const acao = $('incidente-acao');
-  acao.hidden = !incidente.acao;
-  if (incidente.acao) texto(acao, `Têmis (${incidente.categoria}): ${incidente.acao}`);
+  acao.hidden = !visivel.acao;
+  if (visivel.acao) texto(acao, `Têmis (${visivel.orientacao || visivel.categoria}): ${visivel.acao}`);
 }
-$('incidente-fechar').addEventListener('click', () => { if (incidente) incidente.oculto = true; atualizarIncidente(); });
+// Fechar só esconde o cartão: o incidente continua aberto (sala em uso) até a resolução
+$('incidente-fechar').addEventListener('click', () => { const v = incidentes.filter(i => !i.oculto).at(-1); if (v) v.oculto = true; atualizarIncidente(); });
 
 // legenda do modo TV: o que está acontecendo agora, em uma linha
 function atualizarLegendaTV() {
@@ -476,7 +538,7 @@ function atualizarLegendaTV() {
   const el = $('legenda-tv');
   const f = fluxo || {};
   let frase = 'Aguardando a próxima story';
-  if (incidente && !incidente.oculto) frase = `Incidente · ${incidente.agente}${incidente.etapa ? ` na etapa ${incidente.etapa}/5` : ''}: ${incidente.msg.replace(/^Etapa \d+\/5 · /, '')}`;
+  if (incidente) frase = `Incidente aberto ${aberto(incidente.ts)} · ${incidente.story ? `${incidente.story} · ` : ''}${incidente.agente}${incidente.etapa ? ` na etapa ${incidente.etapa}/5` : ''}: ${incidente.msg.replace(/^Etapa \d+\/5 · /, '')}`;
   else if (f.story && !f.fim) frase = `${f.story} · ${{ 1: '1/5 Hermes busca a story no Jira', 2: '2/5 Atena avalia os critérios e gera os cenários', 3: '3/5 Hermes cadastra os casos no Zephyr', 4: '4/5 Hefesto roda os testes no Jenkins', 5: '5/5 Hermes grava os resultados no ciclo' }[f.etapa] || 'Zeus recebe a story'}`;
   else if (f.story && f.fim) {
     const gg = gargalo(f);
@@ -484,7 +546,7 @@ function atualizarLegendaTV() {
   }
   if (replay) frase = `Replay · ${frase}`;
   texto(el, frase);
-  el.className = incidente && !incidente.oculto ? 'erro' : '';
+  el.className = incidente ? 'erro' : '';
 }
 
 // ================================================================== planta do coworking (unidades de arte: 640 x 400)
@@ -815,7 +877,7 @@ function lancar(de, para, item, ms = 700) {
       .then(() => { portaAte[para.piso] = performance.now() + 900 / vel; focar(para.piso); return dormir(200 / vel); })
       .then(() => lancar(porta(para.piso), para, item, ms * 0.8));
   }
-  return new Promise(res => voos.push({ item, piso: de.piso, x0: de.x, y0: de.y, x1: para.x, y1: para.y, t0: performance.now(), dur: ms / vel, fim: res }));
+  return new Promise(res => voos.push({ item, story: storyDaCena, piso: de.piso, x0: de.x, y0: de.y, x1: para.x, y1: para.y, t0: performance.now(), dur: ms / vel, fim: res }));
 }
 function falar(nome, frase, tipo = 'fala', ms = 1600) {
   const a = atores[nome];
@@ -854,7 +916,7 @@ function roteiro() {
         await lancar(maos(atores[de]), maos(atores[m]), item, 380);
       }
       if (!ok()) return;
-      atores[m].carregando = item;
+      atores[m].carregando = item; atores[m].etiqueta = storyDaCena;
       if (para === m) return;
       await andar(m, `visita:${para}`);
       if (!ok()) return;
@@ -998,10 +1060,12 @@ async function cena(e, r) {
       const motivo = (e.msg || 'Erro').replace(/^Etapa \d+\/5 · [^:]+: /, '');
       await r.falar(quem, motivo, 'erro', 2200);
       if (M) await r.levar(quem, M, 'relatorio', { pede: 'Leva pra sala de incidente!', tipoPede: 'erro' });
-      const reuniao = [quem !== M ? r.andar(quem, 'incidente1') : null];
-      if (quem !== 'Zeus' && 'Zeus' !== M) reuniao.push(r.andar('Zeus', 'incidente2'));
+      // com outra story rodando, o time segue nas mesas (a outra precisa deles) e só o relato vai para a sala
+      const reunir = !algumaRodando(e.story);
+      const reuniao = [reunir && quem !== M ? r.andar(quem, 'incidente1') : null];
+      if (reunir && quem !== 'Zeus' && 'Zeus' !== M) reuniao.push(r.andar('Zeus', 'incidente2'));
       const memoria = tem('Mnemósine') && quem !== 'Mnemósine';
-      if (memoria) reuniao.push(r.andar('Mnemósine', 'incidente4'));
+      if (reunir && memoria) reuniao.push(r.andar('Mnemósine', 'incidente4'));
       if (M) reuniao.push(r.andar(M, 'incidente3'));
       await Promise.all(reuniao);
       if (M) { r.pegar(M, null); await r.lancarPara(M, { ...ESTACOES.incidente2.visita, piso: 0 }, 'relatorio', 450); }
@@ -1109,8 +1173,20 @@ async function cena(e, r) {
 const fila = [];
 let processando = false;
 let ambienteAtivo = false;
+let storyDaCena = null; // etiqueta do que o mensageiro leva quando há várias stories
+async function cenaResolvida(r, lista) {
+  for (const i of lista.slice(0, 3)) await r.falar('Zeus', `Incidente ${i.story ? `da ${i.story} ` : ''}resolvido ✓`, 'ok', 1600);
+  if (lista[0]) await r.falar('Têmis', curto(lista[0].via, 40), 'fala', 1300);
+  if (incidentes.length) return; // ainda há incidente aberto: a sala continua em uso
+  const na = ORDEM.filter(n => atores[n].local.startsWith('incidente'));
+  r.comemorar(na, 1400);
+  await r.esperar(900);
+  await Promise.all(na.map(n => r.andar(n, `mesa:${n}`)));
+}
 async function rodarCena(e) {
   const r = roteiro();
+  storyDaCena = e.story || null;
+  if (e._resolveu?.length) await cenaResolvida(r, e._resolveu).catch(err => console.warn('resolvida', err));
   let timer;
   await Promise.race([
     cena(e, r).catch(err => console.warn('cena', err)),
@@ -1172,8 +1248,8 @@ function livres(piso) {
 function voltarParaMesa(nomes) { for (const n of nomes) if (atores[n] && atores[n].local !== `mesa:${n}`) andar(n, `mesa:${n}`); }
 setInterval(() => {
   if (pular || processando || fila.length || ambienteAtivo || replay) return;
-  if (fluxo && !fluxo.fim) return;
-  if (incidente && !incidente.oculto) return; // depois de uma falha, ninguém sai para o café
+  if (algumaRodando()) return;
+  if (incidente) return; // com incidente aberto, ninguém sai para o café
   if (agora() < proximaVida) return;
   proximaVida = agora() + 8000 + Math.random() * 10000;
   vidaNoEscritorio(sorteio(['cafe', 'cafe', 'cafe', 'visita', 'agua', 'quadro']));
@@ -1327,7 +1403,8 @@ function quadroZeus(t) {
   naParede('fundo', 146, () => {
     rr(0, 10, 162, 78, 5, '#FFFFFF', '#CFC7E3', 1.5);
     escrever(f.story ? `FLUXO · ${f.story}` : 'QUADRO DO ZEUS', 8, 20, '#5B4BB7', 8.5, 700, 'left');
-    if (f.titulo) escrever(curto(f.titulo, 34), 8, 30, '#6A5F80', 7, 500, 'left');
+    const temOutras = Object.values(fluxos).some(o => o !== f && (!o.fim || incidentes.some(i => i.story === o.story)));
+    if (f.titulo) escrever(curto(f.titulo, temOutras ? 26 : 34), 8, 30, '#6A5F80', 7, 500, 'left');
     const gg = gargalo(f);
     for (let i = 0; i < 5; i++) {
       const bx = 8 + i * 30.5, by = 38;
@@ -1349,6 +1426,17 @@ function quadroZeus(t) {
     escrever(status, 8, 72, f.erro ? '#E5484D' : f.aguardando ? '#B7791F' : '#2A2433', 8, 700, 'left');
     const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null, gg ? `gargalo ${gg.nome} ${gg.pct}%` : null].filter(Boolean).join(' · ');
     if (resumo) escrever(curto(resumo, 40), 8, 81, '#6A5F80', 6.5, 500, 'left');
+    // várias stories (ADR 0024): a cor da story em foco e, no canto do cartão, uma ficha para cada outra em andamento
+    const outras = Object.values(fluxos).filter(o => o !== f && (!o.fim || incidentes.some(i => i.story === o.story)));
+    if (outras.length && f.cor) rr(0, 10, 4, 78, 2, f.cor);
+    outras.slice(0, 2).forEach((o, k) => {
+      const x = 126 - k * 33, y = 13, erro = incidentes.some(i => i.story === o.story);
+      rr(x, y, 31, 13, 3.5, erro ? '#FDECEC' : '#F6F4FA', erro ? '#E5484D' : o.cor, 1.1);
+      rr(x, y, 3, 13, 1.5, o.cor);
+      escrever(curto(o.story, 9), x + 17, y + 4.6, '#2A2433', 5, 700);
+      escrever(erro ? 'incidente' : `${o.etapa || 0}/5 ${NOMES_ETAPA[(o.etapa || 1) - 1] || ''}`, x + 17, y + 9.8, erro ? '#E5484D' : '#6A5F80', 4.4, 600);
+    });
+    if (outras.length > 2) escrever(`+${outras.length - 2} story(s)`, 157, 30, '#6A5F80', 5.5, 700, 'right');
   });
 }
 function relogio(u) {
@@ -1442,7 +1530,7 @@ function chao(piso, t) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(camadaPiso, 0, 0); g.setTransform(S, 0, 0, S, 0, 0);
   // sala de incidente: piso próprio, avermelhado quando em uso
   if (piso === 0) {
-    const ativo = incidente && !incidente.oculto;
+    const ativo = !!incidente; // em uso até a resolução, mesmo com o cartão fechado
     const pulso = ativo ? 0.22 + 0.12 * Math.sin(t / 260) : 0;
     poli(retPiso(SALA.x0, SALA.y0, SALA.x1, SALA.y1), ativo ? `rgba(229,72,77,${pulso.toFixed(3)})` : 'rgba(40,60,75,.55)');
     poli(retPiso(SALA.x0, SALA.y0, SALA.x1, SALA.y1), null, ativo ? '#FF6B6B' : 'rgba(150,190,220,.35)', 1.2);
@@ -1462,7 +1550,7 @@ function salaFundo(t) { // paredes de trás da sala (antes de quem está dentro)
   const h = 58, { x0, y0, x1, y1 } = SALA;
   vidro([P(x0, y0, 0), P(584, y0, 0), P(584, y0, h), P(x0, y0, h)]);
   vidro([P(584, y0, h - 12), P(x1, y0, h - 12), P(x1, y0, h), P(584, y0, h)]); // porta do lado do Jenkins
-  const ativo = incidente && !incidente.oculto;
+  const ativo = !!incidente; // em uso até a resolução, mesmo com o cartão fechado
   // placa da sala
   const [px0, py0] = P(x0 + 40, y0, h + 14);
   rr(px0 - 2, py0 - 9, 92, 16, 8, ativo ? '#E5484D' : '#2F9E6B');
@@ -1520,7 +1608,7 @@ function arquivoZephyr(t) {
   g.restore();
 }
 function rackJenkins(t) {
-  const rodando = naEstacao('jenkins', 'trabalhando') || (fluxo && !fluxo.fim && fluxo.etapa === 4);
+  const rodando = naEstacao('jenkins', 'trabalhando') || Object.values(fluxos).some(o => !o.fim && o.etapa === 4);
   caixa(592, 172, 624, 202, 70, ['#3A3F4A', '#2B2F38', '#22252D']);
   const [x, y] = P(592, 202, 70);
   g.save(); g.transform(1, 0.5, 0, 1, x, y);
@@ -1719,7 +1807,7 @@ function objetoDaMesa(extra, x, y, t) {
     case 'mnemosine': rr(cx - 7, cy - 8, 14, 9, 1, '#8E6B4E'); ['#FFF7E0', '#F6D7E4', '#D6E9F8'].forEach((c, k) => rr(cx - 5 + k * 4, cy - 11 + (k % 2), 3, 5, 0.5, c)); break;
     case 'iris': g.fillStyle = '#CFE8F8'; g.beginPath(); g.moveTo(cx - 4, cy); g.lineTo(cx + 4, cy); g.lineTo(cx, cy - 9); g.fill(); ['#E4572E', '#F2C14E', '#2F9E6B', '#3FA7D6'].forEach((c, k) => { g.fillStyle = c; g.fillRect(cx + 4, cy - 6 + k * 1.6, 7, 1.2); }); break;
     case 'temis': {
-      const pende = (incidente && !incidente.oculto) || fluxo?.revisao === 'bloqueada' ? 2 : 0;
+      const pende = incidente || fluxo?.revisao === 'bloqueada' ? 2 : 0;
       rr(cx - 0.8, cy - 12, 1.6, 12, 0.5, '#B8901F'); rr(cx - 7, cy - 12 + pende, 6, 1.2, 0.5, '#E9C95C'); rr(cx + 1, cy - 12 - pende, 6, 1.2, 0.5, '#E9C95C');
       rr(cx - 7, cy - 10 + pende, 5, 2, 1, '#E9C95C'); rr(cx + 2, cy - 10 - pende, 5, 2, 1, '#E9C95C'); break;
     }
@@ -1894,7 +1982,7 @@ function desenharAtor(a, t) {
   const camisa = erro && Math.floor(t / 300) % 2 ? '#E5484D' : dados.cor;
   const pele = dados.pele || PELE_PADRAO, calca = dados.calca || '#3A3F55';
   // de costas, o que ele carrega fica na frente do corpo dele, escondido: desenha antes
-  if (a.carregando && costas) item(a.carregando, x, y + (base0(sentado) - 14 - balanco) * FS - pulo);
+  if (a.carregando && costas) item(a.carregando, x, y + (base0(sentado) - 14 - balanco) * FS - pulo, a.etiqueta);
   g.save();
   g.translate(x, y); g.scale(FS, FS);
   // sombra macia no chão
@@ -1959,13 +2047,21 @@ function desenharAtor(a, t) {
   if (erro && !costas) { g.fillStyle = '#7CC4F5'; g.beginPath(); g.moveTo(12, -6); g.quadraticCurveTo(16, -1, 12, 1); g.quadraticCurveTo(9, -1, 12, -6); g.fill(); }
   g.restore();
   g.restore();
-  if (a.carregando && !costas) item(a.carregando, x, y + (base - 12 - balanco) * FS - pulo);
+  if (a.carregando && !costas) item(a.carregando, x, y + (base - 12 - balanco) * FS - pulo, a.etiqueta);
   a.topoTela = y - (sentado ? 58 : 70) * FS - pulo;
   a.xTela = x;
 }
 
 // ---------- itens que passam de mão em mão
-function item(tipo, x, y) {
+// com mais de uma story no escritório, cada papel leva a etiqueta (e a cor) da sua story
+function etiquetaDaStory(story, x, y) {
+  if (!story || Object.keys(fluxos).filter(k => !fluxos[k].fim || k === story).length < 2) return;
+  const w = larguraTexto(story, 6) + 8;
+  rr(x - w / 2, y, w, 9, 4.5, fluxos[story]?.cor || corDaStory(story));
+  escrever(story, x, y + 4.8, '#FFFFFF', 6, 700);
+}
+function item(tipo, x, y, story = null) {
+  etiquetaDaStory(story, x, y + 8);
   switch (tipo) {
     case 'bilhete': rr(x - 5, y - 4, 10, 8, 1.5, '#FFFFFF', '#C9C2D8'); break;
     case 'envelope': rr(x - 7, y - 5, 14, 10, 1.5, '#FFFFFF', '#C9C2D8'); g.strokeStyle = '#C9C2D8'; g.beginPath(); g.moveTo(x - 7, y - 5); g.lineTo(x, y + 1); g.lineTo(x + 7, y - 5); g.stroke(); circ(x, y + 1, 1.6, '#E5484D'); break;
@@ -2114,7 +2210,7 @@ function quadro(t) {
     const u = Math.min(1, (t - v.t0) / v.dur), p = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     const arco = Math.min(26, 8 + Math.hypot(v.x1 - v.x0, v.y1 - v.y0) * 0.25);
     const [x, y] = P(v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p, 28 + Math.sin(Math.PI * p) * arco);
-    item(v.item, x, y);
+    item(v.item, x, y, v.story);
   }
   vinheta();
   for (const a of visiveis.sort((a, b) => (a.x + a.y) - (b.x + b.y))) if (!bolha(a, t)) icone(a, t);
@@ -2156,7 +2252,7 @@ const dormirReal = ms => new Promise(r => setTimeout(r, ms));
 
 function limparVisao() {
   geracao++; fila.length = 0; casaTodos();
-  fluxo = null; incidente = null; feed.length = 0;
+  fluxo = null; incidente = null; incidentes.length = 0; for (const k of Object.keys(fluxos)) delete fluxos[k]; feed.length = 0;
   for (const n of ORDEM) { estado[n].situacao = 'ocioso'; estado[n].badgeAte = 0; estado[n].ultimo = agora(); }
   assinaturaListas = '';
 }
@@ -2165,7 +2261,8 @@ function iniciarReplay(ref) {
   if (fim < 0) return;
   let ini = fim;
   while (ini > 0 && !(todos[ini].tipo === 'fluxo_inicio' && todos[ini].story === (ref.story || fluxoDoErro(fim)))) ini--;
-  const eventos = todos.slice(ini, fim + 1);
+  const alvo = ref.story || fluxoDoErro(fim);
+  const eventos = todos.slice(ini, fim + 1).filter(e => !e.story || e.story === alvo); // com várias stories, só a dela
   limparVisao();
   replay = { eventos, i: 0, pausado: false, vel: 1, story: eventos[0]?.story || ref.story };
   $('replay').hidden = false;

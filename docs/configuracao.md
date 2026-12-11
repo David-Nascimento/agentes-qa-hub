@@ -51,6 +51,7 @@ Para outro ambiente (ex.: a empresa), crie `.env.<nome>` só com o que muda e ro
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
 | `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
+| `ZEUS_PARALELO` | `1` | Em `npm run zeus -- A B C`, quantas stories rodam ao mesmo tempo (até 8). `1` = uma depois da outra ([guia](guias/varias-stories.md)) |
 
 ## Executor (onde o Hefesto roda os testes)
 

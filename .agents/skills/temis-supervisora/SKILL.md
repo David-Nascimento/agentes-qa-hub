@@ -26,3 +26,7 @@ A Têmis não faz o trabalho dos outros agentes: ela confere prazos, decide quan
 - Não edite `revisao-temis.json` nem `aprovacao-temis.json` para destravar um fluxo.
 - Não leia nem mostre o `.env` nem os `.env.<ambiente>`. Erro de `acesso` se resolve renovando o token no `.env`, pelo próprio usuário.
 - Para mudar prazos e regras, indique as variáveis `TEMIS_*` (docs/configuracao.md), sem editá-las você mesmo.
+
+## Incidente aberto até a resolução
+
+No painel, a sala de incidente fica em uso até o problema ser resolvido: outra story passar da etapa que falhou (erro de ambiente), a própria story passar (erro de dados), o Argos ver o job voltar a passar, ou o usuário rodar `npm run temis -- resolver <STORY> <nota>`. Esse comando é do usuário: só sugira, nunca rode por conta própria para "limpar" o painel, porque ele declara que o problema foi resolvido.

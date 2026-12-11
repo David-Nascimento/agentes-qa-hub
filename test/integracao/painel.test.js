@@ -162,6 +162,7 @@ test('mensageiro (ADR 0023): no fluxo só o Hermes anda; café e sala de inciden
   }
   const erro = casos.find(c => c[0] === 'erro')[1];
   for (const k of ["r.andar(quem, 'incidente1')", "r.andar('Zeus', 'incidente2')", "r.andar('Mnemósine', 'incidente4')", "r.andar(M, 'incidente3')"]) assert.ok(erro.includes(k), k);
+  assert.ok(erro.includes('const reunir = !algumaRodando(e.story);'), 'com outra story rodando, o time fica nas mesas');
   assert.ok(casos.find(c => c[0] === 'escalada')[1].includes("r.andar('Têmis', 'incidente3')"));
   assert.match(html, /const MENSAGEIRO = \(\) => \(atores\.Hermes \? 'Hermes' : null\);/);
   // levar: busca na mesa de quem entrega e leva até a mesa de quem recebe; sem Hermes o papel voa
@@ -174,7 +175,7 @@ test('mensageiro (ADR 0023): no fluxo só o Hermes anda; café e sala de inciden
   assert.match(vida, /r\.andar\(a, `pausa:\$\{p\}`\)/);
   assert.match(vida, /r\.andar\(b, `pausa2:\$\{p\}`\)/);
   assert.deepEqual([...new Set([...vida.matchAll(/r\.andar\(([^,]+), '?`?([a-z]+)/g)].filter(m => !['m', 'n'].includes(m[1].trim())).map(m => m[2]))], ['pausa']);
-  assert.match(html, /if \(incidente && !incidente\.oculto\) return; \/\/ depois de uma falha, ninguém sai para o café/);
+  assert.match(html, /if \(incidente\) return; \/\/ com incidente aberto, ninguém sai para o café/);
   assert.match(html, /voltarParaMesa\(vidaAtores\.filter\(n => n !== MENSAGEIRO\(\)\)\)/);
   assert.doesNotMatch(html, /async function torcida\(\)/);
   for (const pose of ['cafezinho', 'alongando', 'celular', 'digitando', 'dormindo']) assert.match(html, new RegExp(`case '${pose}'`));

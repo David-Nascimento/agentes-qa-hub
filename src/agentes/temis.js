@@ -150,6 +150,12 @@ export function faltasDaCamada(cfg, camada, existe = () => true) {
   return faltasDoExecutor({ ...cfg, jenkins: { ...cfg.jenkins, job: camada.jenkinsJob } }, camada, camada.jenkinsJob, existe, p);
 }
 
+// ------------------------------------------------------------------ jobs em uso (ADR 0024)
+// Com várias stories no mesmo processo, duas podem usar o mesmo job do Jenkins: a segunda espera na fila.
+// Enquanto outra story ocupa o job, o prazo da etapa 4 é renovado em vez de virar alerta de atraso.
+const JOBS_EM_USO = new Map(); // job → Set(story)
+export const outrasNoJob = (mapa, jobs, story) => [...new Set(jobs.flatMap(j => [...(mapa.get(j) || [])]).filter(s => s !== story))];
+
 // ------------------------------------------------------------------ prazos (puro)
 export function mediana(nums) {
   const v = nums.filter(Number.isFinite).sort((a, b) => a - b);
@@ -214,15 +220,31 @@ export function criarTemis(cfg, story, { agora = () => Date.now(), saida = 'said
     iniciarEtapa(n, agente) {
       fechar();
       const prazo = regras.prazos?.[n];
-      aberta = { n, agente, inicio: agora(), timer: null };
-      if (prazo) {
+      aberta = { n, agente, inicio: agora(), timer: null, jobs: [] };
+      const vigiar = (renovacoes = 0) => {
         aberta.timer = setTimeout(() => {
+          const outras = outrasNoJob(JOBS_EM_USO, aberta?.jobs || [], story);
+          if (outras.length && renovacoes < 5) {
+            const msg = `Etapa ${n}/5: o job ${aberta.jobs.join(', ')} está ocupado por ${outras.join(', ')}; espera na fila não é atraso, o prazo conta de novo`;
+            log(msg);
+            emitir(cfg, { agente: 'Têmis', tipo: 'log', story, etapa: n, msg });
+            return vigiar(renovacoes + 1);
+          }
           const msg = `Etapa ${n}/5 (${NOMES_ETAPA[n]}) passou do prazo de ${formatarSegundos(prazo)}: ${agente} ainda trabalhando`;
           log(msg);
           emitir(cfg, { agente: 'Têmis', tipo: 'prazo', story, etapa: n, alvo: agente, prazo, msg });
         }, prazo * 1000);
         aberta.timer.unref?.();
-      }
+      };
+      if (prazo) vigiar();
+    },
+    // o Hefesto avisa qual job está usando; devolve a função que libera o job
+    usarJob(job) {
+      if (!job) return () => {};
+      if (!JOBS_EM_USO.has(job)) JOBS_EM_USO.set(job, new Set());
+      JOBS_EM_USO.get(job).add(story);
+      if (aberta && !aberta.jobs.includes(job)) aberta.jobs.push(job);
+      return () => { JOBS_EM_USO.get(job)?.delete(story); if (!JOBS_EM_USO.get(job)?.size) JOBS_EM_USO.delete(job); };
     },
     encerrar(ok = true) { fechar(ok); },
 
@@ -292,6 +314,16 @@ export async function aprovar(story, { saida = 'saida', por = quemSou(), agora =
   return registro;
 }
 
+// npm run temis -- resolver STORY: a pessoa encerra o incidente que ficou aberto no painel (ADR 0024).
+// Só registra: não fala com Jira nem Jenkins. O evento fecha a sala de incidente no painel.
+export async function resolverIncidente(story, { saida = 'saida', por = quemSou(), nota = '', agora = () => Date.now() } = {}) {
+  const registro = { story: story || null, por, nota, em: new Date(agora()).toISOString() };
+  const pasta = join(saida, 'temis');
+  await mkdir(pasta, { recursive: true });
+  await writeFile(join(pasta, 'resolvidos.jsonl'), JSON.stringify(registro) + '\n', { flag: 'a' });
+  return registro;
+}
+
 function quemSou() {
   try {
     return userInfo().username || 'qa';
@@ -307,29 +339,34 @@ export const diaLocal = (ts, offsetMin = new Date().getTimezoneOffset()) => new 
 export function relatorioDoDia(eventos, dia, { offsetMin } = {}) {
   const doDia = eventos.filter(e => e.ts && diaLocal(e.ts, offsetMin) === dia);
   const stories = new Map();
-  let atual = null;
+  // várias stories podem rodar ao mesmo tempo (ADR 0024): o tempo de cada etapa é contado por story
   const tempos = {};
-  let inicioEtapa = null;
-  const fecharEtapa = ts => {
-    if (inicioEtapa) {
-      (tempos[inicioEtapa.n] ||= []).push((Date.parse(ts) - Date.parse(inicioEtapa.ts)) / 1000);
-      inicioEtapa = null;
+  const abertas = new Map(); // story → { n, ts }
+  const fecharEtapa = (ts, story) => {
+    const ini = abertas.get(story);
+    if (ini) {
+      (tempos[ini.n] ||= []).push((Date.parse(ts) - Date.parse(ini.ts)) / 1000);
+      abertas.delete(story);
     }
   };
+  const resolvidos = [];
   const cont = { tentativas: 0, prazos: 0, lentas: 0, escaladas: {}, bloqueiosTemis: 0, aguardando: 0 };
-  for (const e of doDia) {
-    if (e.tipo === 'fluxo_inicio') { atual = e.story; stories.set(e.story, { story: e.story, status: 'em andamento' }); }
-    else if (e.tipo === 'etapa') { fecharEtapa(e.ts); inicioEtapa = { n: e.etapa, ts: e.ts }; }
+  let ultima = null; // eventos antigos, sem story: valem para a última story iniciada
+  for (const e0 of doDia) {
+    const e = e0.story || !ultima ? e0 : { ...e0, story: ultima };
+    if (e.tipo === 'fluxo_inicio') { ultima = e.story; stories.set(e.story, { story: e.story, status: 'em andamento' }); }
+    else if (e.tipo === 'etapa') { fecharEtapa(e.ts, e.story); abertas.set(e.story, { n: e.etapa, ts: e.ts }); }
     else if (e.tipo === 'fluxo_fim') {
-      fecharEtapa(e.ts);
+      fecharEtapa(e.ts, e.story);
       const s = stories.get(e.story) || { story: e.story };
       const t = e.totais || {};
       s.status = e.bloqueado ? (s.status === 'aguardando aprovação' ? s.status : 'bloqueada') : t.fail ? `${t.pass ?? 0} ok · ${t.fail} falha` : `${t.pass ?? 0} ok`;
       stories.set(e.story, s);
     } else if (e.tipo === 'erro') {
-      fecharEtapa(e.ts);
-      if (atual && stories.has(atual)) stories.get(atual).status = `erro na etapa ${e.etapa || '?'}`;
-    } else if (e.tipo === 'tentativa') cont.tentativas++;
+      fecharEtapa(e.ts, e.story);
+      if (stories.has(e.story)) stories.get(e.story).status = `erro na etapa ${e.etapa || '?'}`;
+    } else if (e.tipo === 'incidente_resolvido') resolvidos.push(e);
+    else if (e.tipo === 'tentativa') cont.tentativas++;
     else if (e.tipo === 'prazo') cont.prazos++;
     else if (e.tipo === 'lenta') cont.lentas++;
     else if (e.tipo === 'escalada') cont.escaladas[e.categoria] = (cont.escaladas[e.categoria] || 0) + 1;
@@ -348,6 +385,7 @@ export function relatorioDoDia(eventos, dia, { offsetMin } = {}) {
     `- Novas tentativas: ${cont.tentativas} · prazos estourados: ${cont.prazos} · etapas lentas: ${cont.lentas}`,
     `- Escaladas: ${Object.entries(cont.escaladas).map(([k, v]) => `${k} ${v}`).join(', ') || 'nenhuma'}`,
   ];
+  if (resolvidos.length) linhas.push(`- Incidentes resolvidos à mão: ${resolvidos.map(r => `${r.story || 'todos'} por ${r.por || 'QA'}`).join(', ')}`);
   if (lista.length) linhas.push('', '| Story | Situação |', '| --- | --- |', ...lista.map(s => `| ${s.story} | ${s.status} |`));
   if (medias.length) linhas.push('', '| Etapa | Tempo médio |', '| --- | --- |', ...medias.sort((a, b) => a.n - b.n).map(m => `| ${m.n}/5 ${NOMES_ETAPA[m.n]} | ${formatarSegundos(m.s)} |`));
   return { texto: linhas.join('\n') + '\n', stories: lista, gargalo, ...cont };

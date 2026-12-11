@@ -13,6 +13,7 @@
 | `npm run hefesto -- jobs` | Lista os jobs do Jenkins | Não |
 | `npm run hefesto -- [JOB] [--param K=V]` | Roda um job e mostra os resultados | Sim (dispara build) |
 | `npm run zeus -- <STORY> [--param K=V]` | Fluxo completo, gerando os cenários | Sim, exceto com `DRY_RUN=true` |
+| `npm run zeus -- <STORY> <STORY> ...` | Várias stories, até `ZEUS_PARALELO` ao mesmo tempo; resumo de todas no fim | Sim, exceto com `DRY_RUN=true` |
 | `npm run zeus -- <STORY> --feature <arquivo>` | Fluxo completo com o `.feature` revisado | Sim, exceto com `DRY_RUN=true` |
 | `npm run argos` | Agente fixo: vigia Jenkins, GitHub Actions e Zephyr a cada `ARGOS_INTERVALO_MIN` min | Não (só leitura) |
 | `npm run argos -- uma` | Uma rodada do Argos e sai | Não |
@@ -20,6 +21,7 @@
 | `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar | Não (só grava a aprovação em `saida/`) |
 | `npm run temis -- relatorio [DIA]` | Relatório do dia | Não |
 | `npm run temis -- incidentes` | Erros escalados | Não |
+| `npm run temis -- resolver [STORY] [nota]` | Encerra o incidente aberto no painel (sem STORY: todos) | Não (só registra em `saida/temis/resolvidos.jsonl`) |
 | `npm run temis -- conexoes` | Testa Jira, Zephyr, Jenkins, GitHub e IA (só lista os modelos, sem gastar tokens) e diz a causa de cada falha (só GET) | Não |
 | `<qualquer comando> --ambiente empresa` | Usa o `.env.empresa` por cima do `.env` | — |
 | `npm run mnemosine -- erros` | Erros já vistos e seus bugs | Não |

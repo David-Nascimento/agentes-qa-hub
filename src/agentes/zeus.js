@@ -21,7 +21,7 @@ import { cfgDaCamada, criarHefesto, descreverExecutor } from './hefesto.js';
 import { coberturaMarkdown, criarIris, jobDinamico, planoMarkdown, resolverJobs, slugDoComponente } from './iris.js';
 import { criarMnemosine, frase, triagemMarkdown, ROTULO } from './mnemosine.js';
 import { logger } from '../core/log.js';
-import { emitir } from '../core/eventos.js';
+import { comStory, emitir, storyAtual } from '../core/eventos.js';
 import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
 import { conferirConfiguracao, criarTemis, faltasDaCamada } from './temis.js';
 import { existsSync } from 'node:fs';
@@ -108,6 +108,8 @@ export function resumoMarkdown(r) {
 
 // Fluxo completo. Se algo falhar, o erro sai resumido e diz qual etapa e qual agente falharam (ErroEtapa).
 export async function executarFluxo(cfg, storyKey, opcoes = {}) {
+  // cada story roda no seu contexto: eventos e logs saem com a story certa (ADR 0024)
+  if (storyAtual() !== storyKey) return comStory(storyKey, () => executarFluxo(cfg, storyKey, opcoes), { varias: !!opcoes.varias });
   const atual = { n: 0, agente: 'Zeus', acao: `preparar o fluxo da ${storyKey}` };
   const temis = criarTemis(cfg, storyKey, { saida: opcoes.saida || 'saida' }); // supervisora: prazos, portão de revisão e escalada
   // antes de tudo: falta no .env para aqui, sem ler, criar ou disparar nada
@@ -116,7 +118,7 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   const faltas = conferirConfiguracao(cfg, { feature: opcoes.feature, existe: existsSync, camadas: cfg.camadas?.length ? (pedido || []) : null });
   if (faltas.length) {
     const erro = new ErroEtapa({ n: 0, agente: 'Têmis', acao: 'conferir o .env antes de começar' }, Object.assign(new Error(`Falta configurar: ${faltas.join('; ')}`), { categoria: 'configuracao', acao: 'Ajuste o .env (veja docs/configuracao.md) e rode de novo. Nada foi lido, criado ou executado.' }));
-    emitir(cfg, { agente: 'Têmis', tipo: 'erro', story: storyKey, etapa: null, msg: erro.message });
+    emitir(cfg, { agente: 'Têmis', tipo: 'erro', story: storyKey, etapa: null, categoria: 'configuracao', msg: erro.message });
     erro.emitido = true;
     erro.escalada = temis.escalar(erro);
     throw erro;
@@ -127,7 +129,9 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
     return r;
   } catch (e) {
     const erro = e instanceof ErroEtapa ? e : new ErroEtapa(atual, e);
-    emitir(cfg, { agente: erro.agente, tipo: 'erro', story: storyKey, etapa: erro.etapa || null, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
+    // categoria e job ajudam o painel a saber quando o incidente foi resolvido (ADR 0024)
+    const { categoria } = orientar(erro.cause || erro, { etapa: erro.etapa, cfg, story: storyKey });
+    emitir(cfg, { agente: erro.agente, tipo: 'erro', story: storyKey, etapa: erro.etapa || null, categoria, job: atual.job || cfg.jenkins?.job || null, msg: `${erro.etapa ? `Etapa ${erro.etapa}/5 · ` : ''}${erro.acao}: ${erro.message}` });
     erro.emitido = true;
     erro.escalada = temis.escalar(erro);
     throw erro;
@@ -281,7 +285,9 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
       return { camada: nome, rotulo: descricoes[i].rotulo, erro: `falta configurar ${faltas.join('; ')} → ajuste o .env (docs/configuracao.md)`, causa };
     }
     try {
-      const b = await (multi ? criarHefesto(cfgC) : hefesto).executar(cfgC.jenkins.job, params);
+      atual.job = cfgC.jenkins.job;
+      const liberar = temis.usarJob(cfgC.jenkins.job);
+      const b = await (multi ? criarHefesto(cfgC) : hefesto).executar(cfgC.jenkins.job, params).finally(liberar);
       const tipoEx = cfgC.executor?.tipo || 'jenkins';
       const origem = tipoEx === 'github' ? `GitHub ${b.job}` : tipoEx === 'jenkins' ? `Jenkins ${b.job}` : b.job;
       emitir(cfg, {
@@ -370,4 +376,35 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     build: relatorio.build ? `${relatorio.build.job}${relatorio.build.numero != null ? ` #${relatorio.build.numero}` : ''}` : 'simulado',
   });
   return relatorio;
+}
+
+// Várias stories (ADR 0024): roda até `paralelo` ao mesmo tempo, cada uma no seu contexto.
+// Uma story que falha não para as outras. Devolve [{ story, r } | { story, erro }] na ordem pedida.
+export async function executarVarias(cfg, stories, opcoes = {}, paralelo = cfg.zeus?.paralelo || 1) {
+  const fila = [...new Set(stories)];
+  const saida = new Array(fila.length);
+  let proxima = 0;
+  const varias = fila.length > 1;
+  async function trabalhador() {
+    while (proxima < fila.length) {
+      const i = proxima++;
+      const story = fila[i];
+      try { saida[i] = { story, r: await executarFluxo(cfg, story, { ...opcoes, varias }) }; }
+      catch (erro) { saida[i] = { story, erro }; }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(paralelo, fila.length)) }, trabalhador));
+  return saida;
+}
+
+// resumo do lote, uma linha por story
+export function resumoVarias(itens) {
+  const linhas = itens.map(({ story, r, erro }) => {
+    if (erro) return `✗ ${story}: erro${erro.etapa ? ` na etapa ${erro.etapa}/5` : ''} · ${erro.message}`;
+    if (r.aguardandoAprovacao) return `⏸ ${story}: esperando aprovação (npm run temis -- aprovar ${story})`;
+    if (r.bloqueado) return `⛔ ${story}: bloqueada${r.revisao && !r.revisao.aprovado ? ' pela Têmis' : ': revisar critérios'}`;
+    return `${r.totais.fail ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha`;
+  });
+  const ruins = itens.filter(i => i.erro || i.r.bloqueado || i.r.totais.fail > 0).length;
+  return [`Zeus · ${itens.length} stories`, ...linhas, ruins ? `${ruins} de ${itens.length} precisam de atenção.` : 'Todas passaram.'].join('\n');
 }

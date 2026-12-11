@@ -63,6 +63,7 @@ A aprovação guarda a impressão digital dos cenários novos: mudou um passo, p
 - Passou do prazo: aviso no terminal e no painel (a Têmis chama o agente pelo nome, da mesa dela). O fluxo continua: build longo não é erro.
 - No fim de cada etapa, a Têmis compara com a mediana das últimas 10 execuções (`saida/temis/tempos.jsonl`). Acima de `TEMIS_FATOR_LENTO` (3x), avisa que ficou lenta.
 - Ajuste no `.env`: `TEMIS_PRAZOS=4=1800;5=600`.
+- Com várias stories no mesmo comando (`npm run zeus -- A B`), duas podem usar o mesmo job do Jenkins: a segunda espera na fila. Enquanto outra story ocupa o job, a Têmis renova o prazo da etapa 4 (até 5 vezes) e avisa no log, em vez de acusar atraso. Stories em terminais separados não se enxergam: lá a espera pode virar aviso de prazo.
 
 ## Nova tentativa segura
 
@@ -80,6 +81,17 @@ A espera dobra a cada tentativa (0,5 s, 1 s, 2 s), respeita o `Retry-After` do s
 ## Escalada
 
 Quando o fluxo para com erro, a Têmis classifica, diz o que fazer e registra em `saida/temis/incidentes.md`. No painel, ela entra na sala de incidente e o cartão ganha a orientação.
+
+### O incidente fica aberto até a resolução
+
+A sala de incidente do painel fica em uso até o problema ser resolvido (ADR 0024), não só até a próxima story:
+
+- **Erro de ambiente** (`acesso`, `configuracao`, `instabilidade`; por exemplo, o 401 no Jenkins): fecha quando **qualquer** story passa da etapa que falhou.
+- **Erro da story** (`dados`, `fluxo`; por exemplo, o Zephyr recusou um caso): fecha quando **a própria story** passa da etapa ou termina bem.
+- **O Argos vê o job voltar a passar** (`pipeline_voltou`): fecha o incidente da etapa 4 daquele job.
+- **À mão:** `npm run temis -- resolver PROJ-105 token renovado`. Sem story, fecha todos. Só registra quem encerrou e a nota em `saida/temis/resolvidos.jsonl` e no relatório do dia; não fala com Jira nem Jenkins.
+
+O botão **Fechar** do cartão só esconde o cartão: a sala continua em uso. Enquanto houver incidente aberto, ninguém sai para o café.
 
 | Categoria | Quando | O que fazer |
 | --- | --- | --- |
@@ -99,6 +111,7 @@ Quando o fluxo para com erro, a Têmis classifica, diz o que fazer e registra em
 | `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar |
 | `npm run temis -- relatorio [AAAA-MM-DD]` | Relatório do dia: stories, gargalo, tentativas, prazos e escaladas (salva em `saida/temis/`) |
 | `npm run temis -- incidentes` | Erros escalados |
+| `npm run temis -- resolver [STORY] [nota]` | Encerra o incidente aberto no painel (sem STORY: todos) |
 
 ## No mock e nos testes
 

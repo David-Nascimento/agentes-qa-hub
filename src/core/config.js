@@ -111,6 +111,8 @@ export function carregarConfig(e = env) {
       // branch do GitHub acompanhada: vazio = a padrão de cada repositório; * = todas (PRs ficam sempre de fora)
       branch: (e.ARGOS_GITHUB_BRANCH || '').trim(),
     },
+    // Zeus: quantas stories rodam ao mesmo tempo em `npm run zeus -- A B C` (ADR 0024)
+    zeus: { paralelo: Math.max(1, Math.min(8, num(e.ZEUS_PARALELO, 1))) },
     // IA da Atena: desligada por padrão (IA_PROVIDER vazio = cenários por regras)
     ia: {
       provider: (e.IA_PROVIDER || '').trim().toLowerCase(),

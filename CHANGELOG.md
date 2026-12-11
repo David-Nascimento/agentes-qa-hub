@@ -2,6 +2,20 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.24.0] - 2026-12-11
+
+### Adicionado
+- **Várias stories ao mesmo tempo** (ADR 0024, [guia](docs/guias/varias-stories.md)): `npm run zeus -- PROJ-101 PROJ-102 PROJ-103` roda até `ZEUS_PARALELO` stories juntas (padrão 1, até 8); uma que falha não para as outras, e no fim sai uma linha por story. Cada linha do terminal começa com a story.
+- **Story em todo evento**, inclusive nos logs (`comStory`, `AsyncLocalStorage`): o painel e o relatório do dia não misturam stories.
+- **Painel com um fluxo por story**: o quadro mostra a story que acabou de andar e fichas das outras em andamento; o que o Hermes carrega leva a etiqueta e a cor da story; o **▶ Rever** mostra só os eventos da story.
+- **Incidente aberto até a resolução**: erro de ambiente (acesso, configuração, instabilidade) fecha quando qualquer story passa da etapa que falhou; erro de dados, quando a própria story passa; também fecha quando o Argos vê o job voltar a passar e com `npm run temis -- resolver [STORY] [nota]` (só registra em `saida/temis/resolvidos.jsonl`). O cartão diz há quanto tempo está aberto, como fecha e quantos há; **Fechar** só esconde o cartão. Ao resolver, o Zeus anuncia e quem estava na sala comemora e volta para a mesa.
+- O evento `erro` traz `categoria` e `job`; o alerta do Argos traz a `chave` do pipeline.
+
+### Corrigido
+- A Têmis não acusa atraso quando outra story do mesmo comando ocupa o job do Jenkins: renova o prazo da etapa 4 e avisa no log.
+- O relatório do dia conta o tempo das etapas por story (stories intercaladas não se misturam).
+- O botão Fechar do cartão apagava a sala com o time ainda dentro.
+
 ## [0.23.0] - 2026-12-11
 
 ### Alterado
