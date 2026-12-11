@@ -149,22 +149,33 @@ test('coworking 2.5D (ADR 0020): personagens com traço e sala de incidente', as
   assert.match(html, /incidente1:\s*\{ visita/);
 });
 
-test('mensageiro (ADR 0023): todos nas mesas, só o Hermes anda levando as demandas pelo fluxo', async () => {
+test('mensageiro (ADR 0023): no fluxo só o Hermes anda; café e sala de incidente são as saídas da mesa', async () => {
   const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
   const cenas = html.slice(html.indexOf('async function cena(e, r)'), html.indexOf('const fila = [];'));
-  // nas cenas, quem anda é só o mensageiro (M); os outros falam e entregam da mesa
-  const andam = [...cenas.matchAll(/r\.andar\(([^,]+),/g)].map(m => m[1].trim());
-  assert.ok(andam.length > 0);
-  assert.deepEqual([...new Set(andam)], ['M']);
+  // nas cenas do fluxo, quem anda é só o mensageiro (M); os outros falam e entregam da mesa.
+  // Exceções: a reunião na sala de incidente (erro, escalada) e a volta para a mesa na story seguinte.
+  const casos = cenas.split(/\n    case '/).slice(1).map(c => [c.slice(0, c.indexOf("'")), c]);
+  const excecoes = ['erro', 'escalada', 'fluxo_inicio'];
+  for (const [nome, corpo] of casos) {
+    const andam = [...corpo.matchAll(/r\.andar\(([^,]+),/g)].map(m => m[1].trim());
+    if (!excecoes.includes(nome)) assert.deepEqual([...new Set(andam)].filter(x => x !== 'M'), [], `cena ${nome}`);
+  }
+  const erro = casos.find(c => c[0] === 'erro')[1];
+  for (const k of ["r.andar(quem, 'incidente1')", "r.andar('Zeus', 'incidente2')", "r.andar('Mnemósine', 'incidente4')", "r.andar(M, 'incidente3')"]) assert.ok(erro.includes(k), k);
+  assert.ok(casos.find(c => c[0] === 'escalada')[1].includes("r.andar('Têmis', 'incidente3')"));
   assert.match(html, /const MENSAGEIRO = \(\) => \(atores\.Hermes \? 'Hermes' : null\);/);
   // levar: busca na mesa de quem entrega e leva até a mesa de quem recebe; sem Hermes o papel voa
   assert.match(html, /levar: async \(de, para, item, o = \{\}\) =>/);
   assert.match(html, /await andar\(m, `visita:\$\{de\}`\)/);
   assert.match(html, /await andar\(m, `visita:\$\{para\}`\)/);
   for (const [de, para] of [["quem", "destino"], ["quem", "prox"], ["'Íris'", "para"], ["'Argos'", "para"]]) assert.ok(cenas.includes(`r.levar(${de}, ${para},`), `${de} → ${para}`);
-  // vida no escritório: só o mensageiro passeia; os outros têm café, alongamento e celular sentados
+  // vida no escritório: os colegas saem só para o café (um ou dois por vez) e voltam; o Hermes também passeia
   const vida = html.slice(html.indexOf('async function vidaNoEscritorio'), html.indexOf('// os agentes conhecidos'));
-  assert.deepEqual([...new Set([...vida.matchAll(/r\.andar\(([^,]+),/g)].map(m => m[1].trim()))], ['m']);
+  assert.match(vida, /r\.andar\(a, `pausa:\$\{p\}`\)/);
+  assert.match(vida, /r\.andar\(b, `pausa2:\$\{p\}`\)/);
+  assert.deepEqual([...new Set([...vida.matchAll(/r\.andar\(([^,]+), '?`?([a-z]+)/g)].filter(m => !['m', 'n'].includes(m[1].trim())).map(m => m[2]))], ['pausa']);
+  assert.match(html, /if \(incidente && !incidente\.oculto\) return; \/\/ depois de uma falha, ninguém sai para o café/);
+  assert.match(html, /voltarParaMesa\(vidaAtores\.filter\(n => n !== MENSAGEIRO\(\)\)\)/);
   assert.doesNotMatch(html, /async function torcida\(\)/);
   for (const pose of ['cafezinho', 'alongando', 'celular', 'digitando', 'dormindo']) assert.match(html, new RegExp(`case '${pose}'`));
   // depois das entregas ele volta para a mesa de onde estiver, sem teletransporte

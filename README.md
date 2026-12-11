@@ -121,7 +121,7 @@ Para ver em 1 minuto, sem Jenkins nem `.env`: `npm run demo:argos`. Sem configur
 npm run painel        # http://localhost:4848 — ou ?demo=1 para a demonstração
 ```
 
-Um coworking em 2.5D, à noite, com piso de madeira, luz quente e uma sala para cada agente (com etiqueta de ocupação, como "OFICINA 1/1"), onde cada evento vira uma cena. Os agentes trabalham da mesa deles; só o **Hermes, o mensageiro**, anda: busca a story no quiosque do Jira e entrega na mão da Atena, pega os cenários com ela, cadastra no Zephyr, leva a caixa de casos ao Hefesto, busca o relatório do build e entrega o resumo ao Zeus. Quando algo falha, ele leva o relato até a sala de incidente. Os personagens são arredondados e o movimento é suave (curvas, aceleração, poses interpoladas). Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço), e o Hermes sobe de elevador para fazer as entregas. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
+Um coworking em 2.5D, à noite, com piso de madeira, luz quente e uma sala para cada agente (com etiqueta de ocupação, como "OFICINA 1/1"), onde cada evento vira uma cena. Os agentes trabalham da mesa deles; só o **Hermes, o mensageiro**, anda: busca a story no quiosque do Jira e entrega na mão da Atena, pega os cenários com ela, cadastra no Zephyr, leva a caixa de casos ao Hefesto, busca o relatório do build e entrega o resumo ao Zeus. Os colegas saem da mesa só para o café, quando nada está rodando, e para a sala de incidente, quando a etapa deles falha: lá se reúnem com o Zeus e a Mnemósine, e o Hermes leva o relato. Os personagens são arredondados e o movimento é suave (curvas, aceleração, poses interpoladas). Cada sala comporta 10 agentes; do 11º em diante eles vão para o andar de cima (Laboratório, depois Terraço), e o Hermes sobe de elevador para fazer as entregas. Placar, atividade e histórico ficam abaixo. É **somente leitura**: só observa os eventos, não fala com Jira nem Jenkins. [Guia do painel](docs/guias/painel.md).
 
 ![Coworking completo: escritório, atividade, monitoramento e histórico](docs/img/painel-completo.png)
 
@@ -134,7 +134,7 @@ Recursos para acompanhar o time:
 | ▶ Replay | No histórico, "Rever" reapresenta uma story, com pausa, 1x/2x/4x e barra de posição; os eventos ao vivo esperam e entram ao sair |
 | 📺 Modo TV | `?tv=1` para o telão do time: placar grande, legenda do que acontece agora e troca de andar sozinha |
 
-![Sala de incidente: o Hermes leva o relato do Hefesto até a mesa de reunião depois do erro 401 no Jenkins](docs/img/sala-incidente.gif)
+![Sala de incidente: Hefesto, Zeus e Mnemósine se reúnem e o Hermes leva o relato depois do erro 401 no Jenkins](docs/img/sala-incidente.gif)
 
 ## Na empresa: gerar → revisar → executar
 

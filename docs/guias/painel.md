@@ -29,7 +29,7 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 | **Elevador** | Leva o Hermes e os papéis entre os andares |
 | **Telão do Argos** (parede, ao lado da janela) | Uma luz por pipeline: verde passou, vermelha falhou, amarela rodando |
 | **Monitoramento · Argos** (abaixo) | Pipelines do Jenkins e do GitHub e cenários mais lentos, da última consulta do Argos ([guia](argos.md)) |
-| **Café, bebedouro, quadro e plantas** | Onde o Hermes passa quando não há entregas (abaixo) |
+| **Café, bebedouro, quadro e plantas** | Pausa do café dos colegas e passeios do Hermes quando não há entregas (abaixo) |
 | **Janelas** | O céu segue a hora do dia: azul, fim de tarde ou noite com estrelas |
 | **Placar, Atividade e Histórico** | Abaixo do coworking |
 
@@ -37,7 +37,7 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 | Evento | Cena |
 | --- | --- |
-| `fluxo_inicio` | Todos levantam a cabeça; o Zeus anuncia a story da mesa dele |
+| `fluxo_inicio` | Quem estava na sala de incidente volta para a mesa; todos levantam a cabeça e o Zeus anuncia a story |
 | `etapa` | O Zeus fala a ordem e o agente da vez responde da mesa. Na etapa do Jira ou do Zephyr, o Hermes vai até a estação |
 | `story` | O Hermes pega o envelope no Jira, leva até a mesa da Atena e entrega na mão |
 | `avaliacao` | A Atena fala a nota; com critério vago, avisa o Zeus, que responde da mesa dele |
@@ -49,12 +49,12 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 | log `… → Pass/Fail` | O Hermes fala cada resultado (verde ou vermelho) |
 | `triagem` (Mnemósine) | A Mnemósine fala o que é novo e o que já se sabe; o Hermes leva a triagem ao Zeus |
 | `fluxo_fim` | O Hermes entrega o relatório ao Zeus, que anuncia o resultado; sem falhas, todos comemoram sentados, de braços para cima |
-| `erro` | O agente fala o motivo; o Hermes busca o relato e leva para a mesa de reunião da sala de incidente; o Zeus e a Mnemósine falam das mesas |
+| `erro` | O agente fala o motivo e entrega o relato ao Hermes; o agente, o Zeus, a Mnemósine e o Hermes se reúnem na sala de incidente, onde o relato vai para a mesa de reunião |
 | `revisao` (Têmis) | A Têmis libera a gravação ("pode gravar") ou barra antes do Zephyr, da mesa dela |
 | `aguardando_aprovacao` / `aprovacao` (Têmis) | A Têmis pede `npm run temis -- aprovar`; depois anuncia quem aprovou |
 | `prazo` / `lenta` (Têmis) | A Têmis chama o agente atrasado pelo nome; ele responde da mesa |
 | `tentativa` (Têmis) | A Têmis avisa a nova tentativa: "Jira HTTP 503: tento de novo (2/3)" |
-| `escalada` (Têmis) | A Têmis diz o que fazer; o cartão do incidente ganha a orientação |
+| `escalada` (Têmis) | A Têmis entra na sala de incidente e diz o que fazer; o cartão do incidente ganha a orientação |
 | `monitor` (Argos) | O Argos resume a consulta: "3/3 pipelines ok" |
 | `alerta` (Argos) | O Argos fala o alerta; o Hermes leva o aviso a quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus |
 
@@ -79,10 +79,15 @@ Cada etapa do quadro mostra quanto durou (a etapa aberta conta ao vivo). Quando 
 
 ## Um mensageiro, todos nas mesas
 
-Cada agente fica na sua mesa e trabalha dali (ADR 0023). **Só o Hermes, o mensageiro, anda pelo escritório**: busca a demanda na mesa de quem a terminou e leva até a mesa de quem faz a próxima etapa, seguindo o fluxo (Jira → Atena → Zephyr → Hefesto → Hermes → Zeus).
+Cada agente fica na sua mesa e trabalha dali (ADR 0023). **No fluxo, só o Hermes, o mensageiro, anda**: busca a demanda na mesa de quem a terminou e leva até a mesa de quem faz a próxima etapa, seguindo o fluxo (Jira → Atena → Zephyr → Hefesto → Hermes → Zeus).
+
+Os outros só saem da mesa em dois casos:
+
+- **Pausa do café:** sem fluxo rodando, de vez em quando um colega (às vezes dois, conversando) vai ao café e volta. Se chega um evento, ele volta andando para a mesa. Depois de uma falha, ninguém sai para o café até a próxima story.
+- **Sala de incidente:** quando a etapa de alguém falha, ele, o Zeus e a Mnemósine se reúnem na sala de incidente, e o Hermes leva o relato até a mesa de reunião. Numa escalada, a Têmis entra também. Na próxima story, todos voltam para a mesa.
 
 - **Na mesa**, cada um tem seu ritmo: digita quando trabalha e, quando não, toma um gole de café, se alonga ou olha o celular, sem levantar. Quem fica ocioso por 20 s cochila (o Argos nunca dorme). Quando o Hermes passa perto, os colegas viram o olhar para ele.
-- **Sem execução**, de vez em quando o Hermes passa no café, no bebedouro, no quadro ou na mesa de um colega para um papo rápido, e volta para a mesa dele. Um evento novo interrompe o passeio: ele segue de onde está para a entrega.
+- **Sem execução**, de vez em quando o Hermes passa no bebedouro, no quadro ou na mesa de um colega para um papo rápido, e volta para a mesa dele. Um evento novo interrompe o passeio: ele segue de onde está para a entrega.
 - **Depois das entregas**, ele volta para a mesa andando, de onde estiver, sem sumir.
 - **Quando um fluxo termina bem**, todo mundo comemora sentado, de braços para cima.
 
@@ -95,7 +100,7 @@ Cada agente fica na sua mesa e trabalha dali (ADR 0023). **Só o Hermes, o mensa
 
 ## Sala de incidente
 
-Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido e o Hermes leva o relato dele até a mesa de reunião da sala de incidente; o Zeus pergunta o que houve e a Mnemósine diz que vai ver se o erro já apareceu antes, cada um da sua mesa. A sala acende: piso avermelhado, giroflex girando, placa **INCIDENTE · EM USO** e a tela de vidro com agente e erro; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). Na próxima story, o Hermes volta às entregas. O histórico registra a story como "erro na etapa N".
+Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido e entrega o relato ao Hermes. Ele, o Zeus e a Mnemósine vão para a sala de incidente, e o Hermes leva o relato até a mesa de reunião. O Zeus pergunta o que houve e a Mnemósine diz que vai ver se o erro já apareceu antes. A sala acende: piso avermelhado, giroflex girando, placa **INCIDENTE · EM USO** e a tela de vidro com agente e erro; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). Na próxima story, todos voltam para a mesa e o Hermes volta às entregas. O histórico registra a story como "erro na etapa N".
 
 ![Sala de incidente depois do 401 no Jenkins](../img/sala-incidente.png)
 

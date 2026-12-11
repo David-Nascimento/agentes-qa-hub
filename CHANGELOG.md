@@ -2,6 +2,12 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.23.0] - 2026-12-11
+
+### Alterado
+- **Pausa do café** de volta (ADR 0023): sem fluxo rodando, de vez em quando um colega (às vezes dois, conversando) sai da mesa, vai ao café e volta. Um evento novo faz ele voltar andando; depois de uma falha, ninguém sai até a próxima story.
+- **Reunião na sala de incidente:** quando a etapa de alguém falha, ele entrega o relato ao Hermes e se reúne na sala de incidente com o Zeus e a Mnemósine; o Hermes leva o relato à mesa de reunião. Numa escalada, a Têmis entra. Na próxima story, todos voltam para a mesa. No resto do fluxo, só o Hermes anda.
+
 ## [0.22.0] - 2026-12-11
 
 ### Alterado
