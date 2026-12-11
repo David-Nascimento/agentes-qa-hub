@@ -200,18 +200,28 @@ export function criarMock({
     }
     gh = p.match(/^\/repos\/([\w.-]+)\/([\w.-]+)$/);
     if (gh && req.method === 'GET') return json(res, 200, { full_name: `${gh[1]}/${gh[2]}`, default_branch: 'main' });
-    // ---------------- IA (Gemini e Claude) ----------------
+    // ---------------- IA: Claude, Gemini e formato OpenAI (OpenAI, Azure, DeepSeek, Mistral, Groq, xAI, OpenRouter, Ollama, LM Studio) ----------------
+    // /local/... imita um modelo na própria máquina (Ollama, LM Studio): aceita pedido sem chave
     const rotaGemini = /^\/v1beta\/models\/[^/]+:generateContent$/.test(p);
-    if ((rotaGemini || p === '/v1/messages') && req.method === 'POST') {
-      const chave = rotaGemini ? req.headers['x-goog-api-key'] : req.headers['x-api-key'];
-      if (!chave) return json(res, 401, { error: { message: 'API key ausente' } });
+    const rotaOpenAI = /\/chat\/completions$/.test(p);
+    const chaveIA = req.headers['x-goog-api-key'] || req.headers['x-api-key'] || req.headers['api-key'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const semChave = p.startsWith('/local/');
+    if ((rotaGemini || rotaOpenAI || p === '/v1/messages') && req.method === 'POST') {
+      if (!chaveIA && !semChave) return json(res, 401, { error: { message: 'API key ausente' } });
       const b = await lerCorpo(req);
-      const pedido = rotaGemini ? b.contents?.[0]?.parts?.[0]?.text || '' : b.messages?.[0]?.content || '';
-      estado.ia.push({ provedor: rotaGemini ? 'gemini' : 'anthropic', pedido });
+      const provedor = rotaGemini ? 'gemini' : rotaOpenAI ? 'openai' : 'anthropic';
+      const pedido = rotaGemini ? b.contents?.[0]?.parts?.[0]?.text || '' : rotaOpenAI ? (b.messages || []).filter(m => m.role === 'user').map(m => m.content).join('\n') : b.messages?.[0]?.content || '';
+      estado.ia.push({ provedor, pedido, caminho: p, corpo: b });
       const texto = ia === 'quebrado' ? 'Desculpe, não consegui gerar os cenários.' : JSON.stringify(respostaIA(pedido, ia));
-      return rotaGemini
-        ? json(res, 200, { candidates: [{ content: { parts: [{ text: texto }] } }] })
-        : json(res, 200, { content: [{ type: 'text', text: '```json\n' + texto + '\n```' }] });
+      if (rotaGemini) return json(res, 200, { candidates: [{ content: { parts: [{ text: 'pensando…', thought: true }, { text: texto }] } }] });
+      if (rotaOpenAI) return json(res, 200, { id: 'chatcmpl-mock', object: 'chat.completion', model: b.model, choices: [{ index: 0, message: { role: 'assistant', content: texto }, finish_reason: 'stop' }] });
+      return json(res, 200, { content: [{ type: 'text', text: '```json\n' + texto + '\n```' }] });
+    }
+    // lista de modelos (diagnóstico da Têmis, sem gastar tokens)
+    if (req.method === 'GET' && /^(\/local)?(\/openai)?(\/v1|\/v1beta)\/models$/.test(p)) {
+      if (!chaveIA && !semChave) return json(res, 401, { error: { message: 'API key ausente' } });
+      const ids = ['claude-sonnet-5-5', 'gemini-3.7-flash', 'gpt-6.2-sol', 'deepseek-flash', 'mistral-large-latest', 'llama-local'];
+      return p.endsWith('/v1beta/models') ? json(res, 200, { models: ids.map(i => ({ name: `models/${i}` })) }) : json(res, 200, { object: 'list', data: ids.map(id => ({ id, object: 'model' })) });
     }
 
     if (!req.headers.authorization) return json(res, 401, { message: 'Sem autenticação' });

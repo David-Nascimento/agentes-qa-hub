@@ -50,7 +50,7 @@ Uso:
   npm run temis   -- aprovar <STORY>         aprova os cenários para o Zeus gravar no Zephyr
   npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
   npm run temis   -- incidentes              erros escalados pela Têmis
-  npm run temis   -- conexoes                testa Jira, Zephyr, Jenkins e GitHub e diz a causa de cada falha
+  npm run temis   -- conexoes                testa Jira, Zephyr, Jenkins, GitHub e IA e diz a causa de cada falha
 
 Qualquer comando aceita --ambiente <nome>: o .env.<nome> (ex.: .env.empresa) vale por cima do .env.
   npm run mnemosine -- erros                 erros já vistos: quantas vezes, em que casos e com que bug
@@ -238,7 +238,9 @@ async function main() {
       } else if (acao === 'conexoes' || acao === 'conexões') {
         // uma tentativa só e sem eventos: é um teste rápido, não um fluxo
         const c = { ...cfg, temis: { ...cfg.temis, tentativas: 1, silenciosa: true, semEventos: true } };
-        const linhas = await diagnosticarConexoes(c, { jira: criarClienteJira(c), jenkins: criarClienteJenkins(c), github: cfg.github?.token ? criarClienteGitHub(c) : null });
+        let ia = null;
+        try { ia = criarIA(c); } catch (erro) { ia = { erro }; }
+        const linhas = await diagnosticarConexoes(c, { jira: criarClienteJira(c), jenkins: criarClienteJenkins(c), github: cfg.github?.token ? criarClienteGitHub(c) : null, ia });
         console.log(conexoesTexto(linhas, cfg.ambiente));
         if (linhas.some(l => !l.ok)) process.exitCode = 1;
       } else if (acao === 'incidentes') {

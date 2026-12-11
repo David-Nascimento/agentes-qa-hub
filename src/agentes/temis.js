@@ -13,6 +13,7 @@ import { emitir } from '../core/eventos.js';
 import { logger } from '../core/log.js';
 import { erroCom, orientar, resumirErro } from '../core/erros.js';
 import { ehLocal } from '../core/config.js';
+import { PROVEDORES, nomeDoProvedor, precisaDeChave } from '../integracoes/ia.js';
 
 export const NOMES_ETAPA = { 1: 'ler a story', 2: 'critérios e cenários', 3: 'casos no Zephyr', 4: 'build no Jenkins', 5: 'gravar resultados' };
 
@@ -125,9 +126,22 @@ export function conferirConfiguracao(cfg, { feature = null, existe = () => true,
     if (!cfg.jira?.token) faltas.push('JIRA_TOKEN vazio');
     if (cfg.jira?.auth === 'basic' && !cfg.jira?.user) faltas.push('JIRA_USER vazio (JIRA_AUTH=basic)');
   }
-  if (cfg.ia?.provider && !cfg.ia?.key && !(cfg.ia?.url && local(cfg.ia.url))) faltas.push(`IA_API_KEY vazio (IA_PROVIDER=${cfg.ia.provider})`);
+  faltas.push(...faltasDaIA(cfg));
   if (feature && !existe(feature)) faltas.push(`o arquivo ${feature} não existe`);
   return [...new Set(faltas)];
+}
+
+// IA ligada: provedor conhecido, URL e modelo quando não há padrão, e chave só onde ela é exigida (ADR 0022)
+export function faltasDaIA(cfg) {
+  if (!cfg.ia?.provider) return [];
+  const nome = nomeDoProvedor(cfg.ia.provider);
+  const p = PROVEDORES[nome];
+  if (!p) return [`IA_PROVIDER=${cfg.ia.provider} desconhecido (use: ${Object.keys(PROVEDORES).join(', ')})`];
+  const f = [];
+  if (!cfg.ia.url && !p.url) f.push(`IA_URL vazio (IA_PROVIDER=${nome}: ${p.dica})`);
+  if (!cfg.ia.modelo && !p.modelo) f.push(`IA_MODELO vazio (IA_PROVIDER=${nome}: ${p.dica})`);
+  if (!cfg.ia.key && precisaDeChave(nome, cfg.ia.url || p.url)) f.push(`IA_API_KEY vazio (IA_PROVIDER=${nome})`);
+  return f;
 }
 
 // faltas de uma camada só (depois do plano): [] = pronta para rodar
@@ -342,7 +356,7 @@ export function relatorioDoDia(eventos, dia, { offsetMin } = {}) {
 // ------------------------------------------------------------------ conexões (ADR 0019)
 // npm run temis -- conexoes: um GET em cada sistema configurado, só leitura, com a causa e o que fazer.
 // Os clientes vêm injetados (as integrações fazem o HTTP); nenhum valor de token aparece na saída.
-export async function diagnosticarConexoes(cfg, { jira, jenkins, github } = {}) {
+export async function diagnosticarConexoes(cfg, { jira, jenkins, github, ia } = {}) {
   const linhas = [];
   async function testar(sistema, endereco, fn, descrever) {
     const t0 = Date.now();
@@ -364,6 +378,17 @@ export async function diagnosticarConexoes(cfg, { jira, jenkins, github } = {}) 
     await testar('Jenkins · jobs', cfg.jenkins.url, () => jenkins.listarJobs(), j => `${j.length} job(s) visível(is)${cfg.jenkins.job ? ` · JENKINS_JOB=${cfg.jenkins.job}` : ''}`);
   }
   if (github && cfg.github?.token) await testar('GitHub', cfg.github.api, () => github.eu(), u => `token aceito: ${u?.login || 'usuário'}`);
+  // IA: só lista os modelos (não gera texto, não gasta tokens, não manda nada da story)
+  if (ia?.erro) linhas.push({ sistema: 'IA', endereco: cfg.ia?.provider || '', ok: false, detalhe: resumirErro(ia.erro), acao: orientar(ia.erro, { cfg }).acao });
+  else if (ia) {
+    await testar(`IA · ${ia.provider}`, ia.url, () => ia.listarModelos(), ms => {
+      if (!ms.length) return `respondeu · modelo ${ia.modelo}`;
+      const tem = ms.some(m => m === ia.modelo || m.endsWith(`/${ia.modelo}`) || m.startsWith(`${ia.modelo}:`));
+      return tem ? `chave aceita · modelo ${ia.modelo} disponível` : `chave aceita, mas o modelo ${ia.modelo} não está na lista (${ms.length} modelos): confira IA_MODELO`;
+    });
+    const l = linhas[linhas.length - 1];
+    if (l.ok && /não está na lista/.test(l.detalhe)) Object.assign(l, { ok: false, acao: `Escolha um modelo da sua conta em IA_MODELO (${ia.nome}).` });
+  }
   // anônimo no Jenkins conta como problema
   for (const l of linhas) if (l.ok && /ANÔNIMO/.test(l.detalhe)) Object.assign(l, { ok: false, acao: 'Gere um API token no seu usuário do Jenkins (Seu nome → Configurar/Security → API Token) e ponha em JENKINS_USER e JENKINS_TOKEN.' });
   return linhas;

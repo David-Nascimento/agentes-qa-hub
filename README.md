@@ -31,7 +31,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 171 testes
+npm test                      # 187 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -152,7 +152,7 @@ npm run zeus -- PROJ-101 --feature saida/PROJ-101/PROJ-101.feature   # 5. DRY_RU
 
 O `.feature` revisado é a fonte da verdade: o Zeus executa o que está nele, cria só os casos que ainda não existem e grava as chaves no próprio arquivo. Rodar de novo não duplica nada.
 
-Guias passo a passo: [Jira e Zephyr](docs/guias/jira-zephyr.md) (PAT, primeira escrita, rede corporativa) · [Jenkins](docs/guias/jenkins.md) (token, job, JUnit) · [Atena](docs/guias/atena.md) (critérios, IA, revisão).
+Guias passo a passo: [Jira e Zephyr](docs/guias/jira-zephyr.md) (PAT, primeira escrita, rede corporativa) · [Jenkins](docs/guias/jenkins.md) (token, job, JUnit) · [Atena](docs/guias/atena.md) (critérios, IA, revisão) · [IA](docs/guias/ia.md) (Claude, Gemini, OpenAI, Azure, DeepSeek, Mistral, Groq, xAI, OpenRouter, Ollama, LM Studio).
 
 ## No Antigravity
 
@@ -205,7 +205,7 @@ agentes-qa-hub/
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (171 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (187 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |

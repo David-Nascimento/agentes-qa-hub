@@ -2,6 +2,17 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.21.0] - 2026-12-11
+
+### Adicionado
+- **IA com os provedores mais usados** (ADR 0022, [guia](docs/guias/ia.md)): além de Claude e Gemini, agora OpenAI, Azure OpenAI, DeepSeek, Mistral, Groq, xAI, OpenRouter, Ollama e LM Studio (locais, sem chave) e qualquer serviço compatível com OpenAI (`IA_PROVIDER=compativel`). Aceita apelidos como `claude`, `google` e `grok`.
+- `npm run temis -- conexoes` testa a IA listando os modelos da conta: não gera texto nem gasta tokens, e avisa quando o `IA_MODELO` não existe.
+- A Têmis aponta o que falta para cada provedor (URL, modelo, chave).
+
+### Alterado
+- Modelos padrão atualizados: `gemini-3.7-flash` (antes 3.6) e `gpt-6.2-sol`. Gemini, OpenAI e Azure não recebem mais `temperature`.
+- O raciocínio devolvido junto com a resposta (Gemini, Claude) é descartado antes de ler o JSON.
+
 ## [0.20.0] - 2026-12-10
 
 ### Alterado

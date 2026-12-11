@@ -43,7 +43,7 @@ Coloque o id em `JIRA_CAMPO_CRITERIOS` (ex.: `customfield_10500`). O campo tem p
 ### Com IA (opcional)
 
 ```
-IA_PROVIDER=gemini          # ou anthropic
+IA_PROVIDER=gemini          # ou anthropic, openai, azure, deepseek, mistral, groq, xai, openrouter, ollama, lmstudio, compativel (docs/guias/ia.md)
 IA_API_KEY=<sua chave>
 ```
 

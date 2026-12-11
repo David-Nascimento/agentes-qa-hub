@@ -40,11 +40,11 @@ Para outro ambiente (ex.: a empresa), crie `.env.<nome>` só com o que muda e ro
 | Variável | Obrigatória | Padrão | Descrição |
 | --- | --- | --- | --- |
 | `ATENA_BLOQUEAR_VAGOS` | não | `false` | `true` faz o Zeus parar antes de criar casos se houver critério vago |
-| `IA_PROVIDER` | não | vazio | `gemini` ou `anthropic`. Vazio = cenários por regras, nada sai da máquina |
-| `IA_API_KEY` | com IA | — | Chave do provedor |
-| `IA_MODELO` | não | `gemini-3.6-flash` / `claude-sonnet-5-5` | Modelo |
+| `IA_PROVIDER` | não | vazio | `anthropic`, `gemini`, `openai`, `azure`, `deepseek`, `mistral`, `groq`, `xai`, `openrouter`, `ollama`, `lmstudio` ou `compativel` ([guia](guias/ia.md)). Vazio = cenários por regras, nada sai da máquina |
+| `IA_API_KEY` | com IA na nuvem | — | Chave do provedor (Ollama e LM Studio não usam) |
+| `IA_MODELO` | Azure, Groq, xAI, locais e compatível | padrão de cada provedor ([guia](guias/ia.md)) | Modelo (no Azure, o nome da implantação) |
 | `IA_MAX_CENARIOS` | não | `12` | Limite de cenários pedidos à IA |
-| `IA_URL` | não | URL oficial | Para apontar ao mock: `http://localhost:8089` |
+| `IA_URL` | Azure e compatível | URL oficial | Base da API. Mock: `http://localhost:8089` (formato OpenAI: `http://localhost:8089/v1`) |
 
 ## Geral
 
