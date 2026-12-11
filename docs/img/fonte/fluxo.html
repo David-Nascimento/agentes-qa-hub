@@ -29,10 +29,21 @@
   .memo h2, .memo .item b { color: #8E3B5E; } .memo .sub { color: #7A4A60; } .memo .item { border: 1px solid #EBCFDB; }
   .jano { background: #FBF4E8; border-color: #9A6B2F; }
   .jano h2, .jano .item b { color: #7A521F; } .jano .sub { color: #8A6A3F; } .jano .item { border: 1px solid #EADBC2; }
+  .entrada { background: #FBF0EA; border-color: #C2542D; margin: 0 0 18px; }
+  .entrada h2, .entrada .item b { color: #9A3E1E; } .entrada .sub { color: #8A5A44; } .entrada .item { border: 1px solid #F0D3C4; }
+  .eco { background: #EAF5F2; border-color: #3E8E7E; }
+  .eco h2, .eco .item b { color: #2E6E61; } .eco .sub { color: #4E7C72; } .eco .item { border: 1px solid #C8E3DC; }
   .argos { background: #F3EEFA; border-color: #6D4C9F; }
   .argos h2, .argos .item b { color: #4F3580; } .argos .sub { color: #6A5A88; } .argos .item { border: 1px solid #DDD2EE; }
 </style></head><body>
 <div class="quadro">
+  <div class="faixa entrada">
+    <div><h2>Cairós e Héstia</h2><div class="sub">como a story chega · escritório com fila e banco</div></div>
+    <div class="item"><b>Quadro do Jira</b><span>caiu em "Pronto para teste" ou "Em teste" (também Ready for QA, In Test)</span></div>
+    <div class="item"><b>Pedido à mão</b><span>npm run pedir -- STORY --tarefas cenarios, casos, executar ou tudo</span></div>
+    <div class="item"><b>Fila</b><span>uma story por vez ou várias juntas; pedido igual não repete</span></div>
+    <div class="item"><b>Retomada</b><span>caiu no meio? volta do último ponto, sem duplicar nada</span></div>
+  </div>
   <div class="zeus"><b>Zeus</b> orquestra o fluxo de uma ou várias stories ao mesmo tempo · casa cada resultado com o caso certo · gera .feature, resumo e relatório</div>
   <div class="fluxo">
     <div class="caixa jira"><small>JIRA</small><h3>Story</h3><p>Critérios de aceite na descrição ou em campo próprio</p><span class="seta">→</span></div>
@@ -53,7 +64,7 @@
     <div class="item"><b>Íris · camadas</b><span>junta API, web e app por cenário e mostra o que faltou</span></div>
     <div class="item"><b>Mnemósine · triagem</b><span>falha nova, recorrente, conhecida ou instável</span></div>
     <div class="item"><b>Memória de erros</b><span>o mesmo erro já visto e o bug ligado a ele</span></div>
-    <div class="item"><b>Busca no Jira</b><span>bug aberto parecido com o erro: possível bug</span></div>
+    <div class="item"><b>Bug no Jira</b><span>acha o bug parecido ou propõe e abre o da falha nova, sem duplicar</span></div>
   </div>
   <div class="faixa jano">
     <div><h2>Jano abre a porta</h2><div class="sub">agentes de fora · registro/&lt;nome&gt;.json · qualquer linguagem</div></div>
@@ -68,6 +79,13 @@
     <div class="item"><b>GitHub Actions</b><span>branch padrão, sem PRs; job e passo que falharam</span></div>
     <div class="item"><b>Zephyr</b><span>tempo de execução dos casos no ciclo</span></div>
     <div class="item"><b>Avisa</b><span>falhou · voltou · lento · travado · instável</span></div>
+  </div>
+  <div class="faixa eco">
+    <div><h2>Eco avisa</h2><div class="sub">fora do terminal · só o que precisa de você</div></div>
+    <div class="item"><b>Teams</b><span>cartão no canal do time</span></div>
+    <div class="item"><b>Webhook ou e-mail</b><span>Slack, Google Chat ou SMTP com TLS</span></div>
+    <div class="item"><b>Quando</b><span>erro escalado · aprovação pendente · bug aberto · incidente resolvido</span></div>
+    <div class="item"><b>O que fazer</b><span>cada aviso traz o comando, sem repetir em 30 min</span></div>
   </div>
 </div>
 </body></html>

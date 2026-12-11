@@ -1,6 +1,6 @@
 # Guia do painel: o coworking dos agentes
 
-Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris, a Mnemósine de coque e óculos, o Jano com a faixa dourada e a Héstia, guardiã do escritório, com a presilha de chama. É noite no escritório: piso de madeira, luz quente das luminárias e uma sala para cada agente, com etiqueta de ocupação. Decisões: [ADR 0020](../adr/0020-coworking-2-5d.md) e [ADR 0021](../adr/0021-noite-no-escritorio.md).
+Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris, a Mnemósine de coque e óculos, o Jano com a faixa dourada, a Héstia, guardiã do escritório, com a presilha de chama, o Eco com a coroa de folhas e o megafone na mesa e o Cairós com o topete do momento certo e um mini quadro na mesa. É noite no escritório: piso de madeira, luz quente das luminárias e uma sala para cada agente, com etiqueta de ocupação. Decisões: [ADR 0020](../adr/0020-coworking-2-5d.md) e [ADR 0021](../adr/0021-noite-no-escritorio.md).
 
 ```powershell
 npm run painel        # http://localhost:4848
@@ -56,6 +56,11 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 | `prazo` / `lenta` (Têmis) | A Têmis chama o agente atrasado pelo nome; ele responde da mesa |
 | `tentativa` (Têmis) | A Têmis avisa a nova tentativa: "Jira HTTP 503: tento de novo (2/3)" |
 | `escalada` (Têmis) | A Têmis entra na sala de incidente e diz o que fazer; o cartão do incidente ganha a orientação |
+| `pedido` (Héstia) | A Héstia recebe o pedido na RECEPÇÃO; quando ele começa, o Hermes leva o envelope ao Zeus |
+| `quadro` (Cairós) | O Cairós anuncia "PROJ-101 em \"Em teste\"!" e o pedido segue para a Héstia |
+| `incidente_aberto` / `incidente_resolvido` (Têmis) | A sala de incidente acende e apaga pela decisão da Têmis (o painel não decide) |
+| `bug` (Mnemósine) | A Mnemósine avisa o bug aberto e o Hermes leva ao Jira |
+| `aviso` (Eco) | O Eco diz por onde avisou ("Avisei no teams"); com falha, fala em vermelho |
 | `monitor` (Argos) | O Argos resume a consulta: "3/3 pipelines ok" |
 | `alerta` (Argos) | O Argos fala o alerta; o Hermes leva o aviso a quem precisa saber: build do Jenkins → Hefesto, cenário → Atena, GitHub e fontes → Zeus |
 
@@ -65,7 +70,7 @@ Os eventos chegam mais rápido que as cenas (o mock termina em segundos). Por is
 
 ## Mais agentes: andares
 
-- Cada sala comporta **10 agentes**. Do 11º em diante, o agente vai para o **1º andar · Laboratório**; do 21º, para o **2º andar · Terraço** (limite de 30).
+- Cada sala comporta **10 agentes**. Do 11º em diante, o agente vai para o **1º andar · Laboratório**; do 21º, para o **2º andar · Terraço** (limite de 30). O Eco e o Cairós, 11º e 12º, já ficam no Laboratório.
 - Jira, Zephyr, Jenkins e o quadro ficam no térreo: quem está em cima desce de elevador quando é chamado e volta para a mesa no fim. Bilhetes e relatórios entre andares também vão pelo elevador.
 - **Seguir a ação** (ligado por padrão) mostra o andar onde a cena está acontecendo. Clicar num andar fixa a visão nele; um ponto amarelo no botão indica atividade em outro andar.
 - Um agente novo aparece sozinho: basta que os eventos tragam o nome dele (até 20 letras).

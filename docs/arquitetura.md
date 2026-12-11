@@ -8,6 +8,10 @@ O agentes-qa-hub leva uma story do Jira até o resultado no ciclo do Zephyr Scal
 
 ```mermaid
 flowchart LR
+    Q[Quadro do Jira<br/>Pronto para teste · Em teste] --> C[Cairós]
+    P[npm run pedir] --> HE
+    C --> HE[Héstia<br/>fila do escritório]
+    HE --> S
     S[Story no Jira] --> H1[Hermes<br/>lê a story]
     H1 --> A[Atena<br/>avalia critérios<br/>gera cenários]
     A --> H2[Hermes<br/>cria casos no Zephyr]
@@ -16,7 +20,11 @@ flowchart LR
     H3 --> R[saida/STORY<br/>.feature · resumo · relatório]
     Z{{Zeus}} -. orquestra .-> H1 & A & H2 & F & H3
     T{{Têmis}} -. revisa antes de gravar .-> H2
+    H3 -. triagem e bug .-> M[Mnemósine]
+    T -. escalada, aprovação .-> E[Eco<br/>Teams · webhook · e-mail]
 ```
+
+A story chega pela fila do escritório: pedida à mão (`npm run pedir`) ou trazida pelo **Cairós** quando cai numa coluna de teste do quadro ([guia](guias/cairos.md)). O **Eco** repete fora do terminal o que precisa da pessoa ([guia](guias/eco.md)).
 
 Fora do fluxo, o **Argos** é um agente fixo e só de leitura: a cada poucos minutos consulta Jenkins, GitHub Actions e Zephyr, compara com a rodada anterior e avisa de falhas, lentidão e cenários instáveis ([guia](guias/argos.md), ADR 0010).
 
