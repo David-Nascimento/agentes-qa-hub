@@ -1,6 +1,6 @@
 # ADR 0020: coworking em 2.5D, com vida no escritório e sala de incidente
 
-- **Status:** Aceito
+- **Status:** Aceito; a "vida no escritório" (todos passeando) foi trocada pelo ADR 0023 (só o Hermes anda no fluxo; os outros saem para o café e para a sala de incidente)
 - **Data:** 2026-12-10
 - **Relacionados:** [ADR 0008](0008-painel-somente-leitura.md), [ADR 0009](0009-coworking-com-andares.md)
 

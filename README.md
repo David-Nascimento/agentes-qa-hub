@@ -8,7 +8,7 @@
 
 Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
 
-![Fluxo: story no Jira → Atena → Hermes → Hefesto → resultado no Zephyr; o Zeus orquestra, a Têmis supervisiona e revisa antes de gravar, e o Argos vigia as pipelines](docs/img/fluxo.png)
+![Fluxo: story no Jira → Atena → Hermes → Hefesto → resultado no Zephyr; o Zeus orquestra uma ou várias stories, a Têmis supervisiona e revisa antes de gravar, a Íris e a Mnemósine analisam, o Jano abre a porta para agentes de fora e o Argos vigia as pipelines](docs/img/fluxo.png)
 
 ![Coworking dos agentes em ação: o Hermes busca a story no Jira e entrega à Atena](docs/img/coworking.gif)
 
@@ -185,6 +185,7 @@ As skills chamam os comandos `npm run …`: o Antigravity raciocina e conversa, 
 agentes-qa-hub/
 ├── src/            cli → agentes → integracoes → core
 ├── mock/           Jira, Zephyr, Jenkins e IA falsos + dados/stories.json
+├── registro/       agentes de fora no fluxo (Jano) · exemplos/
 ├── test/           unit · integracao · projeto
 ├── src/painel/     coworking em 2.5D (somente leitura)
 ├── docs/           arquitetura · configuração · operação · segurança · guias/ · adr/
@@ -216,9 +217,14 @@ agentes-qa-hub/
 | Executores: GitHub Actions, comando local e JUnit (Playwright, Cypress, RSpec, Karate, pytest, k6) | ✅ no mock · ⏳ primeiro workflow real |
 | Íris: API + web + app na mesma story, cobertura por camada (Appium e Selenium no formato JUnit) | ✅ no mock · ⏳ primeiro app real |
 | Mnemósine: triagem, memória de erros e busca de bug no Jira | ✅ no mock · ⏳ Jira corporativo |
-| Pacote do Antigravity | ✅ 10 skills e 2 rules |
+| Jano: agentes de fora no fluxo (comando ou URL) | ✅ no mock, com o Ares de exemplo · ⏳ primeiro agente de outra equipe |
+| Várias stories ao mesmo tempo e incidente até a resolução | ✅ no mock |
+| Pacote do Antigravity | ✅ 11 skills e 2 rules |
 
 ## Próximos passos
+
+- Modo escritório: `npm run escritorio` deixa tudo de pé e `npm run pedir -- <STORY> --tarefas …` aponta só a story e as etapas (proposta).
+- Contrato `versao: 2` do Jano: agentes registrados propondo cenários e anotando resultados.
 
 - Validar a leitura e a primeira escrita no Jira/Zephyr corporativo.
 - Suporte a "Esquema do Cenário" (tabelas de exemplos) no `.feature` revisado.

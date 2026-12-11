@@ -23,7 +23,7 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0017](0017-mnemosine-memoria-de-erros.md) | Mnemósine: memória de erros e busca de bug já aberto | Aceito |
 | [0018](0018-iris-escolhe-as-camadas.md) | Íris escolhe as camadas de cada story pelos sinais dela | Aceito |
 | [0019](0019-adaptacao-a-outros-ambientes.md) | Adaptação a outros ambientes: perfis de .env, job pelo componente, casamento tolerante e diagnóstico de conexão | Aceito |
-| [0020](0020-coworking-2-5d.md) | Coworking em 2.5D, com vida no escritório e sala de incidente | Aceito |
+| [0020](0020-coworking-2-5d.md) | Coworking em 2.5D, com vida no escritório e sala de incidente | Aceito (vida no escritório revista no 0023) |
 | [0021](0021-noite-no-escritorio.md) | Noite no escritório, com uma sala por agente e etiqueta de ocupação | Aceito |
 | [0022](0022-provedores-de-ia.md) | Provedores de IA mais usados em três formatos (Anthropic, Gemini, OpenAI) | Aceito |
 | [0023](0023-mensageiro-e-movimento-suave.md) | Um mensageiro (Hermes) leva as demandas; todos nas mesas; personagens arredondados e movimento suave | Aceito |

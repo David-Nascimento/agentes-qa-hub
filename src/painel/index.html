@@ -163,8 +163,8 @@ const curto = (s, n = 34) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); 
 const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
 
 // ================================================================== agentes
-// Os quatro conhecidos têm visual próprio. Qualquer outro nome que aparecer nos eventos
-// ganha uma mesa automaticamente, com cores geradas a partir do nome.
+// Os agentes do núcleo têm visual próprio. Qualquer outro nome que aparecer nos eventos (um agente
+// registrado no Jano, por exemplo) ganha uma mesa automaticamente, com cores geradas a partir do nome.
 const CONHECIDOS = {
   Zeus:    { cor: '#5B4BB7', papel: 'orquestração',        cabelo: '#ECECEC', pele: '#EDC29A', calca: '#2B3A55', extra: 'zeus' },
   Atena:   { cor: '#2F7A4F', papel: 'critérios + cenários', cabelo: '#5B3A1E', pele: '#F2C9A0', calca: '#33415C', extra: 'atena' },
@@ -566,9 +566,7 @@ function atualizarLegendaTV() {
 }
 
 // ================================================================== planta do coworking (unidades de arte: 640 x 400)
-const W = 640, H = 400;
 const ZONA = { x0: 16, x1: 420, y0: 96, y1: 384 };   // área das mesas (cresce com o número de agentes)
-const CORREDOR_X = 432;                               // corredor vertical entre as mesas e as estações
 const ESTACOES = {
   quadro:  { visita: { x: 222, y: 86 } },
   jira:    { visita: { x: 500, y: 106 } },
@@ -581,10 +579,6 @@ const ESTACOES = {
   incidente3: { visita: { x: 560, y: 262 } }, // a Têmis, na cabeceira
   incidente4: { visita: { x: 574, y: 300 } }, // a Mnemósine, com a memória dos erros
   agua:     { visita: { x: 447, y: 96 } },     // bebedouro
-  sofa1:    { visita: { x: 466, y: 378 } },
-  sofa2:    { visita: { x: 494, y: 380 } },
-  torcida1: { visita: { x: 560, y: 160 } },    // perto do Jenkins, vendo o build
-  torcida2: { visita: { x: 540, y: 178 } },
 };
 
 const totalAndares = () => Math.max(1, Math.ceil(ORDEM.length / POR_ANDAR));
@@ -1245,7 +1239,7 @@ function voltaDoMensageiro() {
 }
 function receber(e) {
   // evento novo interrompe o passeio do mensageiro: ele segue de onde está para a próxima entrega
-  if (ambienteAtivo) { geracao++; ambienteAtivo = false; vidaTipo = null; voltarParaMesa(vidaAtores.filter(n => n !== MENSAGEIRO())); vidaAtores = []; }
+  if (ambienteAtivo) { geracao++; ambienteAtivo = false; voltarParaMesa(vidaAtores.filter(n => n !== MENSAGEIRO())); vidaAtores = []; }
   fila.push(e);
   if (fila.length > 120) for (const velho of fila.splice(0, fila.length - 30)) aplicar(velho, true);
   processar();
@@ -1265,7 +1259,7 @@ const CONVERSAS = [
   ['Quem quebrou o ambiente?', 'Não fui eu!'],
   ['Cobertura da web subiu', 'Boa!'],
 ];
-let vidaTipo = null, vidaAtores = [];
+let vidaAtores = [];
 let proximaVida = agora() + 6000;
 const sorteio = lista => lista[Math.floor(Math.random() * lista.length)];
 // colegas livres para o café: na mesa, parados, sem trabalho e sem falar
@@ -1287,11 +1281,11 @@ async function vidaNoEscritorio(tipo) {
   const m = MENSAGEIRO();
   const piso = m ? atores[m].piso : 0;
   const r = roteiro();
-  ambienteAtivo = true; vidaTipo = tipo;
+  ambienteAtivo = true;
   if (tipo === 'cafe') {
     // um colega (às vezes dois, com conversa) sai para o café e volta para a mesa
     const [a, b] = livres(Math.floor(Math.random() * totalAndares()));
-    if (!a) { ambienteAtivo = false; vidaTipo = null; return; }
+    if (!a) { ambienteAtivo = false; return; }
     const dupla = b && Math.random() < 0.5;
     const p = MESAS[a].piso;
     vidaAtores = dupla ? [a, b] : [a];
@@ -1322,7 +1316,7 @@ async function vidaNoEscritorio(tipo) {
     }
     await r.andar(m, `mesa:${m}`);
   }
-  if (r.vivo()) { ambienteAtivo = false; vidaTipo = null; vidaAtores = []; }
+  if (r.vivo()) { ambienteAtivo = false; vidaAtores = []; }
 }
 
 // os agentes conhecidos (CONHECIDOS) já começam com mesa; outros entram quando aparecerem nos eventos
@@ -2261,7 +2255,7 @@ const setStatus = (texto, classe) => { statusEl.textContent = texto; statusEl.cl
 
 const parametros = new URLSearchParams(location.search);
 // só na demonstração: ?demo=1&agentes=14 cria agentes de exemplo para mostrar os andares
-const EXEMPLOS = ['Apolo', 'Ártemis', 'Dionísio', 'Hera', 'Poseidon', 'Deméter', 'Ares', 'Afrodite', 'Héstia', 'Perséfone', 'Íris', 'Nice', 'Éolo', 'Selene', 'Hélio', 'Eos', 'Têmis', 'Nêmesis', 'Tique', 'Morfeu', 'Hebe', 'Cronos', 'Reia', 'Gaia', 'Urano', 'Pã'];
+const EXEMPLOS = ['Apolo', 'Ártemis', 'Dionísio', 'Hera', 'Poseidon', 'Deméter', 'Prometeu', 'Afrodite', 'Héstia', 'Perséfone', 'Atlas', 'Nice', 'Éolo', 'Selene', 'Hélio', 'Eos', 'Orfeu', 'Nêmesis', 'Tique', 'Morfeu', 'Hebe', 'Cronos', 'Reia', 'Gaia', 'Urano', 'Pã'];
 if (parametros.has('demo')) {
   setStatus('demonstração', 'demo');
   const quantos = Math.max(4, Math.min(MAX_AGENTES, Number(parametros.get('agentes')) || 4));

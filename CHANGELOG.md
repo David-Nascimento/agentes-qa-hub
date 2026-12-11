@@ -2,6 +2,12 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.25.1] - 2026-12-11
+
+### Alterado
+- Higienização: saíram estações e variáveis do painel que ficaram sem uso (sofá e torcida dos passeios antigos, corredor fixo, `vidaTipo`); nomes de exemplo dos andares que repetiam agentes reais (Íris, Têmis, Ares) foram trocados.
+- Documentação em dia: diagrama do fluxo com o Jano e várias stories; imagens e GIFs do painel refeitos com o mensageiro, a sala de incidente e a PORTARIA; README com a pasta `registro/`, o status do Jano e de várias stories e os próximos passos; ADR 0020 aponta a revisão do 0023.
+
 ## [0.25.0] - 2026-12-11
 
 ### Adicionado
