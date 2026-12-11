@@ -255,6 +255,12 @@ async function cena(e, r) {
       if (para === M) await r.falar(M, 'Vou gravar no ciclo', 'fala', 1000);
       break;
     }
+    case 'quadro': {
+      // ADR 0032: o Cairós vê a story cair na coluna de teste; o pedido segue para a Héstia
+      if (!tem('Cairós')) break;
+      await r.falar('Cairós', `${e.story} em "${e.status}"!`, 'fala', 1500);
+      break;
+    }
     case 'aviso': {
       // ADR 0031: o Eco repete fora do terminal (Teams, e-mail) o que precisa da pessoa
       if (!tem('Eco')) break;

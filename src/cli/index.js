@@ -27,6 +27,7 @@ import { aprovar, conexoesTexto, criarVigiaDeIncidentes, diagnosticarConexoes, r
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 import { criarClienteJenkins } from '../integracoes/jenkins.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
+import { criarCairos, rotuloTarefas } from '../agentes/cairos.js';
 import { CANAIS, configurado, criarEco, enderecoMascarado } from '../agentes/eco.js';
 import { bugsMarkdown, criarMnemosine } from '../agentes/mnemosine.js';
 import { chamarAgente, lerRegistro, montarEntrada, planoDoRegistro, planoTexto, PONTOS } from '../agentes/jano.js';
@@ -53,6 +54,9 @@ Uso:
   npm run pedir   -- <STORY> ... [--tarefas …] [--prioridade alta]   põe stories na fila do escritório
   npm run pedir   -- fila | ver <ID> | cancelar <ID> | retomar <ID>
   npm run hestia                            situação do escritório e da fila
+  npm run cairos                            colunas de teste reconhecidas no quadro do Jira (pt e en)
+  npm run cairos  -- agora                  olha o quadro uma vez e põe na fila o que caiu nas colunas de teste
+  npm run escritorio -- --quadro            escritório olhando o quadro (ou QUADRO_VIGIAR=true)
   npm run eco                               canais de aviso (Teams, webhook, e-mail) e o que o Eco avisa
   npm run eco -- testar [canal]             envia um aviso de teste (mesmo com DRY_RUN)
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
@@ -86,15 +90,15 @@ function separar(args) {
   let feature = null;
   let junit = null;
   let camadas = null;
-  const flags = { tarefas: null, prioridade: 0, repetir: false, semPainel: false, semArgos: false };
+  const flags = { tarefas: null, prioridade: 0, repetir: false, semPainel: false, semArgos: false, quadro: false, semQuadro: false };
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--tarefas' && args[i + 1]) {
       flags.tarefas = args[++i];
     } else if (args[i] === '--prioridade' && args[i + 1]) {
       const v = args[++i].toLowerCase();
       flags.prioridade = v === 'alta' ? 10 : v === 'baixa' ? -10 : Number(v) || 0;
-    } else if (['--repetir', '--sem-painel', '--sem-argos'].includes(args[i])) {
-      flags[{ '--repetir': 'repetir', '--sem-painel': 'semPainel', '--sem-argos': 'semArgos' }[args[i]]] = true;
+    } else if (['--repetir', '--sem-painel', '--sem-argos', '--quadro', '--sem-quadro'].includes(args[i])) {
+      flags[{ '--repetir': 'repetir', '--sem-painel': 'semPainel', '--sem-argos': 'semArgos', '--quadro': 'quadro', '--sem-quadro': 'semQuadro' }[args[i]]] = true;
     } else if (args[i] === '--feature' && args[i + 1]) {
       feature = args[++i];
     } else if (args[i] === '--junit' && args[i + 1]) {
@@ -226,7 +230,11 @@ async function main() {
       let parar = false;
       const argosLigado = !flags.semArgos && (cfg.jenkins?.url || cfg.github?.token) && process.env.ESCRITORIO_ARGOS !== 'false';
       const argos = argosLigado ? vigiar(cfg, { parar: () => parar }).catch(e => console.error(`Argos parou: ${resumirErro(e)}`)) : null;
-      console.log(`Héstia: peça stories em outro terminal com: npm run pedir -- <STORY> [--tarefas cenarios|casos|executar|tudo]${argos ? ' · Argos vigiando' : ''} · Ctrl+C fecha`);
+      // Cairós (ADR 0032): stories que caem nas colunas de teste do Jira entram sozinhas na fila
+      const quadroLigado = (cfg.quadro.ligado || flags.quadro) && !flags.semQuadro;
+      const cairos = quadroLigado ? criarCairos(cfg, { banco, registro: await lerRegistro(cfg.registro.pasta || 'registro') }) : null;
+      if (cairos) cairos.vigiar({ parar: () => parar }).catch(e => console.error(`Cairós parou: ${resumirErro(e)}`));
+      console.log(`Héstia: peça stories em outro terminal com: npm run pedir -- <STORY> [--tarefas cenarios|casos|executar|tudo]${argos ? ' · Argos vigiando' : ''}${cairos ? ' · Cairós olhando o quadro do Jira' : ''} · Ctrl+C fecha`);
       await new Promise(fim => process.once('SIGINT', async () => {
         console.log('\nHéstia: fechando o escritório (esperando até 30 s as stories em andamento; elas retomam no próximo início)…');
         parar = true;
@@ -236,6 +244,30 @@ async function main() {
         fim();
       }));
       process.exit(0);
+      break;
+    }
+    case 'cairos': {
+      // Cairós (ADR 0032): as colunas de teste do quadro; uma olhada agora; ou vigiar sem o escritório
+      if (!banco) throw erroCom('Cairós: sem banco', 'configuracao', 'O Cairós põe as stories na fila do escritório: não use BANCO=off.');
+      const cairos = criarCairos(cfg, { banco, registro: await lerRegistro(cfg.registro.pasta || 'registro') });
+      const [acao] = resto;
+      const c = await cairos.lerColunas();
+      if (!acao || acao === 'colunas') {
+        console.log(`Cairós · projeto ${cfg.jira.project} · tipos: ${c.tipos.join(', ')}`);
+        console.log(`  pronto para teste: ${c.pronto.join(', ') || '— (diga em QUADRO_COLUNAS_PRONTO)'} → ${rotuloTarefas(cairos.tarefas.pronto)}`);
+        console.log(`  em teste:          ${c.emTeste.join(', ') || '— (diga em QUADRO_COLUNAS_EM_TESTE)'} → ${rotuloTarefas(cairos.tarefas.emTeste)}`);
+        console.log(`  outras colunas:    ${c.outras.join(', ') || '—'}`);
+        console.log(cfg.quadro.ligado ? 'Ligado: o npm run escritorio olha o quadro a cada ' + cfg.quadro.intervaloS + ' s.' : 'Desligado: QUADRO_VIGIAR=true no .env (ou npm run escritorio -- --quadro) para o escritório olhar o quadro.');
+      } else if (acao === 'agora') {
+        const r = await cairos.rodada();
+        console.log(`Cairós: ${r.atuais.length} story(ies) nas colunas de teste${r.primeira ? ' (primeira olhada)' : ''}; ${r.novos.filter(n => n.novo).length} nova(s) na fila.`);
+        for (const n of r.novos) console.log(`  ${n.novo ? '+' : '='} ${n.story} · "${n.status}" → pedido #${n.pedido}`);
+        if (r.novos.some(n => n.novo) && !banco.trava.situacao().aberto) console.log('O escritório está fechado: os pedidos esperam até você rodar npm run escritorio.');
+      } else if (acao === 'vigiar') {
+        let parar = false;
+        process.once('SIGINT', () => { parar = true; });
+        await cairos.vigiar({ parar: () => parar });
+      } else console.log(AJUDA);
       break;
     }
     case 'eco': {
@@ -441,6 +473,7 @@ function descreverComando(agente, resto, cfg) {
     case 'escritorio': return { agente: 'Héstia', acao: 'abrir o escritório' };
     case 'pedir': return { agente: 'Héstia', acao: resto[0] && /^[a-z]/.test(resto[0]) ? `${resto[0]} na fila` : `pedir ${resto.join(', ') || '?'}` };
     case 'hestia': return { agente: 'Héstia', acao: 'mostrar o escritório' };
+    case 'cairos': return { agente: 'Cairós', acao: resto[0] === 'agora' ? 'olhar o quadro do Jira' : resto[0] === 'vigiar' ? 'vigiar o quadro do Jira' : 'ler as colunas do quadro' };
     case 'eco': return { agente: 'Eco', acao: resto[0] === 'testar' ? `enviar um aviso de teste${resto[1] ? ` pelo ${resto[1]}` : ''}` : 'mostrar os canais de aviso' };
     case 'jano': return { agente: 'Jano', acao: resto[0] === 'testar' ? `testar o agente ${resto[1] || '?'}` : resto[0] === 'plano' ? `montar o plano da ${resto[1] || '?'}` : 'ler o registro de agentes' };
     case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}`, 'abrir-bugs': `abrir os bugs propostos da ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };

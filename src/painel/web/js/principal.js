@@ -256,6 +256,7 @@ async function demo() {
   const roteiroDemo = [
     [600, { agente: 'Argos', tipo: 'monitor_inicio' }],
     [900, { agente: 'Argos', tipo: 'monitor', rodada: 1, pipelines: pipesDemo({ numero: 47, resultado: 'success', sucesso: 88 }, { numero: 11, resultado: 'SUCCESS', duracaoS: 190, sucesso: 83 }), lentos: lentosDemo.slice(1), fora: [], alertas: 0 }],
+    [300, { agente: 'Cairós', tipo: 'quadro', story: 'PROJ-101', coluna: 'emTeste', status: 'Em teste', pedido: 1, novo: true, msg: 'PROJ-101 caiu em "Em teste" → pedido #1 (gravar)' }],
     [500, { agente: 'Héstia', tipo: 'pedido', story: 'PROJ-101', pedido: 1, estado: 'aguardando', tarefas: ['gravar'] }],
     [300, { agente: 'Héstia', tipo: 'pedido', story: 'PROJ-102', pedido: 2, estado: 'aguardando', tarefas: ['gravar'] }],
     [300, { agente: 'Héstia', tipo: 'pedido', story: 'PROJ-101', pedido: 1, estado: 'rodando', tarefas: ['gravar'], tentativa: 1 }],

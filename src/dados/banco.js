@@ -11,6 +11,7 @@ import { criarPontos } from './pontos.js';
 import { criarEventos } from './eventos.js';
 import { criarTrava } from './trava.js';
 import { criarIncidentes } from './incidentes.js';
+import { criarQuadro } from './quadro.js';
 
 // Cada migração roda uma vez, em ordem; PRAGMA user_version guarda até onde o arquivo já foi.
 // Nunca edite uma migração publicada: crie a próxima.
@@ -72,6 +73,13 @@ export const MIGRACOES = [
      por TEXT
    );
    CREATE INDEX incidentes_abertos ON incidentes (resolvido_em, story);`,
+  // 3 · quadro do Jira: a última coluna em que o Cairós viu cada story (ADR 0032)
+  `CREATE TABLE quadro (
+     story TEXT PRIMARY KEY,
+     coluna TEXT NOT NULL,
+     status TEXT NOT NULL,
+     visto_em TEXT NOT NULL
+   );`,
 ];
 
 export { emTransacao };
@@ -107,6 +115,7 @@ export function abrirBanco(arquivo = 'saida/agentes.db', { agora = () => new Dat
     eventos: criarEventos(db),
     trava: criarTrava(db, quando),
     incidentes: criarIncidentes(db, quando),
+    quadro: criarQuadro(db, quando),
     fechar: () => db.close(),
   };
 }

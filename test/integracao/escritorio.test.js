@@ -1,7 +1,7 @@
 // Degrau 1 (ADR 0026): escritório com fila, retomada por etapa e barramento de eventos no banco.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -209,4 +209,59 @@ test('retomada no Zephyr: cada caso criado vai para o ponto na hora e, se a qued
   mock.reset();
   await hermes.criarCasos(cenarios.slice(0, 1), 'PROJ-101', { conferirAntes: false });
   assert.equal(mock.estado().casos.length, 1);
+});
+
+test('Cairós (ADR 0032): a story que cai em "Pronto para Teste" vai para a fila com cenários; em "Em teste", com o fluxo inteiro e o .feature revisado', async () => {
+  mock.reset();
+  const banco = abrirBanco(join(pasta, 'quadro.db'));
+  const vistos = [];
+  const tirar = adicionarDestino(e => vistos.push(e));
+  const mover = (story, status) => fetch(`${base}/__mover`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ story, status }) });
+  try {
+    const cfg = carregarConfig(env());
+    const cairos = (await import('../../src/agentes/cairos.js')).criarCairos(cfg, { banco, saida: pasta });
+    const c = await cairos.lerColunas();
+    assert.deepEqual([c.pronto, c.emTeste, c.tipos], [['Pronto para Teste'], ['Em teste'], ['Story']]);
+    // primeira olhada: a PROJ-103 já estava em teste → só registra
+    const r1 = await cairos.rodada();
+    assert.equal(r1.primeira, true);
+    assert.deepEqual(r1.registrar.map(a => a.story), ['PROJ-103']);
+    assert.equal(banco.fila.listar().length, 0);
+    // a PROJ-101 cai em "Pronto para Teste": pedido só de cenários
+    await mover('PROJ-101', 'Pronto para Teste');
+    const r2 = await cairos.rodada();
+    assert.deepEqual(r2.novos.map(n => [n.story, n.coluna, n.novo]), [['PROJ-101', 'pronto', true]]);
+    const [p1] = banco.fila.listar();
+    assert.deepEqual([p1.story, p1.tarefas, p1.opcoes.ate, p1.por], ['PROJ-101', ['cenarios'], 'cenarios', 'Cairós']);
+    // nada mudou: não enfileira de novo
+    assert.equal((await cairos.rodada()).novos.length, 0);
+    // o QA revisou o .feature e a story foi para "Em teste": fluxo inteiro com o revisado
+    await mkdir(join(pasta, 'PROJ-101'), { recursive: true });
+    await writeFile(join(pasta, 'PROJ-101', 'PROJ-101.feature'), 'Funcionalidade: x\n');
+    await mover('PROJ-101', 'Em teste');
+    const r4 = await cairos.rodada();
+    assert.deepEqual(r4.novos.map(n => [n.story, n.coluna]), [['PROJ-101', 'emTeste']]);
+    const p2 = banco.fila.ver(r4.novos[0].pedido);
+    assert.deepEqual([p2.tarefas, p2.opcoes.ate, p2.opcoes.feature], [['gravar'], 'gravar', join(pasta, 'PROJ-101', 'PROJ-101.feature')]);
+    // voltou para desenvolvimento e depois para teste de novo: entra de novo
+    await mover('PROJ-101', 'Em desenvolvimento');
+    assert.deepEqual((await cairos.rodada()).sairam, ['PROJ-101']);
+    assert.equal(banco.fila.pegar('teste').id, p1.id);
+    banco.fila.concluir(p1.id, 'ok');
+    await mover('PROJ-101', 'Pronto para Teste');
+    assert.equal((await cairos.rodada()).novos[0].novo, true);
+    const ev = vistos.filter(e => e.tipo === 'quadro');
+    assert.match(ev[0].msg, /PROJ-101 caiu em "Pronto para Teste" → pedido #\d+ \(cenarios\)/);
+    assert.ok(vistos.some(e => e.tipo === 'pedido' && e.agente === 'Héstia' && e.estado === 'aguardando'));
+  } finally { tirar(); banco.fechar(); }
+});
+
+test('Cairós: coluna desconhecida e tarefa errada param com o que fazer', async () => {
+  const banco = abrirBanco(join(pasta, 'quadro2.db'));
+  try {
+    const mod = await import('../../src/agentes/cairos.js');
+    assert.throws(() => mod.criarCairos(carregarConfig(env({ QUADRO_TAREFAS_PRONTO: 'testar' })), { banco }), /Tarefa desconhecida: testar/);
+    const semTipo = mod.criarCairos(carregarConfig(env({ QUADRO_TIPOS: 'Epic' })), { banco });
+    await assert.rejects(semTipo.lerColunas(), e => /nenhum tipo de story/.test(e.message) && /Story, Bug/.test(e.acao));
+  } finally { banco.fechar(); }
 });

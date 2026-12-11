@@ -380,7 +380,7 @@ function puffs() { [[456, 358, '#F59E0B'], [482, 364, '#8B5CF6'], [508, 358, '#E
 function maquinaLanches() { caixa(446, 120, 470, 140, 48, ['#14B8A6', '#0F766E', '#0B5E57']); }
 
 // ---------- salas dos agentes (ADR 0021): divisórias baixas com vidro, porta na frente e etiqueta de ocupação
-const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA', Jano: 'PORTARIA', 'Héstia': 'RECEPÇÃO', Eco: 'AVISOS' };
+const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA', Jano: 'PORTARIA', 'Héstia': 'RECEPÇÃO', Eco: 'AVISOS', 'Cairós': 'QUADRO' };
 const nomeSala = n => NOME_SALA[n] || n.toUpperCase();
 function trechosDivisoria(m) { // cada parede em pedaços curtos, para a ordem de desenho funcionar com quem passa
   const { x0, x1, y0, y1, porta } = m.sala, t = [];
@@ -508,6 +508,13 @@ function objetoDaMesa(extra, x, y, t) {
     }
     case 'mnemosine': rr(cx - 7, cy - 8, 14, 9, 1, '#8E6B4E'); ['#FFF7E0', '#F6D7E4', '#D6E9F8'].forEach((c, k) => rr(cx - 5 + k * 4, cy - 11 + (k % 2), 3, 5, 0.5, c)); break;
     case 'hestia': rr(cx - 3, cy - 4, 6, 4, 1.5, '#8A5A2B'); g.fillStyle = `rgba(255,170,60,${0.75 + Math.sin(t / 180) * 0.2})`; g.beginPath(); g.ellipse(cx, cy - 7, 2.2, 3.4 + Math.sin(t / 120) * 0.5, 0, 0, Math.PI * 2); g.fill(); break;
+    case 'cairos': { // um mini quadro com três colunas e um cartão passando para "em teste"
+      rr(cx - 9, cy - 11, 18, 10, 1, '#F4EFE3');
+      for (const k of [0, 1]) g.fillRect(cx - 3 + k * 6, cy - 10, 0.6, 8);
+      ['#F2C14E', '#3FA7D6', '#2F9E6B'].forEach((c, k) => rr(cx - 8 + k * 6, cy - 9 + (k % 2), 4, 2.4, 0.5, c));
+      rr(cx - 8 + ((t / 900) % 3) * 6, cy - 5.5, 4, 2.4, 0.5, '#E5484D');
+      break;
+    }
     case 'eco': { // megafone; as ondas aparecem logo depois de um aviso
       g.fillStyle = '#E9E4D8'; g.beginPath(); g.moveTo(cx - 6, cy - 6); g.lineTo(cx + 2, cy - 10); g.lineTo(cx + 2, cy - 1); g.lineTo(cx - 6, cy - 4); g.fill();
       rr(cx - 8, cy - 6, 3, 3, 0.8, '#3E8E7E');

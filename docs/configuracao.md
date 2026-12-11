@@ -97,6 +97,11 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 | `MNEMOSINE_BUG_TIPO` | `Bug` | Tipo da issue |
 | `MNEMOSINE_BUG_LIGACAO` | `Relates` | Tipo de ligação do bug com a story |
 | `MNEMOSINE_MAX_BUGS` | `3` | Bugs por execução |
+| `QUADRO_VIGIAR` | `false` | Cairós: o escritório olha o quadro do Jira ([guia](guias/cairos.md)) |
+| `QUADRO_COLUNAS_PRONTO` · `QUADRO_COLUNAS_EM_TESTE` | — | Nomes do time para as colunas de teste (vencem os sinônimos pt/en) |
+| `QUADRO_TAREFAS_PRONTO` · `QUADRO_TAREFAS_EM_TESTE` | `cenarios` · `tudo` | Tarefas de cada coluna |
+| `QUADRO_TIPOS` · `QUADRO_JQL` | story · — | Tipos que contam como story; filtro a mais |
+| `QUADRO_INTERVALO_S` · `QUADRO_PRIMEIRA` | `60` · `registrar` | De quanto em quanto olha; o que fazer com o que já estava nas colunas |
 | `AVISOS_CANAIS` | vazio | Eco: `teams`, `webhook`, `email` ([guia](guias/eco.md)) |
 | `AVISOS_EVENTOS` | `escalada,aprovacao,bug,resolvido` | O que vira aviso (também `falha`, `pedido`) |
 | `AVISOS_SILENCIO_MIN` | `30` | Minutos sem repetir o mesmo aviso |

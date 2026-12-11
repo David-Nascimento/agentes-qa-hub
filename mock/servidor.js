@@ -68,7 +68,7 @@ export function criarMock({
 } = {}) {
   let estado;
   const reset = () => {
-    estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], issues: [], escritas: 0, seq: { caso: 0, fila: 0, build: 0, resultado: 0 } };
+    estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], issues: [], colunas: {}, escritas: 0, seq: { caso: 0, fila: 0, build: 0, resultado: 0 } };
     if (historico) semearHistorico(estado);
   };
   reset();
@@ -108,6 +108,8 @@ export function criarMock({
 
     if (p === '/__estado') return json(res, 200, estado);
     if (p === '/__reset' && req.method === 'POST') return reset(), json(res, 204);
+    // só do mock: arrasta a story para outra coluna do quadro (para testar o Cairós)
+    if (p === '/__mover' && req.method === 'POST') { const b = await lerCorpo(req); estado.colunas[b.story] = b.status; return json(res, 200, { story: b.story, status: b.status }); }
     for (const [rota, vezes] of Object.entries(instavel)) {
       const [metodo, prefixo] = rota.split(' ');
       const chave = `instavel:${rota}`;
@@ -233,6 +235,16 @@ export function criarMock({
       const sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const termos = sem(jql.match(/text\s*~\s*"([^"]*)"/)?.[1] || '').split(/\s+/).filter(Boolean).map(t => t.slice(0, 6));
       const soAbertos = /statusCategory\s*!=\s*Done/i.test(jql);
+      // quadro (Cairós, ADR 0032): status in (...) e issuetype in (...), com as colunas movidas por /__mover
+      const statusIn = jql.match(/status in \(([^)]*)\)/i)?.[1];
+      if (statusIn) {
+        const nomes = [...statusIn.matchAll(/"([^"]*)"/g)].map(x => x[1]);
+        const tipos = [...(jql.match(/issuetype in \(([^)]*)\)/i)?.[1] || '').matchAll(/"([^"]*)"/g)].map(x => x[1]);
+        const achados = Object.entries(STORIES)
+          .map(([key, f]) => [key, { ...f, status: { name: estado.colunas[key] || f.status?.name } }])
+          .filter(([, f]) => nomes.includes(f.status.name) && (!tipos.length || tipos.includes(f.issuetype?.name)));
+        return json(res, 200, { total: achados.length, issues: achados.map(([key, f]) => ({ key, fields: { summary: f.summary, status: f.status, issuetype: f.issuetype } })) });
+      }
       // bug aberto pelos agentes, pelo rótulo do erro (Mnemósine, ADR 0030)
       const rotulo = jql.match(/labels\s*=\s*"([^"]+)"/)?.[1];
       if (rotulo) {
@@ -245,6 +257,16 @@ export function criarMock({
         .filter(([, f]) => { const t = sem(`${f.summary} ${typeof f.description === 'string' ? f.description : ''}`); return termos.some(x => t.includes(x)); })
         .map(([key, f]) => ({ key, fields: { summary: f.summary, description: f.description, status: f.status } }));
       return json(res, 200, { total: issues.length, issues });
+    }
+    // colunas do quadro por tipo (Cairós): o fluxo de um time que mistura português e inglês
+    const m0 = p.match(/^\/rest\/api\/2\/project\/([^/]+)\/statuses$/);
+    if (m0 && req.method === 'GET') {
+      if (decodeURIComponent(m0[1]) !== 'PROJ') return json(res, 404, { errorMessages: ['Projeto não existe'] });
+      const fluxo = ['A fazer', 'Refinamento', 'Pronta para desenvolvimento', 'Em desenvolvimento', 'Pronto para Teste', 'Em teste', 'Concluído'];
+      return json(res, 200, [
+        { name: 'Story', statuses: fluxo.map((name, i) => ({ id: String(i + 1), name })) },
+        { name: 'Bug', statuses: ['Em andamento', 'Ready for QA', 'Concluído'].map((name, i) => ({ id: String(20 + i), name })) },
+      ]);
     }
     if (p === '/rest/api/2/issue' && req.method === 'POST') {
       const b = await lerCorpo(req);

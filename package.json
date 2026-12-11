@@ -1,6 +1,6 @@
 {
   "name": "agentes-qa-hub",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins), Zeus (orquestrador), Argos (monitor contínuo) e Têmis (supervisora), Mnemósine (memória e triagem) e Íris (cobertura por camada).",
   "type": "module",
   "private": true,
@@ -21,6 +21,7 @@
     "pedir": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli/index.js pedir",
     "hestia": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli/index.js hestia",
     "eco": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli/index.js eco",
+    "cairos": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli/index.js cairos",
     "mnemosine": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli/index.js mnemosine",
     "iris": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/cli/index.js iris",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",

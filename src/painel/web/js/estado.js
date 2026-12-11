@@ -16,6 +16,7 @@ const CONHECIDOS = {
   'Íris':    { cor: '#1F7FBF', papel: 'cobertura por camada', cabelo: '#5A3A22', pele: '#B9825A', calca: '#2B3A55', extra: 'iris' },
   'Héstia':  { cor: '#C2542D', papel: 'guardiã do escritório', cabelo: '#4A2A1C', pele: '#E6B08A', calca: '#3A2E40', extra: 'hestia' },
   Jano:      { cor: '#9A6B2F', papel: 'porteiro dos agentes', cabelo: '#2E2A26', pele: '#D9A77E', calca: '#3A2E4A', extra: 'jano' },
+  'Cairós':  { cor: '#B5872F', papel: 'quadro do Jira', cabelo: '#2A2433', pele: '#D9A77E', calca: '#2B3A55', extra: 'cairos' },
   Eco:       { cor: '#3E8E7E', papel: 'avisos (Teams, e-mail)', cabelo: '#6B4A2E', pele: '#EBC39C', calca: '#2B3A55', extra: 'eco' },
 };
 const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
@@ -223,6 +224,12 @@ function aplicar(e, recente) {
     case 'log':
       if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!f || f.fim || e.agente === f.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
       break;
+    case 'quadro':
+      marcar('Cairós', 'ok', t, 5000);
+      break;
+    case 'quadro_rodada':
+      marcar('Cairós', 'trabalhando', t, 2500);
+      break;
     case 'aviso':
       marcar('Eco', (e.canais || []).length ? 'ok' : 'erro', t, 5000);
       break;
@@ -260,6 +267,7 @@ function aplicar(e, recente) {
   }
   for (const i of e._resolveu || []) { feed.unshift({ ts, agente: 'Têmis', msg: `Incidente ${i.story ? `da ${i.story} ` : ''}(etapa ${i.etapa || '?'}) resolvido: ${i.via}`, erro: false }); feed.splice(80); }
   if (e.tipo === 'pedido') { const txt = { aguardando: e.retomado ? 'volta para a fila (retoma do último ponto)' : 'na fila', rodando: e.tentativa > 1 ? 'retomando' : 'começou', feito: e.resumo ? e.resumo.replace(/^\S+\s/, '') : 'terminou', erro: `parou: ${e.msg || 'erro'}` }[e.estado] || e.estado; feed.unshift({ ts, agente: 'Héstia', msg: `Pedido #${e.pedido} ${e.story}${e.tarefas?.length ? ` (${e.tarefas.join(', ')})` : ''}: ${txt}`, erro: e.estado === 'erro' }); feed.splice(80); }
+  if (e.tipo === 'quadro') { feed.unshift({ ts, agente: 'Cairós', msg: e.msg || `${e.story} caiu em ${e.status}`, erro: false }); feed.splice(80); }
   if (e.tipo === 'aviso') { feed.unshift({ ts, agente: 'Eco', msg: e.msg || 'Aviso enviado', erro: !(e.canais || []).length }); feed.splice(80); }
   if (e.tipo === 'bug') { feed.unshift({ ts, agente: 'Mnemósine', msg: e.jaExistia ? `${e.caso}: o mesmo erro já tem o bug ${e.bug}` : `Bug ${e.bug} aberto para ${e.caso}`, erro: false }); feed.splice(80); }
   if (e.tipo === 'trabalho_inicio') { feed.unshift({ ts, agente: 'Jano', msg: `${e.para} (${e.papel || 'agente registrado'}) entra no fluxo da ${e.story || 'story'}`, erro: false }); feed.splice(80); }

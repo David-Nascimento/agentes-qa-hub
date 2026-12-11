@@ -39,6 +39,7 @@ src/
 │   ├── mnemosine.js memória: triagem, erros já vistos, busca de bug, bug de falha nova (ADR 0030)
 │   ├── jano.js     porteiro: agentes de fora (registro/*.json), em qualquer linguagem (ADR 0025)
 │   ├── eco.js      avisos fora do terminal: Teams, webhook, e-mail (ADR 0031)
+│   ├── cairos.js   quadro do Jira: colunas de teste (pt/en) → fila do escritório (ADR 0032)
 │   ├── hestia.js   guardiã do escritório: fila de pedidos, retomada e tarefas (ADR 0026)
 │   ├── zeus.js     orquestração, pontos de controle por etapa e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada
@@ -55,6 +56,7 @@ src/
 │   ├── pontos.js     pontos de controle por pedido e etapa (retomada sem duplicar)
 │   ├── eventos.js    barramento de eventos (o painel lê daqui)
 │   ├── incidentes.js incidentes abertos e resolvidos (a regra é da Têmis)
+│   ├── quadro.js     a última coluna de teste em que cada story foi vista (Cairós)
 │   ├── trava.js      um escritório por banco, com sinal de vida
 │   └── transacao.js  transação curta (BEGIN IMMEDIATE)
 └── core/         Infraestrutura comum

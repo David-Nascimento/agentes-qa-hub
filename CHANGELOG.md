@@ -2,6 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.28.0] - 2026-12-11
+
+### Adicionado
+- **Cairós, o quadro do Jira na esteira** (ADR 0032): a story que cai em "Pronto para teste" ou "Em teste" entra sozinha na fila do escritório. Reconhece os nomes em português e inglês ("Ready for QA", "Ready for Test", "In Test", "Testing", "QA", "Homologação"…), sem acento e sem caixa, e aceita os nomes do time (`QUADRO_COLUNAS_PRONTO`, `QUADRO_COLUNAS_EM_TESTE`). Pronto → `cenarios`; em teste → `tudo`, com o `.feature` revisado quando existe. `npm run cairos`, `npm run cairos -- agora` e `npm run escritorio -- --quadro` (ou `QUADRO_VIGIAR=true`).
+- Banco: migração 3 (tabela `quadro`). Jira: `GET /rest/api/2/project/{projeto}/statuses` (só leitura).
+- No painel, a mesa QUADRO do Cairós, no andar de cima.
+
 ## [0.27.0] - 2026-12-11
 
 ### Adicionado

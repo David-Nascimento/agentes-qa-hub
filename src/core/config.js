@@ -155,6 +155,18 @@ export function carregarConfig(e = env) {
     eventos: { arquivo: e.EVENTOS_ARQUIVO || '' },
     // banco do escritório (ADR 0026): o CLI liga (saida/agentes.db); os testes, só com BANCO_ARQUIVO
     banco: { arquivo: e.BANCO_ARQUIVO || '' },
+    // Cairós: stories que caem nas colunas de teste do Jira entram sozinhas na fila (ADR 0032)
+    quadro: {
+      ligado: e.QUADRO_VIGIAR === 'true',
+      colunasPronto: lista(e.QUADRO_COLUNAS_PRONTO),
+      colunasEmTeste: lista(e.QUADRO_COLUNAS_EM_TESTE),
+      tarefasPronto: e.QUADRO_TAREFAS_PRONTO || 'cenarios',
+      tarefasEmTeste: e.QUADRO_TAREFAS_EM_TESTE || 'tudo',
+      tipos: lista(e.QUADRO_TIPOS),
+      jql: e.QUADRO_JQL || '',
+      intervaloS: Math.max(15, num(e.QUADRO_INTERVALO_S, 60)),
+      primeira: e.QUADRO_PRIMEIRA === 'enfileirar' ? 'enfileirar' : 'registrar',
+    },
     // Eco: avisos fora do terminal (ADR 0031). Os endereços e a senha são segredos: só no .env.
     avisos: {
       canais: lista(e.AVISOS_CANAIS).map(c => c.toLowerCase()),

@@ -19,6 +19,12 @@ npm run pedir -- PROJ-104 --tarefas executar --prioridade alta
 npm run pedir -- PROJ-105 --tarefas casos,Ares    # e só o Ares do registro do Jano
 ```
 
+Ou deixe o **Cairós** olhar o quadro do Jira: a story que cai em "Pronto para teste" ou "Em teste" (também Ready for QA, In Test…) entra sozinha na fila ([guia do Cairós](cairos.md)):
+
+```bash
+npm run escritorio -- --quadro    # ou QUADRO_VIGIAR=true no .env
+```
+
 Acompanhar e corrigir:
 
 ```bash

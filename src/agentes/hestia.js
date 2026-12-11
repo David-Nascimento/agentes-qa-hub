@@ -45,7 +45,7 @@ export function criarHestia(cfg, { banco, paralelo = cfg.zeus?.paralelo || 1, in
 
   async function rodarPedido(p) {
     const opcoes = p.opcoes || {};
-    dizer(`pedido #${p.id}: ${p.story} (${p.tarefas.join(', ')})${p.tentativas > 1 ? ` · retomando, tentativa ${p.tentativas}` : ''}`);
+    dizer(`pedido #${p.id}: ${p.story} (${p.tarefas.map(x => (x === 'gravar' ? 'tudo' : x)).join(', ')})${p.tentativas > 1 ? ` · retomando, tentativa ${p.tentativas}` : ''}`);
     avisar(p, 'rodando', { tentativa: p.tentativas });
     try {
       const r = await executar(cfg, p.story, {

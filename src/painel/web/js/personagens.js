@@ -10,6 +10,7 @@ const ICONES = {
   iris: new Path2D('M12 3 21 19H3z'), mnemosine: new Path2D('M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14'),
   hestia: new Path2D('M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-2-1-4 0-7z'),
   jano: new Path2D('M8 9a4 4 0 1 0 0.01 0zM12 11h9M18 11v4M21 11v3'),
+  cairos: new Path2D('M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9'),
   eco: new Path2D('M3 10v4h4l5 4V6L7 10zM15 9c1.5 1.5 1.5 4.5 0 6M18 6c3 3 3 9 0 12'),
 };
 function cabeloPadrao(cor) { g.fillStyle = cor; g.beginPath(); g.moveTo(-11, -2); g.bezierCurveTo(-11, -11, -5, -15, 0, -15); g.bezierCurveTo(5, -15, 11, -11, 11, -2); g.bezierCurveTo(7, -6, 3, -7, 0, -7); g.bezierCurveTo(-3, -7, -7, -6, -11, -2); g.fill(); }
@@ -66,6 +67,12 @@ function cabeca(a, costas, t, piscando, olhar, humor = 0) {
       olhos('#2A2433'); cabeloPadrao('#4A2A1C');
       circ(0, -11.5, 5, '#4A2A1C');
       g.fillStyle = '#F2A13A'; g.beginPath(); g.moveTo(5.5, -11); g.quadraticCurveTo(8.5, -15, 6.5, -18); g.quadraticCurveTo(4, -14.5, 5.5, -11); g.fill();
+      break;
+    case 'cairos':
+      // o deus do momento certo: careca atrás e um topete na frente (a oportunidade se agarra pela frente)
+      olhos('#2A2433');
+      g.fillStyle = '#2A2433'; g.beginPath(); g.moveTo(-3, -10.5); g.quadraticCurveTo(0, -19 - Math.sin(t / 300), 4, -12); g.quadraticCurveTo(1, -12, -3, -10.5); g.fill();
+      rr(-11.5, -7, 23, 2.4, 1.2, '#B5872F');
       break;
     case 'eco':
       // ninfa da montanha: cabelo longo com coroa de folhas

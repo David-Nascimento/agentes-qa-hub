@@ -24,6 +24,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | **Jano** | Porteiro dos agentes de fora: cada `registro/<nome>.json` **põe um agente de qualquer linguagem no fluxo** (comando ou URL), num dos cinco pontos e só nas stories que combinam; o Zeus chama e junta o parecer no relatório. [Guia](docs/guias/jano.md). |
 | **Héstia** | Guardiã do escritório: com `npm run escritorio` de pé, **pega os pedidos da fila** (`npm run pedir -- <STORY> --tarefas …`), entrega ao Zeus com o ponto de controle de cada etapa e anota como terminou; se cair, retoma sem duplicar. [Guia](docs/guias/escritorio.md). |
 | **Eco** | Avisos fora do terminal: repete no **Teams**, num webhook ou por **e-mail** o que precisa de você (escalada, aprovação, bug aberto, incidente resolvido), com o que fazer. [Guia](docs/guias/eco.md). |
+| **Cairós** | O momento certo: olha o **quadro do Jira** e, quando uma story cai em **"Pronto para teste"** ou **"Em teste"** (também Ready for QA, In Test, Testing ou os nomes do seu time), põe na fila do escritório com as tarefas daquela coluna. [Guia](docs/guias/cairos.md). |
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
 
 **Sem dependências** (só Node.js 22.13+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
@@ -34,7 +35,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 243 testes
+npm test                      # 249 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -48,7 +49,7 @@ npm run pedir -- PROJ-102                              # o fluxo inteiro
 npm run pedir -- fila
 ```
 
-Se o escritório cair no meio, o pedido volta para a fila e retoma de onde parou, sem duplicar nada ([guia do escritório](docs/guias/escritorio.md)).
+Se o escritório cair no meio, o pedido volta para a fila e retoma de onde parou, sem duplicar nada ([guia do escritório](docs/guias/escritorio.md)). Com `npm run escritorio -- --quadro`, o Cairós põe sozinho na fila as stories que caem em "Pronto para teste" ou "Em teste" no Jira ([guia do Cairós](docs/guias/cairos.md)).
 
 Resultado do `npm run zeus -- PROJ-101`: 4 casos criados, **3 ok e 1 falha** (o mock reprova de propósito a "conta bloqueada", para mostrar o caminho da falha). Veja `saida/PROJ-101/` e `http://localhost:8089/__estado`.
 
@@ -214,14 +215,14 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, ambientes, várias stories, escritório (Héstia), Jano (agentes de fora), IA, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (31 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (32 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (243 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (249 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
@@ -233,9 +234,10 @@ agentes-qa-hub/
 | Mnemósine: triagem, memória de erros e busca de bug no Jira | ✅ no mock · ⏳ Jira corporativo |
 | Jano: agentes de fora no fluxo (comando ou URL) | ✅ no mock, com o Ares de exemplo · ⏳ primeiro agente de outra equipe |
 | Várias stories ao mesmo tempo e incidente até a resolução | ✅ no mock |
+| Cairós: colunas de teste do Jira (pt e en) entram sozinhas na fila | ✅ no mock e pelo escritório · ⏳ primeiro quadro real |
 | Esquema do Cenário, bug de falha nova (Mnemósine) e avisos no Teams/e-mail (Eco) | ✅ no mock e com servidores locais · ⏳ primeiro webhook e primeiro bug reais |
 | Escritório: fila, retomada por etapa e banco (Héstia, degrau 1) | ✅ no mock e pelo terminal · ⏳ primeira fila com o Jenkins real |
-| Pacote do Antigravity | ✅ 13 skills e 2 rules |
+| Pacote do Antigravity | ✅ 14 skills e 2 rules |
 
 ## Próximos passos
 
