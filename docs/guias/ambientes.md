@@ -4,7 +4,7 @@ O mesmo projeto roda na sua máquina, com o mock ou um Jenkins local, e no ambie
 
 1. **Perfis de ambiente:** um `.env.<nome>` com só o que muda.
 2. **Job pelo componente da story:** o Jenkins da empresa costuma ter uma pasta por componente.
-3. **`npm run temis -- conexoes`:** diz, sistema por sistema, se a conexão funciona e o que fazer quando não funciona.
+3. **`npm run temis -- conexoes`:** diz, sistema por sistema (Jira, Zephyr, Jenkins, GitHub e IA), se a conexão funciona e o que fazer quando não funciona.
 
 Decisão técnica: [ADR 0019](../adr/0019-adaptacao-a-outros-ambientes.md).
 

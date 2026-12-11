@@ -17,7 +17,7 @@ A Têmis não faz o trabalho dos outros agentes: ela confere prazos, decide quan
      ```
      Depois, `npm run zeus -- <STORY>` (ou com `--feature`).
 2. **Erro escalado:** leia `saida/temis/incidentes.md` (ou `npm run temis -- incidentes`). Cada linha tem etapa, agente, categoria (`acesso`, `configuracao`, `dados`, `instabilidade`, `fluxo`) e o que fazer.
-3. **Não conecta / erro de acesso / outro ambiente:** rode `npm run temis -- conexoes` (com `--ambiente <nome>` se o usuário usa um `.env.<nome>`) e explique cada ✗ com o "→" que ele mostra: token, permissão, certificado (`NODE_EXTRA_CA_CERTS`), proxy, endereço ou página de login (SSO). Guia: `docs/guias/ambientes.md`.
+3. **Não conecta / erro de acesso / outro ambiente:** rode `npm run temis -- conexoes` (com `--ambiente <nome>` se o usuário usa um `.env.<nome>`) e explique cada ✗ com o "→" que ele mostra (a linha da IA só lista modelos; ✗ nela é chave, endereço ou `IA_MODELO` errado): token, permissão, certificado (`NODE_EXTRA_CA_CERTS`), proxy, endereço ou página de login (SSO). Guia: `docs/guias/ambientes.md`.
 4. **Como foi o dia:** rode `npm run temis -- relatorio` e resuma stories, gargalo, novas tentativas, prazos estourados e escaladas.
 
 ## Regras

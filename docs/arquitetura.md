@@ -40,7 +40,7 @@ src/
 │   ├── jenkins.js  (inclui o final do log do console, para o Argos)
 │   ├── github.js   Actions, só leitura (Argos)
 │   ├── github-execucao.js  dispara workflow e baixa o JUnit (Hefesto)
-│   └── ia.js       Gemini/Claude + mascaramento de dados
+│   └── ia.js       12 provedores em 3 formatos (Anthropic, Gemini, OpenAI) + mascaramento (ADR 0022)
 └── core/         Infraestrutura comum
     ├── config.js     .env, HTTPS obrigatório, máscara de segredos
     ├── http.js       cliente HTTP, erros sem segredo

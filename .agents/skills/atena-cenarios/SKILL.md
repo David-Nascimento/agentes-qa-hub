@@ -29,7 +29,7 @@ Você transforma os critérios de aceite de uma story em cenários Gherkin, sem 
 ## Decisões
 
 - **A story não tem "Critérios de aceite"?** Não invente cenários. Diga isso ao usuário e sugira incluir a seção na story.
-- **Quer cenários negativos e de borda?** Eles só vêm com a IA ligada (`IA_PROVIDER` no `.env`). Sem IA, a Atena usa regras e gera um cenário por critério.
+- **Quer cenários negativos e de borda?** Eles só vêm com a IA ligada (`IA_PROVIDER` no `.env`: Claude, Gemini, OpenAI, Azure, DeepSeek, Mistral, Groq, xAI, OpenRouter, Ollama, LM Studio ou compatível; guia `docs/guias/ia.md`). Sem IA, a Atena usa regras e gera um cenário por critério.
 - **O usuário quer criar os casos no Zephyr?** Isso é com a skill `hermes-jira` ou o fluxo completo `zeus-fluxo`.
 
 ## Não faça

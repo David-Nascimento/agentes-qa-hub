@@ -81,7 +81,7 @@ Com as camadas declaradas (`EXECUTOR_API`, `EXECUTOR_WEB`, `EXECUTOR_APP`), a **
 
 ## Outros ambientes: sua máquina e a empresa
 
-O mesmo projeto roda no mock, num Jenkins local e no ambiente da empresa sem reescrever o `.env`: um `.env.empresa` com só o que muda, usado com `--ambiente empresa`. No Jenkins organizado por componente (`Projetos/auten/main`, `Projetos/gacc-gcli/main`), `JENKINS_JOB=auto` faz cada story rodar o job do seu componente no Jira. E `npm run temis -- conexoes` testa Jira, Zephyr, Jenkins e GitHub e diz a causa de cada falha: token, permissão, certificado interno, proxy, endereço ou página de login. [Guia de ambientes](docs/guias/ambientes.md).
+O mesmo projeto roda no mock, num Jenkins local e no ambiente da empresa sem reescrever o `.env`: um `.env.empresa` com só o que muda, usado com `--ambiente empresa`. No Jenkins organizado por componente (`Projetos/auten/main`, `Projetos/gacc-gcli/main`), `JENKINS_JOB=auto` faz cada story rodar o job do seu componente no Jira. E `npm run temis -- conexoes` testa Jira, Zephyr, Jenkins, GitHub e IA e diz a causa de cada falha: token, permissão, certificado interno, proxy, endereço ou página de login. [Guia de ambientes](docs/guias/ambientes.md).
 
 ## Têmis: supervisão e revisão antes de gravar
 
@@ -197,8 +197,8 @@ agentes-qa-hub/
 | [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
-| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (21 decisões) |
+| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, ambientes, IA, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (22 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status

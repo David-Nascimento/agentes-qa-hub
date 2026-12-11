@@ -20,6 +20,7 @@
 ## IA
 
 - A IA vem **desligada** (`IA_PROVIDER` vazio). Sem ela, nada da story sai da máquina.
+- Com `IA_PROVIDER=ollama` ou `lmstudio`, o modelo roda na sua máquina e a story também não sai dela. Os demais provedores são na nuvem ([guia de IA](guias/ia.md)).
 - Ligada, a Atena envia ao provedor o título, um resumo da descrição e os critérios de aceite, depois de **mascarar** e-mails, tokens (Bearer, Basic, JWT), números longos (CPF, conta, telefone) e URLs. Um teste confirma que esses dados não chegam ao provedor.
 - Mesmo mascarada, a story é informação da empresa. **Confira a política interna** antes de ligar a IA com o Jira corporativo.
 - A resposta da IA é tratada como sugestão: validada, completada pelas regras quando falta cobertura e marcada para revisão no `.feature`.

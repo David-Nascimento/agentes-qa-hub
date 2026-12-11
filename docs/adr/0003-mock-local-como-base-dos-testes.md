@@ -9,7 +9,7 @@ Testar contra o Jira e o Jenkins reais é lento, depende de credenciais e pode s
 
 ## Decisão
 
-`mock/servidor.js` imita as rotas usadas de Jira, Zephyr, Jenkins (incluindo crumb CSRF e fila) e IA (Gemini e Claude). Toda rota nova usada por um agente entra também no mock, com teste.
+`mock/servidor.js` imita as rotas usadas de Jira, Zephyr, Jenkins (incluindo crumb CSRF e fila) e IA (Claude, Gemini e o formato OpenAI Chat Completions, ADR 0022). Toda rota nova usada por um agente entra também no mock, com teste.
 
 ## Consequências
 

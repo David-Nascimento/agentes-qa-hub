@@ -56,7 +56,7 @@ Com IA, a Atena:
 
 **Privacidade:** antes do envio, e-mails, tokens, números longos (CPF, conta, telefone) e URLs são mascarados. Mesmo assim, o título e os critérios vão para o provedor. Com o Jira da empresa, confira a política interna.
 
-Para testar sem chave real: `IA_PROVIDER=gemini`, `IA_API_KEY=qualquer`, `IA_URL=http://localhost:8089` (o mock).
+Para testar sem chave real: `IA_PROVIDER=gemini`, `IA_API_KEY=qualquer`, `IA_URL=http://localhost:8089` (o mock). Para os provedores no formato OpenAI, use `IA_URL=http://localhost:8089/v1`. Todos os provedores e exemplos: [guia de IA](ia.md).
 
 ## 3. Revisão: o `.feature` revisado é a fonte da verdade
 

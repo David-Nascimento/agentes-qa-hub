@@ -18,4 +18,4 @@ Um modelo de IA sugere cenários melhores (negativos e de borda), mas envia a st
 
 - O fluxo nunca quebra por causa da IA.
 - Usar IA com dados corporativos é uma decisão consciente de quem configura, e depende da política da empresa.
-- O provedor é trocável (Gemini e Claude hoje), isolado em `src/integracoes/ia.js`.
+- O provedor é trocável, isolado em `src/integracoes/ia.js`. Começou com Gemini e Claude; o [ADR 0022](0022-provedores-de-ia.md) ampliou para os provedores mais usados.

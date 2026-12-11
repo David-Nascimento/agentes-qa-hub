@@ -20,7 +20,7 @@
 | `npm run temis -- aprovar <STORY>` | Aprova os cenários para o Zeus gravar | Não (só grava a aprovação em `saida/`) |
 | `npm run temis -- relatorio [DIA]` | Relatório do dia | Não |
 | `npm run temis -- incidentes` | Erros escalados | Não |
-| `npm run temis -- conexoes` | Testa Jira, Zephyr, Jenkins e GitHub e diz a causa de cada falha (só GET) | Não |
+| `npm run temis -- conexoes` | Testa Jira, Zephyr, Jenkins, GitHub e IA (só lista os modelos, sem gastar tokens) e diz a causa de cada falha (só GET) | Não |
 | `<qualquer comando> --ambiente empresa` | Usa o `.env.empresa` por cima do `.env` | — |
 | `npm run mnemosine -- erros` | Erros já vistos e seus bugs | Não |
 | `npm run mnemosine -- buscar "<erro>"` | O erro na memória e bugs abertos parecidos no Jira | Não |
