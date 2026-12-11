@@ -24,7 +24,13 @@ Fora do fluxo, o **Argos** é um agente fixo e só de leitura: a cada poucos min
 
 ```
 src/
-├── cli/          Entrada: interpreta os comandos `npm run …`
+├── cli/          Entrada: interpreta os comandos `npm run …` e monta o processo (liga o banco nos eventos)
+├── painel/       Painel (somente leitura, ADR 0027)
+│   ├── servidor.js  BACK: entrega web/ e repassa os eventos do banco (ou do .jsonl) por SSE; só GET, só localhost
+│   └── web/         FRONT: só desenha o que os eventos dizem
+│       ├── index.html · estilo.css
+│       └── js/  base · estado (regras e dados dos eventos, sem tela) · interface (HTML) · planta (mesas e A*)
+│                cenas (o que cada evento vira) · desenho · personagens · principal (laço, SSE, demonstração, replay)
 ├── agentes/      Regras do negócio de QA (o que fazer, quando parar, DRY_RUN)
 │   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado) · pacote.js (QA Automation Kit)
 │   ├── hermes.js   casos e resultados
@@ -32,16 +38,23 @@ src/
 │   ├── iris.js     plano das camadas por story e cobertura (API, web, app)
 │   ├── mnemosine.js memória: triagem, erros já vistos, busca de bug
 │   ├── jano.js     porteiro: agentes de fora (registro/*.json), em qualquer linguagem (ADR 0025)
-│   ├── zeus.js     orquestração e relatórios
+│   ├── hestia.js   guardiã do escritório: fila de pedidos, retomada e tarefas (ADR 0026)
+│   ├── zeus.js     orquestração, pontos de controle por etapa e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada
 │   └── argos.js    agente fixo, só leitura: pipelines e tempos dos cenários
-├── painel/       Coworking em 2.5D, com andares e sala de incidente (somente leitura, lê saida/eventos.jsonl)
 ├── integracoes/  Só chamadas HTTP aos sistemas externos
 │   ├── jira-zephyr.js
 │   ├── jenkins.js  (inclui o final do log do console, para o Argos)
 │   ├── github.js   Actions, só leitura (Argos)
 │   ├── github-execucao.js  dispara workflow e baixa o JUnit (Hefesto)
 │   └── ia.js       12 provedores em 3 formatos (Anthropic, Gemini, OpenAI) + mascaramento (ADR 0022)
+├── dados/        Banco do escritório: SQLite que já vem no Node (node:sqlite), sem dependência (ADR 0026)
+│   ├── banco.js      abre o arquivo, WAL, migrações versionadas (PRAGMA user_version)
+│   ├── fila.js       pedidos: aguardando → rodando → feito | erro; retomar, cancelar, órfãos
+│   ├── pontos.js     pontos de controle por pedido e etapa (retomada sem duplicar)
+│   ├── eventos.js    barramento de eventos (o painel lê daqui)
+│   ├── trava.js      um escritório por banco, com sinal de vida
+│   └── transacao.js  transação curta (BEGIN IMMEDIATE)
 └── core/         Infraestrutura comum
     ├── config.js     .env, HTTPS obrigatório, máscara de segredos
     ├── http.js       cliente HTTP, erros sem segredo
@@ -49,17 +62,36 @@ src/
     ├── erros.js      erro em três linhas: onde, o que aconteceu, o que fazer
     ├── junit.js      leitor de JUnit XML (Playwright, Cypress, RSpec, Karate, pytest, k6)
     ├── zip.js        leitor de ZIP (artefatos do GitHub)
-    ├── eventos.js    saida/eventos.jsonl para o painel
+    ├── eventos.js    emitir: .jsonl e destinos registrados (o CLI registra o banco); story do contexto
     └── log.js
 ```
 
-Dependências entre camadas: `cli → agentes → integracoes → core`. Nenhuma camada importa a de cima.
+Dependências entre camadas: `cli, painel → agentes → integracoes, dados → core`. Nenhuma camada importa a de cima: o `core` não conhece o banco (o CLI registra o banco como destino dos eventos) e o Zeus não conhece o banco (recebe só uma interface `retomada` com `ler` e `gravar`).
 
 | Camada | Pode | Não pode |
 | --- | --- | --- |
-| `agentes/` | Decidir, validar, aplicar `DRY_RUN`, escrever em `saida/` | Montar URL ou cabeçalho HTTP |
+| `agentes/` | Decidir, validar, aplicar `DRY_RUN`, escrever em `saida/` | Montar URL ou cabeçalho HTTP, escrever SQL |
 | `integracoes/` | Conhecer endpoints, formatos e autenticação de cada sistema | Ler `DRY_RUN`, decidir o fluxo |
-| `core/` | Ler o ambiente, fazer HTTP com nova tentativa segura, mascarar segredos, montar o erro em três linhas | Conhecer as regras de QA |
+| `dados/` | Guardar e buscar fila, pontos de controle, eventos e a trava | Decidir o fluxo, chamar sistemas externos |
+| `core/` | Ler o ambiente, fazer HTTP com nova tentativa segura, mascarar segredos, montar o erro em três linhas | Conhecer as regras de QA ou o banco |
+| `painel/servidor.js` | Ler eventos (banco aberto só para leitura) e entregar `web/` | Gravar qualquer coisa, aceitar outro método que não GET |
+| `painel/web/` | Desenhar e mostrar o que os eventos dizem | Falar com Jira, Jenkins ou o banco; usar outra conexão que não `EventSource` |
+
+## Quem decide o quê (back e front)
+
+| Assunto | Quem decide (back) | O que o painel faz (front) |
+| --- | --- | --- |
+| Fila de pedidos, retomada, limite de stories | Héstia + banco (`dados/fila.js`, `pontos.js`) | Mostra a fila pelos eventos `pedido` |
+| Etapas, casos, builds, resultados | Zeus e os agentes; gravado no Jira/Zephyr e em `saida/` | Anima as cenas e o placar |
+| Aprovação antes de gravar | Têmis (portão) e a pessoa (`npm run temis -- aprovar`) | Só mostra que está esperando |
+| Incidente: abrir, orientar e registrar | Têmis (`saida/temis/incidentes.md`, `resolvidos.jsonl`) | Abre e fecha a **sala** pelas mesmas regras (ADR 0024), só para ver |
+| Cronômetro, gargalo, replay, modo TV | — (é visão) | Calcula a partir dos eventos |
+
+Ponto de atenção (próximo degrau): o fechamento do incidente por "outra story passou da etapa" ainda é calculado só no painel. O registro oficial é o da Têmis; levar essa regra para a Têmis gravar `incidente_resolvido` no banco deixa o painel só mostrando.
+
+## Banco do escritório
+
+Um arquivo SQLite (`saida/agentes.db`, fora do Git) guarda a fila, os pontos de controle e os eventos. Vários processos usam o mesmo arquivo (o escritório, o `npm run pedir`, um `npm run zeus` avulso): WAL, espera de 5 s quando outro grava e transações curtas. Migrações versionadas rodam ao abrir. Detalhes no [guia do escritório](guias/escritorio.md) e no [ADR 0026](adr/0026-escritorio-fila-e-banco.md).
 
 Trocar o Zephyr por outro gerenciador de testes, por exemplo, significa escrever outra `integracoes/<sistema>.js` com as mesmas funções. Os agentes não mudam.
 

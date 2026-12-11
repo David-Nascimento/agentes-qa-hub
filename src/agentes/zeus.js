@@ -82,7 +82,7 @@ export function resumoMarkdown(r) {
     `# ${r.story} — ${r.titulo}`,
     '',
     `- Execução: ${r.build ? `${r.build.job}${r.build.numero != null ? ` #${r.build.numero}` : ''} (${r.build.resultado})` : 'não executada'}`,
-    `- Ciclo Zephyr: ${r.ciclo || '—'}`,
+    `- Ciclo Zephyr: ${r.ciclo || '—'}${r.parcial === 'executar' ? ' (tarefa "executar": resultados não gravados no ciclo)' : ''}`,
     `- Cenários gerados por: ${r.cenariosPor || 'regras'}`,
     ...(r.qualidadeCriterios
       ? [`- Qualidade dos critérios: ${r.qualidadeCriterios.pontos}/100 (${r.qualidadeCriterios.vagos} vago(s); veja avaliacao-criterios.md)`]
@@ -141,7 +141,17 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   }
 }
 
-async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null, camadas: pedidoCamadas = null, registro: registroDado = null } = {}, atual, temis) {
+// Até onde o fluxo vai (ADR 0026): cada tarefa inclui as anteriores.
+// cenarios = etapas 1 e 2 (só gera e avalia, nada vai para o Zephyr) · casos = até criar os casos ·
+// executar = roda os testes e mostra o resultado sem gravar no ciclo · gravar (ou tudo) = o fluxo inteiro.
+export const TAREFAS = ['cenarios', 'casos', 'executar', 'gravar'];
+const nivel = t => TAREFAS.indexOf(t === 'tudo' ? 'gravar' : t);
+
+async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = null, camadas: pedidoCamadas = null, registro: registroDado = null, ate = 'gravar', agentes: soAgentes = null, retomada = null } = {}, atual, temis) {
+  // retomada (ADR 0026): o que cada etapa já produziu num pedido anterior que caiu no meio
+  const ponto = { ler: n => (retomada ? retomada.ler(n) : null), gravar: (n, d) => retomada?.gravar(n, d) };
+  const ateN = nivel(ate);
+  if (ateN < 0) throw erroCom(`Zeus: tarefa desconhecida "${ate}"`, 'configuracao', `Use uma destas: ${TAREFAS.join(', ')} ou tudo.`);
   const log = logger('Zeus', cfg);
   const hermes = criarHermes(cfg);
   const hefesto = criarHefesto(cfg);
@@ -156,7 +166,9 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     emitir(cfg, { agente: 'Zeus', tipo: 'etapa', story: storyKey, etapa: n, ativo: agente, msg: texto });
   };
   // agentes registrados (Jano, ADR 0025): o Zeus recebe todos e chama cada um no ponto certo do fluxo
-  const registro = registroDado || (cfg.registro?.pasta ? await lerRegistro(cfg.registro.pasta) : { agentes: [], avisos: [] });
+  const registroTodo = registroDado || (cfg.registro?.pasta ? await lerRegistro(cfg.registro.pasta) : { agentes: [], avisos: [] });
+  // pedido com nomes de agentes nas tarefas: só esses entram (os outros do registro ficam de fora)
+  const registro = soAgentes ? { ...registroTodo, agentes: registroTodo.agentes.filter(a => soAgentes.includes(a.nome.toLowerCase())) } : registroTodo;
   const jano = logger('Jano', cfg);
   for (const a of registro.avisos || []) jano(`registro ignorado: ${a}`);
   const pareceres = [];
@@ -172,6 +184,13 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
       if (r.status === 'falha' && def.bloqueia) throw erroDoAgente(def, r);
     }
   }
+  // fim antecipado pedido nas tarefas (ADR 0026): encerra a supervisão e avisa o painel
+  const parar = (tarefa, x) => {
+    temis.encerrar();
+    log(`Tarefa "${tarefa}" concluída: o fluxo para aqui, como pedido`);
+    emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_fim', story: storyKey, titulo: x.story.titulo, parcial: tarefa, totais: { pass: 0, fail: 0, skip: 0 } });
+    return { story: storyKey, titulo: x.story.titulo, parcial: tarefa, avaliacao: x.avaliacao, cenarios: x.cenarios, casos: x.casos || null, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [], ...(pareceres.length ? { agentes: pareceres } : {}) };
+  };
   emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_inicio', story: storyKey, dryRun: cfg.dryRun, job: cfg.jenkins.job, feature: feature || null });
   etapa(1, 'Hermes', `Lendo a story ${storyKey}`, `ler a story ${storyKey} no Jira`);
   const story = await hermes.lerStory(storyKey);
@@ -211,7 +230,12 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
       return { story: story.key, titulo: story.titulo, bloqueado: true, avaliacao, totais: { pass: 0, fail: 0, skip: 0, blocked: 0 }, resultados: [] };
     }
     const ia = criarIA(cfg);
-    gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
+    gerado = ponto.ler('cenarios');
+    if (gerado) atena(`retomando: ${gerado.cenarios.length} cenário(s) do pedido anterior (não gera de novo)`);
+    else {
+      gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
+      if (gerado.cenarios.length) ponto.gravar('cenarios', gerado);
+    }
     if (!gerado.cenarios.length) throw erroCom(`Zeus: a story ${storyKey} não tem critérios de aceite`, 'dados', 'Peça ao PO a seção "Critérios de aceite" na story, ou aponte o campo próprio em JIRA_CAMPO_CRITERIOS.');
     atena(`${gerado.cenarios.length} cenário(s) por ${gerado.origem}; ${gerado.cenarios.filter(c => c.revisar).length} para revisar`);
   }
@@ -222,6 +246,11 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   emitir(cfg, { agente: 'Atena', tipo: 'cenarios', story: storyKey, total: gerado.cenarios.length, origem: textoRevisado !== null ? 'revisado' : gerado.origem });
 
   await agentesNoPonto('cenarios', { story, cenarios: gerado.cenarios });
+  // tarefa "cenarios": para aqui, antes do portão (nada vai para o Zephyr)
+  if (ateN === nivel('cenarios')) {
+    if (textoRevisado === null) await writeFile(join(pasta, `${storyKey}.feature`), montarFeature(gerado, existentes));
+    return parar('cenarios', { story, avaliacao, cenarios: gerado.cenarios.length });
+  }
   // portão da Têmis: nada vai para o Zephyr sem passar pelas regras (e, fora da máquina local, por uma pessoa)
   const portao = await temis.portao({ pastaStory: pasta, cenarios: gerado.cenarios, novos, avaliacao, revisado: textoRevisado !== null });
   if (!portao.liberado) {
@@ -233,8 +262,11 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     };
   }
   etapa(3, 'Hermes', `Hermes criando os casos no Zephyr (${novos.length} novo(s), ${Object.keys(existentes).length} reaproveitado(s))`, 'criar os casos no Zephyr');
-  const criadas = novos.length ? await hermes.criarCasos(novos, story.key) : {};
+  const casosAntes = ponto.ler('casos');
+  if (casosAntes) log(`retomando: ${Object.keys(casosAntes.criadas).length} caso(s) já criados no pedido anterior (não cria de novo)`);
+  const criadas = casosAntes ? casosAntes.criadas : novos.length ? await hermes.criarCasos(novos, story.key) : {};
   const chaves = { ...existentes, ...criadas };
+  if (!casosAntes) ponto.gravar('casos', { criadas });
   emitir(cfg, { agente: 'Hermes', tipo: 'casos', story: storyKey, novos: Object.keys(criadas).length, reaproveitados: Object.keys(existentes).length });
   await agentesNoPonto('casos', { story, cenarios: gerado.cenarios, casos: chaves });
   // cenário → chave do caso: o QA Automation Kit põe a tag @PROJ-T… em cada teste automatizado
@@ -252,6 +284,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   } else {
     await writeFile(join(pasta, `${storyKey}.feature`), montarFeature(gerado, chaves));
   }
+  if (ateN === nivel('casos')) return parar('casos', { story, avaliacao, cenarios: gerado.cenarios.length, casos: chaves });
 
   // etapa 4: uma camada (EXECUTOR) ou várias (CAMADAS ou EXECUTOR_<C>), cada uma no seu executor.
   // Com várias, a Íris escolhe antes quais rodam para esta story (ADR 0018).
@@ -329,10 +362,15 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
       return { camada: nome, rotulo: descricoes[i].rotulo, erro: `${resumirErro(e)} → ${acao}`, causa: e };
     }
   }
-  const execucoes = [];
-  if (paralelo) execucoes.push(...await Promise.all(camadas.map(rodar))); // a ordem do .env se mantém
-  else for (const [i, camada] of camadas.entries()) execucoes.push(await rodar(camada, i));
-  if (!execucoes.some(x => x.build)) throw execucoes[0].causa; // nenhuma camada rodou
+  // retomando: os builds do pedido anterior já rodaram; não dispara de novo
+  const execucoes = ponto.ler('execucao') || [];
+  if (execucoes.length) log(`retomando: ${execucoes.filter(x => x.build).length} execução(ões) do pedido anterior (não roda de novo)`);
+  else {
+    if (paralelo) execucoes.push(...await Promise.all(camadas.map(rodar))); // a ordem do .env se mantém
+    else for (const [i, camada] of camadas.entries()) execucoes.push(await rodar(camada, i));
+    if (!execucoes.some(x => x.build)) throw execucoes[0].causa; // nenhuma camada rodou
+    ponto.gravar('execucao', execucoes.map(({ causa: _c, ...x }) => x));
+  }
   const rodaram = execucoes.filter(x => x.build);
   const simulado = rodaram.every(x => x.build.simulado);
   const build = rodaram[0].build;
@@ -356,17 +394,25 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const paraTriar = multi
     ? casados.map(r => ({ ...r, execucoes: Object.entries(r.camadas).map(([camada, x]) => ({ camada, status: x.status, origem: x.origem, ref: x.ref })) }))
     : casados;
-  const triado = await criarMnemosine(cfg, { saida }).triarExecucao(paraTriar, { origem: rodaram[0].origem, ref: rodaram[0].ref, simulado, story: storyKey });
+  const triado = ponto.ler('triagem') || await criarMnemosine(cfg, { saida }).triarExecucao(paraTriar, { origem: rodaram[0].origem, ref: rodaram[0].ref, simulado, story: storyKey });
+  ponto.gravar('triagem', triado);
   const resultados = triado.resultados.map(({ execucoes: _e, encontrado: _f, teste: _t, ...r }) => r);
   const triagem = triado.contagem;
 
-  if (!simulado) {
+  // tarefa "executar": mostra o resultado sem gravar no ciclo
+  const gravar = !simulado && ateN >= nivel('gravar');
+  if (ateN === nivel('executar')) log('Tarefa "executar": resultados no resumo, sem gravar no ciclo do Zephyr');
+  const gravados = new Set(ponto.ler('gravados') || []);
+  if (gravar) {
     const origemTexto = rodaram.map(x => `${x.camada ? `${x.camada}: ` : ''}${x.build.job}${x.build.numero != null ? ` #${x.build.numero}` : ''}`).join(' · ');
     for (const r of resultados) {
       if (!r.chave || (multi && !Object.keys(r.camadas).length)) continue;
       const marca = r.triagem && r.triagem.tipo !== 'voltou' ? `[falha ${ROTULO[r.triagem.tipo]}${r.triagem.bug ? `: ${r.triagem.bug}` : ''}] ` : '';
       const comentario = `${origemTexto}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
+      if (gravados.has(r.chave)) continue; // já gravado antes de o pedido cair: não grava duas vezes
       await hermes.gravarResultado(r.chave, r, { comentario });
+      gravados.add(r.chave);
+      ponto.gravar('gravados', [...gravados]);
     }
   }
 
@@ -386,6 +432,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     totais,
     triagem,
     resultados,
+    ...(ateN === nivel('executar') ? { parcial: 'executar' } : {}),
     geradoEm: new Date().toISOString(),
   };
   await agentesNoPonto('fim', { story, cenarios: gerado.cenarios, casos: chaves, resultados, totais });
@@ -399,6 +446,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     tipo: 'fluxo_fim',
     story: storyKey,
     titulo: story.titulo,
+    ...(relatorio.parcial ? { parcial: relatorio.parcial } : {}),
     totais,
     triagem,
     pontos: avaliacao.pontos,
@@ -426,14 +474,19 @@ export async function executarVarias(cfg, stories, opcoes = {}, paralelo = cfg.z
   return saida;
 }
 
+// uma linha por story: como terminou
+export function linhaDoResultado(story, r, erro = null) {
+  if (erro) return `✗ ${story}: erro${erro.etapa ? ` na etapa ${erro.etapa}/5` : ''} · ${erro.message}`;
+  if (r.aguardandoAprovacao) return `⏸ ${story}: esperando aprovação (npm run temis -- aprovar ${story})`;
+  if (r.parcial === 'cenarios') return `✓ ${story}: ${r.cenarios} cenário(s) prontos (tarefa cenarios) · saida/${story}/${story}.feature`;
+  if (r.parcial === 'casos') return `✓ ${story}: ${Object.keys(r.casos || {}).length} caso(s) no Zephyr (tarefa casos)`;
+  if (r.bloqueado) return `⛔ ${story}: bloqueada${r.revisao && !r.revisao.aprovado ? ' pela Têmis' : ': revisar critérios'}`;
+  return `${r.totais.fail ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha${r.parcial === 'executar' ? ' (sem gravar no ciclo)' : ''}`;
+}
+
 // resumo do lote, uma linha por story
 export function resumoVarias(itens) {
-  const linhas = itens.map(({ story, r, erro }) => {
-    if (erro) return `✗ ${story}: erro${erro.etapa ? ` na etapa ${erro.etapa}/5` : ''} · ${erro.message}`;
-    if (r.aguardandoAprovacao) return `⏸ ${story}: esperando aprovação (npm run temis -- aprovar ${story})`;
-    if (r.bloqueado) return `⛔ ${story}: bloqueada${r.revisao && !r.revisao.aprovado ? ' pela Têmis' : ': revisar critérios'}`;
-    return `${r.totais.fail ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha`;
-  });
+  const linhas = itens.map(({ story, r, erro }) => linhaDoResultado(story, r, erro));
   const ruins = itens.filter(i => i.erro || i.r.bloqueado || i.r.totais.fail > 0).length;
   return [`Zeus · ${itens.length} stories`, ...linhas, ruins ? `${ruins} de ${itens.length} precisam de atenção.` : 'Todas passaram.'].join('\n');
 }

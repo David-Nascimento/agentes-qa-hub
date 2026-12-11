@@ -10,6 +10,7 @@ import { carregarConfig } from '../../src/core/config.js';
 import { executarVarias, resumoVarias } from '../../src/agentes/zeus.js';
 import { outrasNoJob, relatorioDoDia, resolverIncidente } from '../../src/agentes/temis.js';
 import { comStory, emitir } from '../../src/core/eventos.js';
+import { lerPainel } from '../apoio/painel.js';
 
 let mock, base, pasta;
 before(async () => {
@@ -96,8 +97,7 @@ test('comStory: evento sem story ganha a do contexto; com story explícita, vale
 
 // ---------------- painel: regras do incidente (funções do index.html, rodadas fora do navegador)
 async function regrasDoPainel() {
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
-  const script = html.split('<script>')[1].split('</script>')[0];
+  const { tudo: html, script } = await lerPainel();
   const ini = script.indexOf('let incidente = null;');
   const fim = script.indexOf('\n}\n', script.indexOf('function resolverIncidentes(')) + 3;
   const ctx = createContext({ historico: [] });

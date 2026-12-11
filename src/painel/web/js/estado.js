@@ -1,0 +1,301 @@
+// Painel · estado: o que cada evento muda (agentes, fluxos por story, incidentes, feed, histórico).
+// Só regras e dados: nada de desenho nem de HTML aqui (testado fora do navegador).
+'use strict';
+
+// ================================================================== agentes
+// Os agentes do núcleo têm visual próprio. Qualquer outro nome que aparecer nos eventos (um agente
+// registrado no Jano, por exemplo) ganha uma mesa automaticamente, com cores geradas a partir do nome.
+const CONHECIDOS = {
+  Zeus:    { cor: '#5B4BB7', papel: 'orquestração',        cabelo: '#ECECEC', pele: '#EDC29A', calca: '#2B3A55', extra: 'zeus' },
+  Atena:   { cor: '#2F7A4F', papel: 'critérios + cenários', cabelo: '#5B3A1E', pele: '#F2C9A0', calca: '#33415C', extra: 'atena' },
+  Hermes:  { cor: '#2563A8', papel: 'Jira + Zephyr',        cabelo: '#2B2B2B', pele: '#C98F63', calca: '#33415C', extra: 'hermes' },
+  Hefesto: { cor: '#C2542D', papel: 'execução dos testes',              cabelo: '#7A2E12', pele: '#E0AC7E', calca: '#3B3B3B', extra: 'hefesto' },
+  Argos:   { cor: '#7A3E9D', papel: 'monitoramento',        cabelo: '#1F1F2E', pele: '#D9A77E', calca: '#2B3A55', extra: 'argos' },
+  'Têmis': { cor: '#23877B', papel: 'supervisão',           cabelo: '#3B2A1A', pele: '#E8B98F', calca: '#2B3A55', extra: 'temis' },
+  'Mnemósine': { cor: '#8E3B5E', papel: 'memória e triagem', cabelo: '#C9C3BA', pele: '#E3B48C', calca: '#3A2E4A', extra: 'mnemosine' },
+  'Íris':    { cor: '#1F7FBF', papel: 'cobertura por camada', cabelo: '#5A3A22', pele: '#B9825A', calca: '#2B3A55', extra: 'iris' },
+  'Héstia':  { cor: '#C2542D', papel: 'guardiã do escritório', cabelo: '#4A2A1C', pele: '#E6B08A', calca: '#3A2E40', extra: 'hestia' },
+  Jano:      { cor: '#9A6B2F', papel: 'porteiro dos agentes', cabelo: '#2E2A26', pele: '#D9A77E', calca: '#3A2E4A', extra: 'jano' },
+};
+const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
+const MAX_AGENTES = 30;
+const AGENTES = {}, ORDEM = [], estado = {}, atores = {}, MESAS = {};
+let fluxo = null;
+let monitor = null; // último resumo do Argos
+let incidente = null; // incidente aberto mais recente (a sala fica em uso enquanto houver algum)
+const incidentes = [];  // abertos, um por story/etapa, até a resolução (ADR 0024)
+const fluxos = {};      // story → fluxo; `fluxo` é a story em foco no quadro
+const FLUXO_DO_EVENTO = new Set(['pedido', 'trabalho_inicio', 'trabalho', 'etapa', 'story', 'avaliacao', 'cenarios', 'casos', 'build', 'fluxo_fim', 'erro', 'plano', 'cobertura', 'triagem', 'revisao', 'aguardando_aprovacao']);
+const CORES_STORY = ['#3FA7D6', '#E8A33D', '#B76BD6', '#2F9E6B', '#E5484D', '#5B4BB7', '#D9688A', '#7A8F2E'];
+const corDaStory = s => CORES_STORY[hash(String(s)) % CORES_STORY.length];
+const algumaRodando = (exceto = null) => Object.values(fluxos).some(o => !o.fim && o.story !== exceto);
+const rodando = () => Object.values(fluxos).filter(o => !o.fim);
+// guarda só as stories recentes: as em andamento e as 6 últimas que terminaram
+function limparFluxosVelhos() {
+  const fim = Object.values(fluxos).filter(o => o.fim).sort((a, b) => (b.inicio || 0) - (a.inicio || 0));
+  for (const o of fim.slice(6)) delete fluxos[o.story];
+}
+
+// ---------- incidentes até a resolução (ADR 0024)
+// Erro de ambiente (acesso, configuração, instabilidade) é do sistema: resolve quando QUALQUER story passa da etapa.
+// Erro de dados ou do fluxo é da story: resolve quando ELA passa da etapa ou termina bem.
+// Também resolvem: o Argos ver o job do incidente voltar a passar e `npm run temis -- resolver`.
+const DE_AMBIENTE = new Set(['acesso', 'configuracao', 'instabilidade']);
+function abrirIncidente(i) {
+  const igual = incidentes.findIndex(x => x.story === i.story && x.etapa === i.etapa);
+  if (igual >= 0) incidentes.splice(igual, 1);
+  incidentes.push({ ...i, id: `${i.story || '?'}#${i.etapa ?? 0}#${i.ts}`, oculto: false, ambiente: DE_AMBIENTE.has(i.categoria) || !i.categoria });
+  incidente = incidentes.at(-1);
+}
+function passouDaEtapa(e, f) {
+  if (e.tipo === 'etapa') return { story: e.story || f?.story, etapa: e.etapa - 1 };
+  if (e.tipo === 'fluxo_fim' && !e.bloqueado) return { story: e.story || f?.story, etapa: 5 };
+  if (e.tipo === 'build' && !(e.resultado === 'FAILURE' && !e.pass && !e.fail)) return { story: e.story || f?.story, etapa: 4 };
+  return null;
+}
+function resolverIncidentes(e, f, ts) {
+  if (!incidentes.length) return [];
+  let fechar = [];
+  const passo = passouDaEtapa(e, f);
+  if (passo) fechar = incidentes.filter(i => i.ts < ts && (i.etapa || 0) <= passo.etapa && (i.ambiente || i.story === passo.story));
+  else if (e.tipo === 'alerta' && e.nivel === 'ok' && /pipeline_voltou/.test(e.categoria || '')) {
+    const job = String(e.chave || '').replace(/^jenkins:/, '');
+    fechar = incidentes.filter(i => i.etapa === 4 && i.job && (job === i.job || (e.msg || '').includes(i.job)));
+  } else if (e.tipo === 'incidente_resolvido') fechar = incidentes.filter(i => !e.story || i.story === e.story);
+  if (!fechar.length) return [];
+  const via = e.tipo === 'incidente_resolvido' ? `resolvido por ${e.por || 'QA'}` : e.tipo === 'alerta' ? 'o Argos viu o job voltar a passar' : `${passo.story} passou da etapa ${passo.etapa}`;
+  for (const i of fechar) {
+    incidentes.splice(incidentes.indexOf(i), 1);
+    for (const h of historico) if (h.erro && h.story === i.story && !h.resolvido) h.resolvido = via;
+  }
+  incidente = incidentes.at(-1) || null;
+  return fechar.map(i => ({ story: i.story, etapa: i.etapa, agente: i.agente, via }));
+}
+let replay = null;    // { eventos, i, pausado, vel, story } quando revendo uma story
+const todos = [];     // todos os eventos recebidos (para o replay)
+const NOMES_ETAPA = ['story', 'critério', 'casos', 'build', 'grava'];
+
+// cronômetro: fecha a etapa aberta no instante ts
+function fecharEtapa(f, ts) {
+  const aberta = f?.tempos?.[f.etapa];
+  if (aberta && aberta.fim == null) aberta.fim = ts;
+}
+function duracoes(f) {
+  return Object.entries(f?.tempos || {}).filter(([, v]) => v.fim != null).map(([n, v]) => ({ n: +n, s: Math.max(0, (v.fim - v.inicio) / 1000) }));
+}
+function gargalo(f) {
+  const d = duracoes(f);
+  const total = d.reduce((a, b) => a + b.s, 0);
+  if (d.length < 2 || total <= 0) return null;
+  const maior = d.reduce((a, b) => (b.s > a.s ? b : a));
+  return { n: maior.n, nome: NOMES_ETAPA[maior.n - 1] || `etapa ${maior.n}`, s: maior.s, pct: Math.round((maior.s / total) * 100) };
+}
+const feed = [], historico = [];
+const pedidos = new Map(); // fila do escritório (ADR 0026): id → { id, story, tarefas, estado, ts }
+
+function garantirAgente(nome) {
+  if (!nome || AGENTES[nome]) return;
+  if (!/^[\p{L}][\p{L}\d _-]{0,19}$/u.test(nome) || ORDEM.length >= MAX_AGENTES) return;
+  const h = hash(nome);
+  AGENTES[nome] = CONHECIDOS[nome] || {
+    cor: `hsl(${h % 360} 52% 40%)`,
+    papel: 'agente',
+    cabelo: `hsl(${(h >> 3) % 360} 30% 22%)`,
+    pele: ['#F2C9A0', '#C98F63', '#E0AC7E', '#8D5A3B'][h % 4],
+    calca: '#33415C',
+    extra: null,
+  };
+  ORDEM.push(nome);
+  estado[nome] = { situacao: 'ocioso', ultimo: 0, badgeAte: 0 };
+  distribuirMesas();
+  atores[nome] = { nome, x: 0, y: 0, piso: MESAS[nome].piso, oculto: false, local: `mesa:${nome}`, caminho: [], destino: null, chegou: null, pose: 'sentado', fase: 0, carregando: null, bolha: null, emote: null, pulaAte: 0 };
+  for (const a of Object.values(atores)) if (!a.caminho.length) teleportar(a, a.local);
+}
+// ================================================================== estado (vem dos eventos)
+function marcar(nome, situacao, ts = agora(), duracao = 0) {
+  const s = estado[nome];
+  if (!s) return;
+  s.situacao = situacao;
+  s.ultimo = ts;
+  s.badgeAte = duracao ? ts + duracao : 0;
+}
+
+function aplicar(e, recente) {
+  garantirAgente(e.agente);
+  garantirAgente(e.ativo);
+  garantirAgente(e.para);
+  // agente registrado (Jano, ADR 0025) pode trazer a cor dele
+  if (e.tipo === 'trabalho_inicio' && e.para && AGENTES[e.para] && !CONHECIDOS[e.para] && /^#[0-9a-f]{6}$/i.test(e.cor || '')) AGENTES[e.para].cor = e.cor;
+  const ts = e.ts ? Date.parse(e.ts) : agora();
+  const t = recente ? agora() : ts;
+  // várias stories (ADR 0024): cada evento vai para o fluxo da story dele; sem story, para o fluxo em foco
+  let f = e.story && e.tipo !== 'fluxo_inicio' ? fluxos[e.story] || null : fluxo;
+  if (f && FLUXO_DO_EVENTO.has(e.tipo)) fluxo = f; // o quadro mostra a story que acabou de andar
+  e._resolveu = resolverIncidentes(e, f, ts);
+  switch (e.tipo) {
+    case 'fluxo_inicio':
+      f = fluxo = fluxos[e.story] = { story: e.story, titulo: '', etapa: 0, ativo: null, inicio: ts, dryRun: e.dryRun, job: e.job, fim: false, tempos: {}, cor: corDaStory(e.story) };
+      limparFluxosVelhos();
+      if (!algumaRodando(e.story)) for (const n of ORDEM) marcar(n, 'ocioso', t);
+      marcar('Zeus', 'trabalhando', t);
+      break;
+    case 'etapa':
+      if (!f) f = fluxo = fluxos[e.story || '?'] = { story: e.story, etapa: 0, tempos: {}, cor: corDaStory(e.story || '?') };
+      fecharEtapa(f, ts);
+      f.tempos ||= {};
+      f.tempos[e.etapa] = { inicio: ts, fim: null };
+      f.etapa = e.etapa;
+      f.ativo = e.ativo;
+      // quem trabalha numa etapa de outra story continua trabalhando
+      const ocupados = new Set(Object.values(fluxos).filter(o => o !== f && !o.fim && o.ativo).map(o => o.ativo));
+      for (const n of ORDEM) if (n !== 'Zeus' && n !== e.ativo && !ocupados.has(n) && estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t);
+      marcar(e.ativo, 'trabalhando', t);
+      marcar('Zeus', 'trabalhando', t);
+      break;
+    case 'story': if (f) f.titulo = e.titulo; break;
+    case 'avaliacao': if (f) { f.pontos = e.pontos; f.vagos = e.vagos; } break;
+    case 'cenarios': if (f) { f.cenarios = e.total; f.origem = e.origem; } break;
+    case 'casos': if (f) { f.casosNovos = e.novos; f.casosReuso = e.reaproveitados; } break;
+    case 'build':
+      if (f) {
+        // com camadas (api, web, app) chega um build por camada: o placar soma e o quadro lista as camadas
+        const antes = e.camada && f.build?.camadas ? f.build : null;
+        f.build = antes
+          ? { ...antes, pass: antes.pass + e.pass, fail: antes.fail + e.fail, camadas: [...antes.camadas, e.camada], resultado: e.fail > 0 ? 'UNSTABLE' : antes.resultado }
+          : { job: e.job, numero: e.numero, resultado: e.resultado, pass: e.pass, fail: e.fail, camadas: e.camada ? [e.camada] : null };
+      }
+      marcar(e.agente || 'Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 8000);
+      break;
+    case 'fluxo_fim':
+      if (f) { fecharEtapa(f, ts); f.fim = true; f.totais = e.totais; f.etapa = e.bloqueado || e.parcial ? f.etapa : 5; f.ativo = null; f.bloqueado = !!e.bloqueado; f.parcial = e.parcial || null; }
+      if (!replay) {
+        historico.unshift({ story: e.story, titulo: e.titulo || f?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? f?.pontos, build: e.build, bloqueado: !!e.bloqueado, motivo: e.motivo || null, parcial: e.parcial || null, triagem: e.triagem || f?.triagem || null, ts, gargalo: gargalo(f), ref: e });
+        historico.splice(30);
+      }
+      if (!algumaRodando(e.story)) for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;
+      marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) ? 'erro' : 'ok', t, 9000);
+      break;
+    case 'erro':
+      marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);
+      abrirIncidente({ agente: estado[e.agente] ? e.agente : 'Zeus', etapa: e.etapa || null, msg: e.msg || 'Erro', ts, story: e.story || (f && !f.fim ? f.story : null), categoria: e.categoria || '', job: e.job || f?.job || null, acao: e.acao || '', orientacao: e.acao ? 'orientação' : '' });
+      if (f && !f.fim) {
+        fecharEtapa(f, ts);
+        f.fim = true;
+        f.erro = true;
+        if (!replay) {
+          historico.unshift({ story: f.story, titulo: f.titulo || '', totais: {}, pontos: f.pontos, build: '', erro: true, etapaErro: e.etapa || f.etapa, ts, gargalo: gargalo(f), ref: e });
+          historico.splice(30);
+        }
+      }
+      break;
+    case 'triagem':
+      if (f) f.triagem = e.contagem || {};
+      break;
+    case 'revisao':
+      if (f && !f.fim) f.revisao = e.aprovado ? 'ok' : 'bloqueada';
+      marcar('Têmis', e.aprovado ? 'ok' : 'erro', t, 6000);
+      break;
+    case 'aguardando_aprovacao':
+      if (f && !f.fim) f.aguardando = true;
+      marcar('Têmis', 'trabalhando', t);
+      break;
+    case 'aprovacao':
+      if (f && f.story === e.story) { f.aguardando = false; f.aprovado = e.por || true; }
+      for (const h of historico) if (h.story === e.story && h.motivo === 'aprovacao') h.aprovadoPor = e.por || '';
+      marcar('Têmis', 'ok', t, 5000);
+      break;
+    case 'tentativa':
+      marcar('Têmis', 'trabalhando', t);
+      break;
+    case 'prazo':
+    case 'lenta':
+      if (f && !f.fim && e.etapa) { f.prazos ||= {}; f.prazos[e.etapa] = e.tipo; }
+      marcar('Têmis', 'trabalhando', t);
+      break;
+    case 'escalada':
+      { const alvo = incidentes.filter(i => !e.story || i.story === e.story).at(-1); if (alvo) { alvo.acao = e.acao; alvo.orientacao = e.categoria; } }
+      marcar('Têmis', 'erro', t, 9000);
+      break;
+    case 'monitor_inicio':
+      marcar('Argos', 'trabalhando', t);
+      break;
+    case 'monitor':
+      monitor = { ...e, ts };
+      marcar('Argos', (e.pipelines || []).some(p => /FAILURE|UNSTABLE|failure|timed_out/.test(p.resultado || '')) || (e.fora || []).length ? 'erro' : 'ok', t, 6000);
+      break;
+    case 'alerta':
+      marcar('Argos', e.nivel === 'erro' ? 'erro' : 'trabalhando', t, e.nivel === 'erro' ? 6000 : 0);
+      break;
+    case 'log':
+      if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!f || f.fim || e.agente === f.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
+      break;
+    case 'incidente_resolvido':
+      marcar('Têmis', 'ok', t, 6000);
+      break;
+    case 'pedido': {
+      // fila do escritório: aguardando → rodando → feito | erro (o banco é a fonte; aqui só a visão)
+      const p = pedidos.get(e.pedido) || { id: e.pedido, story: e.story, tarefas: e.tarefas || [], criado: ts };
+      Object.assign(p, { estado: e.estado, ts, resumo: e.resumo || e.msg || p.resumo || '', tarefas: e.tarefas || p.tarefas });
+      pedidos.set(e.pedido, p);
+      if (pedidos.size > 40) for (const [k, v] of pedidos) if (['feito', 'erro', 'cancelado'].includes(v.estado)) { pedidos.delete(k); if (pedidos.size <= 40) break; }
+      marcar('Héstia', e.estado === 'rodando' || e.estado === 'aguardando' ? 'trabalhando' : e.estado === 'erro' ? 'erro' : 'ok', t, 5000);
+      break;
+    }
+    case 'escritorio':
+      marcar('Héstia', e.estado === 'aberto' ? 'ok' : 'ocioso', t, 5000);
+      break;
+    case 'trabalho_inicio':
+      if (f) f.extra = e.para;
+      marcar('Jano', 'trabalhando', t);
+      marcar(e.para, 'trabalhando', t);
+      break;
+    case 'trabalho':
+      if (f) { f.extra = null; (f.pareceres ||= []).push({ agente: e.agente, status: e.status }); }
+      marcar('Jano', 'ocioso', t);
+      marcar(e.agente, e.status === 'falha' ? 'erro' : 'ok', t, 8000);
+      break;
+  }
+  for (const i of e._resolveu || []) { feed.unshift({ ts, agente: 'Têmis', msg: `Incidente ${i.story ? `da ${i.story} ` : ''}(etapa ${i.etapa || '?'}) resolvido: ${i.via}`, erro: false }); feed.splice(80); }
+  if (e.tipo === 'pedido') { const txt = { aguardando: e.retomado ? 'volta para a fila (retoma do último ponto)' : 'na fila', rodando: e.tentativa > 1 ? 'retomando' : 'começou', feito: e.resumo ? e.resumo.replace(/^\S+\s/, '') : 'terminou', erro: `parou: ${e.msg || 'erro'}` }[e.estado] || e.estado; feed.unshift({ ts, agente: 'Héstia', msg: `Pedido #${e.pedido} ${e.story}${e.tarefas?.length ? ` (${e.tarefas.join(', ')})` : ''}: ${txt}`, erro: e.estado === 'erro' }); feed.splice(80); }
+  if (e.tipo === 'trabalho_inicio') { feed.unshift({ ts, agente: 'Jano', msg: `${e.para} (${e.papel || 'agente registrado'}) entra no fluxo da ${e.story || 'story'}`, erro: false }); feed.splice(80); }
+  if (e.tipo === 'trabalho') { feed.unshift({ ts, agente: e.agente, msg: `Parecer ${e.status}: ${e.resumo || ''}`, erro: e.status === 'falha' }); feed.splice(80); }
+  if (e.tipo === 'triagem') {
+    const rot = { nova: 'nova', recorrente: 'recorrente', conhecida: 'conhecida', instavel: 'instável' };
+    feed.unshift({ ts, agente: e.agente || 'Mnemósine', msg: `Triagem: ${(e.itens || []).map(i => `${i.chave || i.nome} ${rot[i.tipo] || i.tipo}${i.camada ? ` no ${i.camada}` : ''}${i.bug ? ` (${i.bug})` : i.provavel ? ` (possível ${i.provavel})` : ''}`).join(' · ')}`, erro: (e.contagem?.nova || 0) > 0 });
+    feed.splice(80);
+  }
+  if (e.tipo === 'plano') {
+    feed.unshift({ ts, agente: 'Íris', msg: `Plano: ${(e.escolhidas || []).map(c => `${c.nome} (${c.motivo})`).join(' · ')}${(e.puladas || []).length ? ` · fora: ${e.puladas.join(', ')}` : ''}`, erro: false });
+    feed.splice(80);
+  }
+  if (e.tipo === 'cobertura') {
+    feed.unshift({ ts, agente: 'Íris', msg: `Cobertura: ${e.cobertos}/${e.total} cenário(s) · ${(e.camadas || []).map(c => (c.erro ? `${c.nome} não rodou` : `${c.nome} ${c.pass} ok/${c.fail} falha`)).join(' · ')}${e.faltando ? ` · ${e.faltando} esperada(s) faltando` : ''}`, erro: (e.camadas || []).some(c => c.erro) });
+    feed.splice(80);
+  }
+  const DA_TEMIS = { revisao: 1, aguardando_aprovacao: 1, aprovacao: 1, tentativa: 1, prazo: 1, lenta: 1, escalada: 1 };
+  if (DA_TEMIS[e.tipo]) {
+    const msg = e.tipo === 'revisao'
+      ? (e.aprovado ? `Revisão ok${e.avisos ? ` · ${e.avisos} aviso(s)` : ''}: liberado para gravar` : `Gravação bloqueada: ${e.msg || ''}`)
+      : e.tipo === 'escalada' ? `Escalado (${e.categoria}): ${e.acao || ''}` : e.msg;
+    feed.unshift({ ts, agente: 'Têmis', msg, erro: (e.tipo === 'revisao' && !e.aprovado) || e.tipo === 'escalada' });
+    feed.splice(80);
+  }
+  if (e.tipo === 'log' || e.tipo === 'erro' || e.tipo === 'alerta') {
+    feed.unshift({ ts, agente: e.agente, msg: e.msg, erro: e.tipo === 'erro' || e.nivel === 'erro' || (e.tipo !== 'alerta' && /falh|erro|FAILURE/i.test(e.msg || '')) });
+    feed.splice(80);
+  }
+}
+
+function envelhecer() {
+  const t = agora();
+  for (const [n, s] of Object.entries(estado)) {
+    const emEtapa = rodando().some(o => o.ativo === n || n === 'Zeus');
+    if (s.situacao === 'trabalhando' && !emEtapa && t - s.ultimo > 8000) s.situacao = 'ocioso';
+    if ((s.situacao === 'ok' || s.situacao === 'erro') && s.badgeAte && t > s.badgeAte) { s.situacao = 'ocioso'; s.badgeAte = 0; }
+  }
+}
+const dormindo = (nome) => {
+  if (nome === 'Argos') return false; // o gigante de cem olhos nunca dorme
+  const s = estado[nome], a = atores[nome];
+  return a.pose === 'sentado' && s.situacao === 'ocioso' && !algumaRodando() && agora() - s.ultimo > 20000;
+};

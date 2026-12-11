@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentes-qa-hub · coworking</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/estilo.css">
+</head>
+<body>
+<header>
+  <h1><span class="logo"></span>agentes-qa-hub · coworking</h1>
+  <span id="status">conectando…</span>
+  <span class="somente-leitura">Somente leitura: o painel só observa os eventos dos agentes.</span>
+  <button type="button" id="tela-cheia">Tela cheia</button>
+</header>
+
+<div id="placar">
+  <div class="chip"><small>Story</small><b id="p-story">—</b></div>
+  <div class="chip"><small>Etapa</small><b id="p-etapa">—</b></div>
+  <div class="chip"><small>Critérios</small><b id="p-criterios">—</b></div>
+  <div class="chip"><small>Cenários</small><b id="p-cenarios">—</b></div>
+  <div class="chip"><small>Casos</small><b id="p-casos">—</b></div>
+  <div class="chip"><small>Build</small><b id="p-build">—</b></div>
+  <div class="chip"><small>Gargalo</small><b id="p-gargalo">—</b></div>
+  <div class="chip ok"><small>Aprovados</small><b id="p-ok">—</b></div>
+  <div class="chip falha"><small>Reprovados</small><b id="p-falha">—</b></div>
+</div>
+
+<main>
+  <nav id="andares" hidden aria-label="Andares do prédio"></nav>
+  <div id="replay" hidden>
+    <b id="replay-titulo">Replay</b>
+    <button type="button" id="replay-pausa">Pausar</button>
+    <button type="button" data-vel="1" class="ativo">1x</button><button type="button" data-vel="2">2x</button><button type="button" data-vel="4">4x</button>
+    <input type="range" id="replay-barra" min="0" max="1" value="0" aria-label="Posição no replay">
+    <span class="contador" id="replay-contador">0/0</span>
+    <button type="button" id="replay-sair">Sair do replay</button>
+  </div>
+  <div class="palco">
+    <canvas id="coworking" aria-label="Coworking dos agentes em 2.5D"></canvas>
+    <div id="incidente" hidden role="alert">
+      <div class="tit"><span>Sala de incidente</span><button type="button" id="incidente-fechar">Fechar</button></div>
+      <div class="onde" id="incidente-onde"></div>
+      <div class="msg" id="incidente-msg"></div>
+      <div class="acao" id="incidente-acao" hidden></div>
+      <div class="quando" id="incidente-quando"></div>
+    </div>
+  </div>
+  <div id="legenda-tv" aria-live="polite"></div>
+  <div class="paineis">
+    <section class="caixa">
+      <h2>Atividade</h2>
+      <ul id="feed"><li class="vazio">Esperando os agentes…</li></ul>
+    </section>
+    <section class="caixa">
+      <h2>Monitoramento · Argos</h2>
+      <ul id="monitor"><li class="vazio">O Argos ainda não fez nenhuma consulta. Rode <code>npm run argos</code>.</li></ul>
+    </section>
+    <section class="caixa">
+      <h2>Fila do escritório · Héstia</h2>
+      <ul id="fila"><li class="vazio">Sem pedidos. Abra o escritório com <code>npm run escritorio</code> e peça com <code>npm run pedir -- PROJ-101</code>.</li></ul>
+      <h2>Histórico de stories</h2>
+      <ul id="historico"><li class="vazio">Nenhuma story rodada ainda.</li></ul>
+    </section>
+  </div>
+</main>
+<footer>Os agentes gravam cada passo no banco do escritório (<code>saida/agentes.db</code>); este painel só lê.  Demonstração: <a href="?demo=1">?demo=1</a> · Modo TV: <a href="?tv=1">?tv=1</a> (com demonstração: <a href="?demo=1&amp;tv=1">?demo=1&amp;tv=1</a>)</footer>
+
+<script src="/web/js/base.js"></script>
+<script src="/web/js/estado.js"></script>
+<script src="/web/js/interface.js"></script>
+<script src="/web/js/planta.js"></script>
+<script src="/web/js/cenas.js"></script>
+<script src="/web/js/desenho.js"></script>
+<script src="/web/js/personagens.js"></script>
+<script src="/web/js/principal.js"></script>
+</body>
+</html>

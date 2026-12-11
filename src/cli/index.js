@@ -4,7 +4,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { aplicarAmbiente, carregarConfig } from '../core/config.js';
 import { readFileSync } from 'node:fs';
-import { emitir } from '../core/eventos.js';
+import { adicionarDestino, emitir } from '../core/eventos.js';
+import { abrirBanco } from '../dados/banco.js';
+import { criarHestia, lerTarefas, linhaDoPedido } from '../agentes/hestia.js';
+import { criarPainel } from '../painel/servidor.js';
 import {
   avaliarCriterios,
   criteriosDaStory,
@@ -18,7 +21,7 @@ import { criarIA } from '../integracoes/ia.js';
 import { logger } from '../core/log.js';
 import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
-import { executarFluxo, executarVarias, resumoVarias } from '../agentes/zeus.js';
+import { executarFluxo, executarVarias, linhaDoResultado, resumoVarias } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
 import { aprovar, conexoesTexto, diagnosticarConexoes, relatorioDoDia, resolverIncidente } from '../agentes/temis.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
@@ -29,7 +32,7 @@ import { chamarAgente, lerRegistro, montarEntrada, planoDoRegistro, planoTexto, 
 import { criarIris } from '../agentes/iris.js';
 import { lerFeature } from '../agentes/atena/feature.js';
 import { readFile } from 'node:fs/promises';
-import { ErroEtapa, erroCom, orientar } from '../core/erros.js';
+import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
 
 const AJUDA = `
 Uso:
@@ -44,6 +47,11 @@ Uso:
   npm run zeus    -- <STORY> --junit <CAMINHO>   fluxo usando um JUnit já gerado (Playwright, Cypress, RSpec, pytest…)
   npm run zeus    -- <STORY> [--param CHAVE=VALOR ...]   fluxo completo
   npm run zeus    -- <STORY> <STORY> ...       várias stories (até ZEUS_PARALELO ao mesmo tempo)
+  npm run zeus    -- <STORY> --tarefas cenarios|casos|executar|tudo   até onde o fluxo vai (e agentes do registro)
+  npm run escritorio                           deixa tudo de pé: fila (Héstia), painel e Argos
+  npm run pedir   -- <STORY> ... [--tarefas …] [--prioridade alta]   põe stories na fila do escritório
+  npm run pedir   -- fila | ver <ID> | cancelar <ID> | retomar <ID>
+  npm run hestia                            situação do escritório e da fila
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
   npm run zeus    -- <STORY> --camadas web,app            só estas camadas (ou --camadas todas)
   npm run argos                              agente fixo: vigia Jenkins, GitHub Actions e Zephyr (só leitura)
@@ -74,8 +82,16 @@ function separar(args) {
   let feature = null;
   let junit = null;
   let camadas = null;
+  const flags = { tarefas: null, prioridade: 0, repetir: false, semPainel: false, semArgos: false };
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--feature' && args[i + 1]) {
+    if (args[i] === '--tarefas' && args[i + 1]) {
+      flags.tarefas = args[++i];
+    } else if (args[i] === '--prioridade' && args[i + 1]) {
+      const v = args[++i].toLowerCase();
+      flags.prioridade = v === 'alta' ? 10 : v === 'baixa' ? -10 : Number(v) || 0;
+    } else if (['--repetir', '--sem-painel', '--sem-argos'].includes(args[i])) {
+      flags[{ '--repetir': 'repetir', '--sem-painel': 'semPainel', '--sem-argos': 'semArgos' }[args[i]]] = true;
+    } else if (args[i] === '--feature' && args[i + 1]) {
       feature = args[++i];
     } else if (args[i] === '--junit' && args[i + 1]) {
       junit = args[++i];
@@ -87,7 +103,7 @@ function separar(args) {
       params[k] = v.join('=');
     } else resto.push(args[i]);
   }
-  return { params, resto, feature, junit, camadas };
+  return { params, resto, feature, junit, camadas, flags };
 }
 
 async function main() {
@@ -101,10 +117,14 @@ async function main() {
     console.error(`[Zeus] Ambiente ${a.ambiente}: ${a.arquivo} (${a.chaves.length} variável(is) por cima do .env)`);
   }
   const [agente, ...args] = brutos;
-  const { params, resto, feature, junit, camadas } = separar(args);
+  const { params, resto, feature, junit, camadas, flags } = separar(args);
   if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
   const cfg = carregarConfig();
   if (process.env.EVENTOS !== 'off' && !cfg.eventos.arquivo) cfg.eventos.arquivo = join('saida', 'eventos.jsonl');
+  // banco do escritório (ADR 0026): fila, pontos de controle e o barramento de eventos que o painel lê
+  if (process.env.BANCO !== 'off' && !cfg.banco.arquivo) cfg.banco.arquivo = join('saida', 'agentes.db');
+  const banco = cfg.banco.arquivo ? abrirBanco(cfg.banco.arquivo) : null;
+  if (banco) adicionarDestino(e => banco.eventos.gravar(e));
   cfgAtual = cfg;
   // --junit <caminho>: usa o resultado que já existe, de qualquer pipeline (EXECUTOR=junit só nesta execução)
   if (junit) cfg.executor = { ...cfg.executor, tipo: 'junit', junit };
@@ -171,18 +191,77 @@ async function main() {
     }
     case 'zeus': {
       if (!resto[0]) throw erroCom('Faltou a story', 'configuracao', 'Ex.: npm run zeus -- PROJ-101');
+      const tarefas = flags.tarefas ? lerTarefas(flags.tarefas, await lerRegistro(cfg.registro.pasta || 'registro')) : { ate: 'gravar', agentes: null };
       if (resto.length > 1) {
         // várias stories (ADR 0024): até ZEUS_PARALELO ao mesmo tempo; uma que falha não para as outras
         if (feature) throw erroCom('--feature vale para uma story só', 'configuracao', 'Rode a story da .feature sozinha: npm run zeus -- PROJ-101 --feature caminho.feature');
-        const itens = await executarVarias(cfg, resto, { params, camadas });
+        const itens = await executarVarias(cfg, resto, { params, camadas, ate: tarefas.ate, agentes: tarefas.agentes });
         console.log('\n' + resumoVarias(itens));
         if (itens.some(i => i.erro || i.r.bloqueado || i.r.totais.fail > 0)) process.exitCode = 1;
         break;
       }
-      const r = await executarFluxo(cfg, resto[0], { params, feature, camadas });
+      const r = await executarFluxo(cfg, resto[0], { params, feature, camadas, ate: tarefas.ate, agentes: tarefas.agentes });
+      if (r.parcial) console.log(`\n${linhaDoResultado(resto[0], r)}`);
       if (r.aguardandoAprovacao) console.log(`\nTêmis: confira saida/${resto[0]}/revisao-temis.md e aprove com: npm run temis -- aprovar ${resto[0]}`);
       else if (r.revisao && !r.revisao.aprovado) console.log(`\nTêmis: gravação bloqueada. Motivos em saida/${resto[0]}/revisao-temis.md`);
       if (r.bloqueado || r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
+      break;
+    }
+    case 'escritorio': {
+      // um comando deixa tudo de pé (ADR 0026): Héstia (fila), painel e, se configurado, o Argos
+      const hestia = criarHestia(cfg, { banco });
+      hestia.iniciar();
+      const painel = flags.semPainel ? null : criarPainel({ banco: cfg.banco.arquivo, arquivo: cfg.eventos.arquivo, porta: Number(process.env.PAINEL_PORTA || 4848) });
+      if (painel) console.log(`Héstia: painel em http://localhost:${await painel.iniciar()}`);
+      let parar = false;
+      const argosLigado = !flags.semArgos && (cfg.jenkins?.url || cfg.github?.token) && process.env.ESCRITORIO_ARGOS !== 'false';
+      const argos = argosLigado ? vigiar(cfg, { parar: () => parar }).catch(e => console.error(`Argos parou: ${resumirErro(e)}`)) : null;
+      console.log(`Héstia: peça stories em outro terminal com: npm run pedir -- <STORY> [--tarefas cenarios|casos|executar|tudo]${argos ? ' · Argos vigiando' : ''} · Ctrl+C fecha`);
+      await new Promise(fim => process.once('SIGINT', async () => {
+        console.log('\nHéstia: fechando o escritório (esperando até 30 s as stories em andamento; elas retomam no próximo início)…');
+        parar = true;
+        await hestia.parar({ esperarMs: 30000 });
+        if (painel) await painel.parar();
+        fim();
+      }));
+      process.exit(0);
+      break;
+    }
+    case 'pedir': {
+      // põe stories na fila do escritório (ADR 0026); também: fila, ver, cancelar, retomar
+      const [acao, alvo] = resto;
+      if (!acao || acao === 'fila') {
+        const lista = banco.fila.listar(30);
+        const s = banco.trava.situacao();
+        console.log(`Escritório ${s.aberto ? `aberto (${s.dono})` : 'fechado: abra com npm run escritorio'} · ${Object.entries(banco.fila.contagem()).map(([k, v]) => `${v} ${k}`).join(' · ') || 'fila vazia'}`);
+        for (const p of lista) console.log(linhaDoPedido(p));
+      } else if (acao === 'ver' && alvo) {
+        const p = banco.fila.ver(Number(alvo));
+        if (!p) throw erroCom(`Pedido #${alvo} não existe`, 'configuracao', 'Veja os pedidos com: npm run pedir -- fila');
+        console.log(linhaDoPedido(p));
+        for (const c of banco.pontos.listar(p.id)) console.log(`  ponto de controle: ${c.nome} (${c.em.slice(11, 19)})`);
+      } else if (acao === 'cancelar' && alvo) {
+        console.log(banco.fila.cancelar(Number(alvo)) ? `Pedido #${alvo} cancelado.` : `Pedido #${alvo} não está aguardando (só dá para cancelar antes de começar).`);
+      } else if (acao === 'retomar' && alvo) {
+        console.log(banco.fila.retomar(Number(alvo)) ? `Pedido #${alvo} de volta na fila: retoma do último ponto de controle.` : `Pedido #${alvo} não está com erro nem cancelado.`);
+      } else {
+        const reg = await lerRegistro(cfg.registro.pasta || 'registro');
+        const t = lerTarefas(flags.tarefas, reg);
+        for (const story of resto) {
+          if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(story)) throw erroCom(`"${story}" não parece uma story (ex.: PROJ-101)`, 'configuracao', 'Use: npm run pedir -- PROJ-101 PROJ-102 --tarefas cenarios');
+          const { pedido, novo } = banco.fila.enfileirar({ story, tarefas: t.tarefas, opcoes: { ate: t.ate, agentes: t.agentes, params, camadas, feature }, prioridade: flags.prioridade, por: process.env.USERNAME || process.env.USER || null, repetir: flags.repetir });
+          if (novo) emitir(cfg, { agente: 'Héstia', tipo: 'pedido', story, pedido: pedido.id, estado: 'aguardando', tarefas: pedido.tarefas });
+          console.log(novo ? `⏳ pedido #${pedido.id}: ${story} · ${pedido.tarefas.join(',')}` : `= ${story} já está na fila como #${pedido.id} (${pedido.estado}); use --repetir para pedir de novo`);
+        }
+        if (!banco.trava.situacao().aberto) console.log('O escritório está fechado: os pedidos rodam quando você abrir com npm run escritorio.');
+      }
+      break;
+    }
+    case 'hestia': {
+      const s = banco.trava.situacao();
+      console.log(`Héstia · escritório ${s.aberto ? `aberto (${s.dono}, sinal há ${Math.round(s.idadeMs / 1000)} s)` : 'fechado'} · ${banco.arquivo}`);
+      console.log(`Fila: ${Object.entries(banco.fila.contagem()).map(([k, v]) => `${v} ${k}`).join(' · ') || 'vazia'} · eventos no banco: ${banco.eventos.total().n}`);
+      for (const p of banco.fila.listar(10)) console.log(linhaDoPedido(p));
       break;
     }
     case 'argos': {
@@ -306,6 +385,9 @@ function descreverComando(agente, resto, cfg) {
     case 'hermes': return { agente: 'Hermes', story: resto[1], ref: { story: 1, campos: 1, resultado: 5 }[resto[0]], acao: { story: `ler a story ${resto[1]}`, campos: `listar os campos da ${resto[1]}`, resultado: `gravar o resultado do ${resto[1]}` }[resto[0]] || 'ler o Jira' };
     case 'hefesto': return { agente: 'Hefesto', ref: resto[0] === 'jobs' ? undefined : 4, acao: resto[0] === 'jobs' ? 'listar os jobs do Jenkins' : `executar o job ${resto[0] || cfg.jenkins.job || '(JENKINS_JOB vazio)'}` };
     case 'argos': return { agente: 'Argos', acao: 'vigiar as pipelines' };
+    case 'escritorio': return { agente: 'Héstia', acao: 'abrir o escritório' };
+    case 'pedir': return { agente: 'Héstia', acao: resto[0] && /^[a-z]/.test(resto[0]) ? `${resto[0]} na fila` : `pedir ${resto.join(', ') || '?'}` };
+    case 'hestia': return { agente: 'Héstia', acao: 'mostrar o escritório' };
     case 'jano': return { agente: 'Jano', acao: resto[0] === 'testar' ? `testar o agente ${resto[1] || '?'}` : resto[0] === 'plano' ? `montar o plano da ${resto[1] || '?'}` : 'ler o registro de agentes' };
     case 'mnemosine': return { agente: 'Mnemósine', acao: { buscar: 'buscar o erro na memória e no Jira', ligar: `ligar ${resto[2] || 'o bug'} a ${resto[1] || '?'}` }[resto[0]] || 'ler a memória de erros' };
     case 'iris': return resto[0] === 'plano' ? { agente: 'Íris', acao: `planejar as camadas da ${resto[1] || '?'}` } : { agente: 'Íris', acao: `mostrar a cobertura da ${resto[0] || '?'}` };

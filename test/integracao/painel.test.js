@@ -10,6 +10,7 @@ import { carregarConfig } from '../../src/core/config.js';
 import { criarMock } from '../../mock/servidor.js';
 import { executarFluxo } from '../../src/agentes/zeus.js';
 import { criarPainel, lerNovos } from '../../src/painel/servidor.js';
+import { lerPainel } from '../apoio/painel.js';
 
 let pasta;
 before(async () => (pasta = await mkdtemp(join(tmpdir(), 'agentes-painel-'))));
@@ -110,8 +111,7 @@ test('servidor: página, eventos via SSE, só GET e só localhost', async () => 
 
 test('página do painel: script válido e somente leitura (só EventSource, nenhuma escrita)', async () => {
   const { Script } = await import('node:vm');
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
-  const script = html.split('<script>')[1].split('</script>')[0];
+  const { tudo: html, script } = await lerPainel();
   assert.doesNotThrow(() => new Script(script));
   assert.match(script, /new EventSource\('\/eventos'\)/);
   for (const proibido of [/\bfetch\s*\(/, /XMLHttpRequest/, /sendBeacon/, /WebSocket/, /method\s*:/i, /<form/i]) {
@@ -123,8 +123,7 @@ test('página do painel: script válido e somente leitura (só EventSource, nenh
 
 test('painel: replay, cronômetro com gargalo, sala de incidente e modo TV só mudam a visão', async () => {
   const { Script, createContext } = await import('node:vm');
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
-  const script = html.split('<script>')[1].split('</script>')[0];
+  const { tudo: html, script } = await lerPainel();
   for (const marca of [/function iniciarReplay\(/, /function sairDoReplay\(/, /function gargalo\(/, /incidente1:/, /parametros\.has\('tv'\)/]) {
     assert.match(script, marca);
   }
@@ -141,7 +140,7 @@ test('painel: replay, cronômetro com gargalo, sala de incidente e modo TV só m
 });
 
 test('coworking 2.5D (ADR 0020): personagens com traço e sala de incidente', async () => {
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const { tudo: html } = await lerPainel();
   // desenho vetorial: nada de pixel art
   assert.doesNotMatch(html, /image-rendering:\s*pixelated|imageSmoothingEnabled = false/);
   // cada agente conhecido tem um traço próprio na cabeça
@@ -150,7 +149,7 @@ test('coworking 2.5D (ADR 0020): personagens com traço e sala de incidente', as
 });
 
 test('mensageiro (ADR 0023): no fluxo só o Hermes anda; café e sala de incidente são as saídas da mesa', async () => {
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const { tudo: html } = await lerPainel();
   const cenas = html.slice(html.indexOf('async function cena(e, r)'), html.indexOf('const fila = [];'));
   // nas cenas do fluxo, quem anda é só o mensageiro (M); os outros falam e entregam da mesa.
   // Exceções: a reunião na sala de incidente (erro, escalada) e a volta para a mesa na story seguinte.
@@ -185,7 +184,7 @@ test('mensageiro (ADR 0023): no fluxo só o Hermes anda; café e sala de inciden
 });
 
 test('movimento suave (ADR 0023): curvas nas quinas, aceleração, partes do corpo interpoladas', async () => {
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const { tudo: html } = await lerPainel();
   assert.match(html, /function suavizar\(ini, cam\)/);
   assert.match(html, /const raio = Math\.min\(8, la \/ 2, lb \/ 2\)/);       // raio pequeno: não sai do corredor livre (folga do A*)
   assert.match(html, /const ritmo = Math\.min\(1, 0\.3 \+/);                    // acelera na saída e freia na chegada
@@ -199,7 +198,7 @@ test('movimento suave (ADR 0023): curvas nas quinas, aceleração, partes do cor
 });
 
 test('caminhos (ADR 0020): A* na grade do piso, desviando de mesas, móveis e do vidro da sala', async () => {
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const { tudo: html } = await lerPainel();
   assert.match(html, /function caminhoNaGrade\(piso, de, para\)/);
   assert.match(html, /function obstaculos\(piso\)/);
   assert.match(html, /sem cortar quina/);
@@ -209,7 +208,7 @@ test('caminhos (ADR 0020): A* na grade do piso, desviando de mesas, móveis e do
 });
 
 test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, luz e obstáculos', async () => {
-  const html = await readFile(new URL('../../src/painel/index.html', import.meta.url), 'utf8');
+  const { tudo: html } = await lerPainel();
   // cada agente tem uma sala com divisórias e porta na frente; as divisórias são obstáculos do A*
   assert.match(html, /const sala = \{ x0: cx - meia, x1: cx \+ meia, y0: topo - 10, y1: topo \+ 46, porta: \[cx - 15, cx \+ 15\] \}/);
   assert.match(html, /retangulo\(x0, y1 - 1, porta\[0\], y1 \+ 1\), retangulo\(porta\[1\], y1 - 1, x1, y1 \+ 1\)/);
@@ -223,4 +222,16 @@ test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, l
   // estantes e luminárias também bloqueiam o caminho
   assert.match(html, /for \(const e of ESTANTES\) r\.push/);
   assert.match(html, /for \(const l of luminarias\(piso\)\) r\.push/);
+});
+
+test('back e front separados (ADR 0027): HTML sem script embutido, estado sem tela, ordem dos arquivos', async () => {
+  const { html, arquivos, nomes } = await lerPainel();
+  assert.doesNotMatch(html, /<script>(?!<\/script>)/, 'nenhum script embutido no HTML');
+  assert.doesNotMatch(html, /<style>/, 'estilo em web/estilo.css');
+  assert.deepEqual(nomes, ['js/base.js', 'js/estado.js', 'js/interface.js', 'js/planta.js', 'js/cenas.js', 'js/desenho.js', 'js/personagens.js', 'js/principal.js']);
+  // estado = regras e dados dos eventos: não toca em HTML nem em canvas
+  assert.doesNotMatch(arquivos['js/estado.js'], /document\.|\$\(|innerHTML|\bg\.(fill|stroke|beginPath)/);
+  // só o principal começa a rodar coisas (laço de desenho e conexão)
+  for (const [n, js] of Object.entries(arquivos)) if (n !== 'js/principal.js') assert.doesNotMatch(js, /requestAnimationFrame\(quadro\)|new EventSource/, n);
+  assert.match(arquivos['js/principal.js'], /new EventSource\('\/eventos'\)/);
 });

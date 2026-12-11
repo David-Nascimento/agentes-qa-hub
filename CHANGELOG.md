@@ -2,6 +2,20 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.26.0] - 2026-12-11
+
+### Adicionado
+- **Escritório (Héstia), degrau 1 da larga escala** (ADR 0026, [guia](docs/guias/escritorio.md)): `npm run escritorio` deixa tudo de pé (fila, painel e Argos) e `npm run pedir -- <STORY> --tarefas …` só aponta a story e as tarefas. `npm run pedir -- fila | ver | retomar | cancelar` e `npm run hestia`.
+- **Tarefas** (`cenarios`, `casos`, `executar`, `gravar`/`tudo`): até onde o fluxo vai, também em `npm run zeus -- <STORY> --tarefas …`; nomes de agentes do registro escolhem quem entra.
+- **Retomada por etapa**: o Zeus grava um ponto de controle por etapa (cenários, casos, execução, triagem e cada resultado gravado). Se o escritório cair, o pedido volta para a fila e retoma sem gerar de novo, sem criar caso repetido, sem disparar build e sem gravar resultado duas vezes.
+- **Banco do escritório** (`saida/agentes.db`, SQLite que já vem no Node): fila, pontos de controle, eventos e a trava do escritório; WAL para vários processos; migrações versionadas. Camada nova `src/dados/`.
+- **Barramento de eventos no banco**: todo comando grava os eventos no banco; o painel lê de lá (aberto só para leitura). O `.jsonl` continua.
+- No painel: a Héstia na RECEPÇÃO, a caixa **Fila do escritório** e as cenas dos pedidos (ela recebe; o Hermes leva ao Zeus).
+
+### Alterado
+- **Pastas por responsabilidade e painel em back e front** (ADR 0027): `src/painel/servidor.js` (back) e `src/painel/web/` (front: HTML, CSS e oito scripts por assunto). Política de segurança sem script embutido (`script-src 'self'`). Tabela "quem decide o quê" na arquitetura.
+- Node mínimo 22.13 (SQLite do Node sem flag); os scripts escondem o aviso de recurso experimental.
+
 ## [0.25.1] - 2026-12-11
 
 ### Alterado

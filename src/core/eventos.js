@@ -1,5 +1,6 @@
-// Eventos dos agentes: uma linha JSON por evento em saida/eventos.jsonl, lida pelo painel.
-// Só liga quando cfg.eventos.arquivo está definido (o CLI liga; os testes, não).
+// Eventos dos agentes: uma linha JSON por evento em saida/eventos.jsonl e em cada destino registrado
+// (o CLI registra o banco, ADR 0026: o painel lê de lá). Só liga quando cfg.eventos.arquivo está definido
+// ou há destino registrado (o CLI liga; os testes, não).
 // Nunca grava segredo: todo texto passa pela mesma máscara dos logs.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { appendFileSync, mkdirSync } from 'node:fs';
@@ -24,14 +25,25 @@ export const comStory = (story, fn, extra = {}) => contexto.run({ story, ...extr
 export const storyAtual = () => contexto.getStore()?.story || null;
 export const varias = () => !!contexto.getStore()?.varias;
 
+// Destinos extras do evento já limpo (o banco, ADR 0026). O núcleo não conhece o banco: quem monta
+// o processo (CLI, escritório) registra o destino. Devolve a função que remove o destino.
+const destinos = new Set();
+export function adicionarDestino(fn) { destinos.add(fn); return () => destinos.delete(fn); }
+
 export function emitir(cfg, evento) {
   const arquivo = cfg?.eventos?.arquivo;
-  if (!arquivo) return;
-  try {
-    mkdirSync(dirname(arquivo), { recursive: true });
-    const story = evento.story ?? storyAtual();
-    appendFileSync(arquivo, JSON.stringify(limpar({ ts: new Date().toISOString(), ...(story ? { story } : {}), ...evento }, cfg)) + '\n');
-  } catch {
-    // o painel é acessório: falha ao gravar evento nunca derruba o fluxo
+  if (!arquivo && !destinos.size) return;
+  const story = evento.story ?? storyAtual();
+  const limpo = limpar({ ts: new Date().toISOString(), ...(story ? { story } : {}), ...evento }, cfg);
+  if (arquivo) {
+    try {
+      mkdirSync(dirname(arquivo), { recursive: true });
+      appendFileSync(arquivo, JSON.stringify(limpo) + '\n');
+    } catch {
+      // o painel é acessório: falha ao gravar evento nunca derruba o fluxo
+    }
+  }
+  for (const d of destinos) {
+    try { d(limpo); } catch { /* idem: destino com problema não derruba o fluxo */ }
   }
 }

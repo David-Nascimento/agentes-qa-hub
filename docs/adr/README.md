@@ -29,3 +29,5 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0023](0023-mensageiro-e-movimento-suave.md) | Um mensageiro (Hermes) leva as demandas; todos nas mesas; personagens arredondados e movimento suave | Aceito |
 | [0024](0024-varias-stories-e-incidente-ate-a-resolucao.md) | Várias stories ao mesmo tempo e incidente aberto até a resolução | Aceito |
 | [0025](0025-jano-registro-de-agentes.md) | Jano: registro de agentes de fora no fluxo do Zeus, em qualquer linguagem | Aceito |
+| [0026](0026-escritorio-fila-e-banco.md) | Escritório (Héstia): fila, retomada por etapa e banco SQLite do Node | Aceito |
+| [0027](0027-pastas-e-back-front.md) | Pastas por responsabilidade e painel separado em back e front | Aceito |

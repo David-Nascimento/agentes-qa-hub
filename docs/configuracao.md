@@ -51,6 +51,9 @@ Para outro ambiente (ex.: a empresa), crie `.env.<nome>` só com o que muda e ro
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
 | `DRY_RUN` | `false` | `true` lê e simula: não cria casos, não dispara build, não grava resultado |
+| `BANCO_ARQUIVO` | `saida/agentes.db` | Banco do escritório: fila, pontos de controle e eventos ([guia](guias/escritorio.md)). `BANCO=off` desliga |
+| `ESCRITORIO_ARGOS` | `true` | `false`: o `npm run escritorio` não liga o Argos junto |
+| `ESCRITORIO_DIAS_EVENTOS` | `30` | Por quantos dias os eventos ficam no banco |
 | `REGISTRO_PASTA` | `registro` | Pasta dos agentes registrados no Jano (cada `<nome>.json` entra no fluxo; [guia](guias/jano.md)) |
 | `ZEUS_PARALELO` | `1` | Em `npm run zeus -- A B C`, quantas stories rodam ao mesmo tempo (até 8). `1` = uma depois da outra ([guia](guias/varias-stories.md)) |
 

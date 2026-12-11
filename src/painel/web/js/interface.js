@@ -1,0 +1,137 @@
+// Painel · interface: placar, feed, histórico, cartão do incidente e legenda do modo TV (HTML).
+'use strict';
+
+// ================================================================== placar, feed e histórico (HTML)
+const formatarS = s => !Number.isFinite(s) ? '—' : s < 90 ? `${s.toFixed(1).replace('.', ',')} s` : `${(s / 60).toFixed(1).replace('.', ',')} min`;
+function texto(el, v) { if (el.textContent !== String(v)) el.textContent = v; }
+let assinaturaListas = '';
+function atualizarPainel() {
+  const f = fluxo || {};
+  texto($('p-story'), f.story || '—');
+  texto($('p-etapa'), f.etapa ? `${f.etapa}/5` : '—');
+  texto($('p-criterios'), f.pontos != null ? `${f.pontos}/100` : '—');
+  texto($('p-cenarios'), f.cenarios ?? '—');
+  texto($('p-casos'), f.casosNovos != null ? `${f.casosNovos} novos${f.casosReuso ? ` · ${f.casosReuso} reuso` : ''}` : '—');
+  texto($('p-build'), f.build ? (f.build.numero ? `#${f.build.numero} ${f.build.resultado}` : f.build.resultado) : '—');
+  texto($('p-ok'), f.totais ? f.totais.pass : (f.build ? f.build.pass : '—'));
+  const nFalhas = f.totais ? f.totais.fail : (f.build ? f.build.fail : '—');
+  texto($('p-falha'), f.triagem?.nova ? `${nFalhas} · ${f.triagem.nova} nova` : nFalhas);
+  const gg = gargalo(f);
+  texto($('p-gargalo'), gg ? `${gg.nome} ${gg.pct}%` : '—');
+  atualizarIncidente();
+  atualizarLegendaTV();
+
+  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}:${historico.map(h => h.aprovadoPor ?? '').join()}|${monitor?.ts}|${todos.length > 0}|${[...pedidos.values()].map(p => p.id + p.estado).join()}`;
+  if (assinatura === assinaturaListas) return;
+  assinaturaListas = assinatura;
+  const ulFeed = $('feed');
+  ulFeed.innerHTML = feed.length ? '' : '<li class="vazio">Esperando os agentes…</li>';
+  for (const i of feed.slice(0, 60)) {
+    const li = document.createElement('li');
+    if (i.erro) li.className = 'erro';
+    const tm = document.createElement('time'); tm.textContent = hora(i.ts);
+    const ag = document.createElement('span'); ag.className = 'ag'; ag.textContent = i.agente; ag.style.color = AGENTES[i.agente]?.cor || '#333';
+    const msg = document.createElement('span'); msg.textContent = i.msg;
+    li.append(tm, ag, msg); ulFeed.append(li);
+  }
+  if (monitor) {
+    const ul = $('monitor');
+    ul.replaceChildren();
+    const linhaMon = (nome, direita, classe) => {
+      const li = document.createElement('li');
+      if (classe) li.className = classe;
+      const a = document.createElement('span'); a.className = 'nome'; a.textContent = nome; a.title = nome;
+      const b = document.createElement('span'); b.className = 'dir';
+      if (direita instanceof Node) b.append(direita); else b.textContent = direita || '';
+      li.append(a, b); ul.append(li);
+    };
+    const quando = `${hora(monitor.ts)}${monitor.proxima ? ` · próxima ${hora(Date.parse(monitor.proxima))}` : ''}`;
+    linhaMon('Pipelines', quando, 'titulo');
+    for (const p of monitor.pipelines || []) {
+      const pill = document.createElement('span');
+      const falhou = /FAILURE|UNSTABLE|ABORTED|failure|cancelled|timed_out/.test(p.resultado || '');
+      pill.className = `pill ${p.rodando ? 'bloq' : falhou ? 'falha' : 'ok'}`;
+      pill.textContent = p.rodando ? `#${p.rodando} rodando` : p.numero ? `#${p.numero} ${p.resultado} · ${formatarS(p.duracaoS)}` : 'sem builds';
+      linhaMon(p.nome.replace(/^GitHub [^/\s]+\//, 'GitHub '), pill);
+    }
+    if ((monitor.lentos || []).length) {
+      linhaMon('Cenários mais lentos', '', 'titulo');
+      for (const c of monitor.lentos) linhaMon(`${c.instavel ? '⚠ ' : ''}${c.nome}`, `${formatarS(c.duracaoS)} (média ${formatarS(c.mediaS)})`);
+    }
+    for (const f of monitor.fora || []) linhaMon(`Sem resposta: ${f}`, '', 'titulo');
+  }
+  // fila do escritório: o que está rodando, o que espera e o que acabou de terminar
+  const ulFila = $('fila');
+  const lista = [...pedidos.values()].sort((a, b) => (ORDEM_PEDIDO[a.estado] - ORDEM_PEDIDO[b.estado]) || b.id - a.id).slice(0, 12);
+  if (lista.length) {
+    ulFila.innerHTML = '';
+    for (const p of lista) {
+      const li = document.createElement('li'); li.className = p.estado;
+      const a = document.createElement('span'); a.textContent = `#${p.id} ${p.story}${p.tarefas?.length && p.tarefas[0] !== 'gravar' ? ` · ${p.tarefas.join(', ')}` : ''}`;
+      const b = document.createElement('span'); b.className = 'estado'; b.textContent = { aguardando: 'na fila', rodando: 'rodando', feito: 'feito', erro: 'erro', cancelado: 'cancelado' }[p.estado] || p.estado;
+      if (p.resumo) li.title = p.resumo;
+      li.append(a, b); ulFila.append(li);
+    }
+  }
+  const ulHist = $('historico');
+  ulHist.innerHTML = historico.length ? '' : '<li class="vazio">Nenhuma story rodada ainda.</li>';
+  for (const h of historico) {
+    const li = document.createElement('li');
+    const l1 = document.createElement('div'); l1.className = 'linha1';
+    const nome = document.createElement('span'); nome.textContent = h.story;
+    const pill = document.createElement('span');
+    if (h.erro) { pill.className = 'pill falha'; pill.textContent = `erro na etapa ${h.etapaErro || '?'}`; }
+    else if (h.motivo === 'aprovacao') { pill.className = h.aprovadoPor != null ? 'pill ok' : 'pill bloq'; pill.textContent = h.aprovadoPor != null ? `aprovada${h.aprovadoPor ? ' · ' + h.aprovadoPor : ''}` : 'aguardando aprovação'; }
+    else if (h.motivo === 'revisao') { pill.className = 'pill falha'; pill.textContent = 'barrada pela Têmis'; }
+    else if (h.bloqueado) { pill.className = 'pill bloq'; pill.textContent = 'bloqueada'; }
+    else if (h.parcial === 'cenarios' || h.parcial === 'casos') { pill.className = 'pill ok'; pill.textContent = h.parcial === 'cenarios' ? 'cenários prontos' : 'casos criados'; }
+    else if (h.totais.fail > 0) { pill.className = 'pill falha'; pill.textContent = `${h.totais.pass} ok · ${h.totais.fail} falha`; }
+    else { pill.className = 'pill ok'; pill.textContent = `${h.totais.pass ?? 0} ok`; }
+    if (h.ref && todos.includes(h.ref)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'rever'; b.textContent = '▶ Rever';
+      b.title = `Assistir de novo a ${h.story}`;
+      b.addEventListener('click', () => iniciarReplay(h.ref));
+      nome.append(b);
+    }
+    l1.append(nome, pill);
+    const l2 = document.createElement('div'); l2.className = 'linha2';
+    l2.textContent = `${h.titulo ? h.titulo + ' · ' : ''}critérios ${h.pontos ?? '—'}/100${h.build ? ' · ' + h.build : ''}${h.triagem?.nova ? ` · ${h.triagem.nova} falha nova` : ''}${h.gargalo ? ` · gargalo: ${h.gargalo.nome} ${h.gargalo.pct}%` : ''} · ${hora(h.ts)}`;
+    li.append(l1, l2); ulHist.append(li);
+  }
+}
+
+const ORDEM_PEDIDO = { rodando: 0, aguardando: 1, erro: 2, feito: 3, cancelado: 4 };
+const aberto = ts => { const m = Math.max(0, Math.round((agora() - ts) / 60000)); return m < 1 ? 'agora há pouco' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
+function atualizarIncidente() {
+  const card = $('incidente');
+  const visivel = incidentes.filter(i => !i.oculto).at(-1);
+  if (!visivel) { card.hidden = true; return; }
+  card.hidden = false;
+  const outros = incidentes.length - 1;
+  texto($('incidente-onde'), `${visivel.story ? visivel.story + ' · ' : ''}${visivel.etapa ? `Etapa ${visivel.etapa}/5 · ` : ''}${visivel.agente}${outros ? ` · +${outros} aberto(s)` : ''}`);
+  texto($('incidente-msg'), visivel.msg.replace(/^Etapa \d+\/5 · /, ''));
+  texto($('incidente-quando'), `aberto ${aberto(visivel.ts)} (às ${hora(visivel.ts)}) · fecha quando ${visivel.ambiente ? `qualquer story passar da etapa ${visivel.etapa || 1}` : `a ${visivel.story} passar da etapa ${visivel.etapa || 1}`} ou com npm run temis -- resolver ${visivel.story || ''}`.trim());
+  const acao = $('incidente-acao');
+  acao.hidden = !visivel.acao;
+  if (visivel.acao) texto(acao, `Têmis (${visivel.orientacao || visivel.categoria}): ${visivel.acao}`);
+}
+// Fechar só esconde o cartão: o incidente continua aberto (sala em uso) até a resolução
+$('incidente-fechar').addEventListener('click', () => { const v = incidentes.filter(i => !i.oculto).at(-1); if (v) v.oculto = true; atualizarIncidente(); });
+
+// legenda do modo TV: o que está acontecendo agora, em uma linha
+function atualizarLegendaTV() {
+  if (!document.body.classList.contains('tv')) return;
+  const el = $('legenda-tv');
+  const f = fluxo || {};
+  let frase = 'Aguardando a próxima story';
+  if (incidente) frase = `Incidente aberto ${aberto(incidente.ts)} · ${incidente.story ? `${incidente.story} · ` : ''}${incidente.agente}${incidente.etapa ? ` na etapa ${incidente.etapa}/5` : ''}: ${incidente.msg.replace(/^Etapa \d+\/5 · /, '')}`;
+  else if (f.story && !f.fim) frase = `${f.story} · ${{ 1: '1/5 Hermes busca a story no Jira', 2: '2/5 Atena avalia os critérios e gera os cenários', 3: '3/5 Hermes cadastra os casos no Zephyr', 4: '4/5 Hefesto roda os testes no Jenkins', 5: '5/5 Hermes grava os resultados no ciclo' }[f.etapa] || 'Zeus recebe a story'}`;
+  else if (f.story && f.fim) {
+    const gg = gargalo(f);
+    frase = `${f.story} ${f.bloqueado ? 'bloqueada: critérios vagos' : `concluída: ${f.totais?.pass ?? 0} ok · ${f.totais?.fail ?? 0} falha`}${gg ? ` · gargalo: ${gg.nome} (${gg.pct}%)` : ''}`;
+  }
+  if (replay) frase = `Replay · ${frase}`;
+  texto(el, frase);
+  el.className = incidente ? 'erro' : '';
+}

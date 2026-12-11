@@ -22,9 +22,10 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | **Íris** | Camadas e cobertura: **escolhe em quais camadas cada story roda** (API, web, app) pelos sinais da própria story, e junta o resultado por cenário e mostra o que cada camada cobriu e o que faltou. [Guia](docs/guias/iris.md). |
 | **Mnemósine** | Memória dos testes: faz a **triagem** de cada falha (nova, recorrente, conhecida, instável), reconhece o **mesmo erro** já visto e o bug ligado a ele e **busca no Jira** bugs abertos parecidos. [Guia](docs/guias/mnemosine.md). |
 | **Jano** | Porteiro dos agentes de fora: cada `registro/<nome>.json` **põe um agente de qualquer linguagem no fluxo** (comando ou URL), num dos cinco pontos e só nas stories que combinam; o Zeus chama e junta o parecer no relatório. [Guia](docs/guias/jano.md). |
+| **Héstia** | Guardiã do escritório: com `npm run escritorio` de pé, **pega os pedidos da fila** (`npm run pedir -- <STORY> --tarefas …`), entrega ao Zeus com o ponto de controle de cada etapa e anota como terminou; se cair, retoma sem duplicar. [Guia](docs/guias/escritorio.md). |
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
 
-**Sem dependências** (só Node.js 22.9+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
+**Sem dependências** (só Node.js 22.13+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
 
 ## Início rápido (mock, sem tocar em nada real)
 
@@ -32,12 +33,23 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 209 testes
+npm test                      # 227 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
 
-Resultado: 4 casos criados, **3 ok e 1 falha** (o mock reprova de propósito a "conta bloqueada", para mostrar o caminho da falha). Veja `saida/PROJ-101/` e `http://localhost:8089/__estado`.
+Ou deixe o escritório de pé e só aponte as stories (a fila, o painel e o Argos sobem juntos):
+
+```powershell
+npm run escritorio                                    # terminal 2: Héstia, painel em localhost:4848
+npm run pedir -- PROJ-101 PROJ-103 --tarefas cenarios  # terminal 3: só os cenários
+npm run pedir -- PROJ-102                              # o fluxo inteiro
+npm run pedir -- fila
+```
+
+Se o escritório cair no meio, o pedido volta para a fila e retoma de onde parou, sem duplicar nada ([guia do escritório](docs/guias/escritorio.md)).
+
+Resultado do `npm run zeus -- PROJ-101`: 4 casos criados, **3 ok e 1 falha** (o mock reprova de propósito a "conta bloqueada", para mostrar o caminho da falha). Veja `saida/PROJ-101/` e `http://localhost:8089/__estado`.
 
 Outras demonstrações do mock:
 
@@ -183,11 +195,12 @@ As skills chamam os comandos `npm run …`: o Antigravity raciocina e conversa, 
 
 ```
 agentes-qa-hub/
-├── src/            cli → agentes → integracoes → core
+├── src/            cli, painel → agentes → integracoes, dados → core (docs/arquitetura.md)
 ├── mock/           Jira, Zephyr, Jenkins e IA falsos + dados/stories.json
 ├── registro/       agentes de fora no fluxo (Jano) · exemplos/
 ├── test/           unit · integracao · projeto
-├── src/painel/     coworking em 2.5D (somente leitura)
+├── src/painel/     servidor.js (back, somente leitura) · web/ (front: HTML, CSS e scripts por assunto)
+├── src/dados/      banco do escritório (SQLite do Node): fila, pontos de controle, eventos
 ├── docs/           arquitetura · configuração · operação · segurança · guias/ · adr/
 ├── .agents/        skills e rules do Antigravity
 └── Dockerfile · Jenkinsfile · .github/ (CI, templates)
@@ -199,15 +212,15 @@ agentes-qa-hub/
 | [Configuração](docs/configuracao.md) | Todas as variáveis do `.env` e perfis prontos |
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
-| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, ambientes, várias stories, Jano (agentes de fora), IA, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (25 decisões) |
+| [Guias](docs/guias/) | Jira e Zephyr, Jenkins, executores, ambientes, várias stories, escritório (Héstia), Jano (agentes de fora), IA, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (27 decisões) |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
 ## Status
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (209 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (227 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
@@ -219,11 +232,13 @@ agentes-qa-hub/
 | Mnemósine: triagem, memória de erros e busca de bug no Jira | ✅ no mock · ⏳ Jira corporativo |
 | Jano: agentes de fora no fluxo (comando ou URL) | ✅ no mock, com o Ares de exemplo · ⏳ primeiro agente de outra equipe |
 | Várias stories ao mesmo tempo e incidente até a resolução | ✅ no mock |
-| Pacote do Antigravity | ✅ 11 skills e 2 rules |
+| Escritório: fila, retomada por etapa e banco (Héstia, degrau 1) | ✅ no mock e pelo terminal · ⏳ primeira fila com o Jenkins real |
+| Pacote do Antigravity | ✅ 12 skills e 2 rules |
 
 ## Próximos passos
 
-- Modo escritório: `npm run escritorio` deixa tudo de pé e `npm run pedir -- <STORY> --tarefas …` aponta só a story e as etapas (proposta).
+- Degrau 2: várias equipes (projetos separados, login com SSO, aprovação na tela, credenciais em cofre) e o banco em Postgres atrás da mesma camada `dados/`.
+- A Têmis gravar a resolução do incidente no banco (hoje o fechamento visual é calculado no painel).
 - Contrato `versao: 2` do Jano: agentes registrados propondo cenários e anotando resultados.
 
 - Validar a leitura e a primeira escrita no Jira/Zephyr corporativo.

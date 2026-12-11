@@ -33,6 +33,11 @@
 | `npm run iris -- <STORY>` | Plano e cobertura por camada da última execução | Não |
 | `npm run demo:argos` | Demonstração do Argos acompanhando uma pipeline nova (mock + painel, ~1 min) | Não |
 | `npm run iris -- plano <STORY>` | Em quais camadas a story rodaria e por quê (lê a story) | Não |
+| `npm run escritorio` | Deixa tudo de pé: fila (Héstia), painel e Argos; `Ctrl+C` fecha | Depende dos pedidos |
+| `npm run pedir -- <STORY> ... [--tarefas …] [--prioridade alta]` | Põe stories na fila do escritório | Depende das tarefas |
+| `npm run pedir -- fila \| ver <ID> \| retomar <ID> \| cancelar <ID>` | Acompanha e corrige a fila | Não |
+| `npm run hestia` | O escritório está de pé? Quantos na fila? | Não |
+| `npm run zeus -- <STORY> --tarefas cenarios\|casos\|executar\|tudo` | Até onde o fluxo vai | Depende da tarefa |
 | `npm run painel` | Coworking dos agentes em `localhost:4848` (somente leitura) | Não |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
 | `npm run check` | Sintaxe + varredura de segredos | Não |

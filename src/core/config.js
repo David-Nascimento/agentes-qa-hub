@@ -148,6 +148,9 @@ export function carregarConfig(e = env) {
     bloquearVagos: e.ATENA_BLOQUEAR_VAGOS === 'true',
     // arquivo de eventos para o painel; o CLI liga (saida/eventos.jsonl), os testes deixam desligado
     eventos: { arquivo: e.EVENTOS_ARQUIVO || '' },
+    // banco do escritório (ADR 0026): o CLI liga (saida/agentes.db); os testes, só com BANCO_ARQUIVO
+    banco: { arquivo: e.BANCO_ARQUIVO || '' },
+    escritorio: { diasEventos: num(e.ESCRITORIO_DIAS_EVENTOS, 30) },
     dryRun: e.DRY_RUN === 'true',
     buildTimeoutMs: num(e.BUILD_TIMEOUT_S, 900) * 1000,
     pollMs: num(e.POLL_MS, 2000),

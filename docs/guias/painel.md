@@ -1,12 +1,12 @@
 # Guia do painel: o coworking dos agentes
 
-Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris e a Mnemósine de coque e óculos. É noite no escritório: piso de madeira, luz quente das luminárias e uma sala para cada agente, com etiqueta de ocupação. Decisões: [ADR 0020](../adr/0020-coworking-2-5d.md) e [ADR 0021](../adr/0021-noite-no-escritorio.md).
+Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris, a Mnemósine de coque e óculos, o Jano com a faixa dourada e a Héstia, guardiã do escritório, com a presilha de chama. É noite no escritório: piso de madeira, luz quente das luminárias e uma sala para cada agente, com etiqueta de ocupação. Decisões: [ADR 0020](../adr/0020-coworking-2-5d.md) e [ADR 0021](../adr/0021-noite-no-escritorio.md).
 
 ```powershell
 npm run painel        # http://localhost:4848
 ```
 
-Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ-101`, `npm run atena -- avaliar PROJ-104`…). Cada evento vira uma cena.
+Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ-101`, `npm run atena -- avaliar PROJ-104`…). Cada evento vira uma cena. Com o escritório (`npm run escritorio`), o painel já sobe junto e a caixa **Fila do escritório · Héstia** mostra os pedidos ([guia do escritório](escritorio.md)).
 
 **Demonstração** (dados de exemplo, sem rodar nada): `http://localhost:4848/?demo=1`. Com mais agentes, para ver os andares: `?demo=1&agentes=14`.
 
@@ -143,13 +143,15 @@ Abra `http://localhost:4848/?tv=1` (ou `?demo=1&tv=1`) no telão do time:
 ## Como funciona
 
 ```
-agentes (npm run …) ──grava──▶ saida/eventos.jsonl ──lê──▶ npm run painel ──SSE──▶ navegador
+agentes (npm run …) ──grava──▶ banco saida/agentes.db (tabela eventos) ──lê──▶ painel/servidor.js ──SSE──▶ painel/web
+                    └─grava──▶ saida/eventos.jsonl (cópia, para o relatório do dia)
 ```
 
-- Os agentes gravam cada passo como uma linha JSON em `saida/eventos.jsonl` (fora do Git). Os textos passam pela mesma máscara dos logs: **nenhum token chega ao arquivo**.
-- O painel só **lê** esse arquivo e envia as novidades ao navegador (Server-Sent Events).
-- Desligar os eventos: `$env:EVENTOS="off"` antes de rodar os agentes. Outro arquivo: `EVENTOS_ARQUIVO`. Outra porta: `PAINEL_PORTA`.
-- Para começar do zero, apague `saida/eventos.jsonl`.
+- Os agentes gravam cada passo no banco do escritório e, também, como uma linha JSON em `saida/eventos.jsonl` (os dois fora do Git). Os textos passam pela mesma máscara dos logs: **nenhum token chega ao banco nem ao arquivo**.
+- **Back** (`src/painel/servidor.js`): abre o banco **só para leitura** (sem banco, lê o `.jsonl`), entrega os arquivos de `web/` e envia as novidades ao navegador (Server-Sent Events).
+- **Front** (`src/painel/web/`): `index.html`, `estilo.css` e oito scripts por assunto (`base`, `estado`, `interface`, `planta`, `cenas`, `desenho`, `personagens`, `principal`). O front só desenha o que os eventos dizem; quem decide é o back (ADR 0027).
+- Desligar os eventos: `$env:EVENTOS="off"` (arquivo) e `$env:BANCO="off"` (banco). Outro banco: `BANCO_ARQUIVO`. Outra porta: `PAINEL_PORTA`.
+- Para começar do zero, apague `saida/agentes.db` e `saida/eventos.jsonl` com o escritório fechado.
 
 ## Segurança
 
@@ -158,6 +160,7 @@ O painel é **somente leitura** (ADR 0008):
 - não chama Jira nem Jenkins e não conhece tokens;
 - aceita só `GET` (qualquer outro método recebe 405);
 - escuta só em `127.0.0.1` e recusa pedidos que não venham de `localhost` (proteção contra *DNS rebinding*);
-- envia cabeçalhos de segurança (Content-Security-Policy, nosniff, no-referrer).
+- envia cabeçalhos de segurança (Content-Security-Policy sem script embutido, nosniff, no-referrer);
+- entrega só arquivos de `web/` com extensão `.html`, `.js` ou `.css` (nada de `..`) e abre o banco só para leitura.
 
 Diferente de painéis que aprovam permissões ou mandam mensagens aos agentes, aqui não existe nenhum caminho do navegador para os agentes. Os botões de andar só mudam a visão. Um teste garante que a página não tem `fetch`, formulário nem WebSocket (ADR 0009).
