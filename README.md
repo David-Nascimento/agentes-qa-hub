@@ -1,12 +1,14 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.29.1](https://img.shields.io/badge/vers%C3%A3o-0.29.1-4C9A2A)
+![Versão 1.0.0](https://img.shields.io/badge/vers%C3%A3o-1.0.0-4C9A2A)
 ![Node.js 22.13+](https://img.shields.io/badge/node-22.13%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
 
 Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
+
+**Versão 1.0:** a esteira completa roda de ponta a ponta. A story que cai em "Em teste" no Jira entra sozinha na fila, passa pelas cinco etapas e termina com os resultados no Zephyr; quando um caso falha, vira bug no Jira, sem duplicar, e o time é avisado no Teams. Tudo testado no mock (252 testes); a validação no Jira, no Zephyr e no Teams da empresa é o próximo passo.
 
 ![Fluxo: o Cairós traz as stories do quadro do Jira e a Héstia cuida da fila; story → Atena → Hermes → Hefesto → resultado no Zephyr; o Zeus orquestra uma ou várias stories, a Têmis supervisiona e revisa antes de gravar, a Íris e a Mnemósine analisam e cuidam dos bugs, o Jano abre a porta para agentes de fora, o Argos vigia as pipelines e o Eco avisa no Teams ou por e-mail](docs/img/fluxo.png)
 

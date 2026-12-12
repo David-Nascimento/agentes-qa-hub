@@ -2,6 +2,21 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.0.0] - 2026-12-12
+
+Primeira versão estável. Nada muda no código em relação à 0.29.1: a 1.0 marca que a esteira completa roda de ponta a ponta.
+
+### O que a 1.0 entrega
+- **A esteira inteira, sem passo manual:** o Cairós vê a story cair em "Em teste" (ou "Pronto para teste", em português e inglês) e põe na fila; a Héstia entrega ao Zeus, com retomada sem duplicar; Hermes, Atena, Têmis e Hefesto fazem as cinco etapas até os resultados no ciclo do Zephyr.
+- **Falha tratada até o fim:** a Mnemósine separa falha nova, recorrente, conhecida e instável, abre o bug no Jira ligado à story sem repetir um parecido, e o Eco avisa o time no Teams, num webhook ou por e-mail.
+- **12 agentes**, cada um com guia, decisão registrada (32 ADRs) e skill do Antigravity; agentes de fora entram pelo Jano.
+- **Painel somente leitura** em 2.5D, com dois andares, cartão de cada agente, filtro por story, linha do tempo, replay e modo TV.
+- **Segurança:** revisão da Têmis antes de gravar, com aprovação humana no Jira real; `DRY_RUN`; tokens só no `.env`; varredura de segredos no `npm run check`; zero dependências.
+- **252 testes** automatizados.
+
+### Ainda não validado
+- Leitura e escrita no Jira, no Zephyr e no Teams da empresa (validado de verdade até aqui: o Jenkins, com o job `karate-api-tests`).
+
 ## [0.29.1] - 2026-12-12
 
 ### Removido
