@@ -105,5 +105,7 @@ A skill `argos-monitor` responde perguntas como "como estão as pipelines?" ou "
 | `Não consegui ler github:…: HTTP 404` | Repositório privado sem `GITHUB_TOKEN`, ou token sem acesso a ele |
 | `HTTP 403 … rate limit` no GitHub | Sem token e muitos repositórios: configure o `GITHUB_TOKEN` ou aumente o intervalo |
 | `Não consegui ler zephyr:…: HTTP 404` | Ciclo inexistente ou versão do Zephyr com outra rota: confira `ZEPHYR_API_PATH` |
+| `rodada não terminou (…)` e a vigia segue | Erro inesperado numa rodada (arquivo `estado.json` travado pelo antivírus ou pelo OneDrive, disco cheio): o Argos pula a rodada e tenta na próxima. Com `npm run argos -- uma` o erro aparece na hora |
+| Job apagado no Jenkins some do resumo | De propósito: com `ARGOS_JENKINS_JOBS` vazio ou `*`, quem sai do Jenkins sai do estado. O estado guarda até 3.000 cenários (os vistos por último) |
 | Nenhum cenário do Jenkins no resumo | O job não publica JUnit (`testReport`); nas falhas, o Argos usa a linha de erro do log |
 | Falha de PR não aparece | De propósito: o Argos acompanha a branch padrão. Para ver todas, `ARGOS_GITHUB_BRANCH=*` (PRs continuam de fora) |

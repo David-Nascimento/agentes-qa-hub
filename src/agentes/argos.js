@@ -19,6 +19,8 @@ import { criarClienteGitHub } from '../integracoes/github.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 
 const HISTORICO = 20;
+// estado.json com centenas de jobs não cresce para sempre: os cenários mais antigos saem do arquivo
+export const MAX_CENARIOS = 3000;
 const FALHAS = new Set(['FAILURE', 'UNSTABLE', 'failure', 'timed_out', 'startup_failure']);
 const SUCESSOS = new Set(['SUCCESS', 'success']);
 // cancelado, pulado, neutro: não é falha da pipeline; fica fora do % de sucesso e da média
@@ -131,6 +133,7 @@ export function registrarCenarios(cenarios, novos, fator, avisar = true) {
   for (const n of novos) {
     const c = (cenarios[n.chave] ||= { nome: n.nome, origem: n.origem, historico: [], instavel: false });
     if (c.historico.some(h => h.ref === n.ref)) continue;
+    c.visto = n.ts || c.visto || null;
     const anteriores = c.historico.map(h => h.duracaoS);
     c.historico.push({ ref: n.ref, status: normalizarStatus(n.status), duracaoS: n.duracaoS, ...(n.ts ? { ts: n.ts } : {}) });
     c.historico = c.historico.slice(-HISTORICO);
@@ -141,6 +144,15 @@ export function registrarCenarios(cenarios, novos, fator, avisar = true) {
     c.instavel = agora;
   }
   return alertas;
+}
+
+// Puro: deixa só os MAX_CENARIOS vistos por último (sem data de execução contam como os mais antigos)
+export function podarCenarios(cenarios, max = MAX_CENARIOS) {
+  const chaves = Object.keys(cenarios);
+  if (chaves.length <= max) return 0;
+  const velhos = chaves.sort((a, b) => String(cenarios[a].visto || '').localeCompare(String(cenarios[b].visto || ''))).slice(0, chaves.length - max);
+  for (const k of velhos) delete cenarios[k];
+  return velhos.length;
 }
 
 // "PROJ-T903" (Zephyr) vira "PROJ-T903 Conta bloqueada" quando o Jenkins conhece o título
@@ -299,6 +311,12 @@ export async function rodada(cfg, estado = estadoVazio(), clientes = {}) {
   const nome = nomeCompleto(estado.cenarios);
   for (const al of alertas) if (al.tipo?.startsWith('cenario')) al.msg = al.msg.replace(/"([A-Z][A-Z0-9]*-T\d+)"/, (_, k) => `"${nome(k)}"`);
 
+  // job apagado no Jenkins (modo "todos"): sai do resumo e do painel; cenários demais: ficam os mais recentes
+  if (cfg.argos.jobs.includes('*') && estado.fontes['Jenkins (lista de jobs)']?.ok && estado.jobs) {
+    const vivos = new Set([...jobs.map(j => `jenkins:${j}`)]);
+    for (const k of Object.keys(estado.pipelines)) if (k.startsWith('jenkins:') && !vivos.has(k)) { delete estado.pipelines[k]; delete estado.fontes[k]; }
+  }
+  podarCenarios(estado.cenarios);
   estado.rodadas++;
   estado.ultimaRodada = new Date(agora).toISOString();
   for (const a of alertas) log(`${a.nivel === 'erro' ? '✗' : a.nivel === 'ok' ? '✓' : a.nivel === 'info' ? '•' : '!'} ${a.msg}`);
@@ -347,11 +365,25 @@ export async function vigiar(cfg, { uma = false, clientes = {}, parar = () => fa
   log(`Vigiando ${jobs.includes('*') ? 'todos os jobs' : `${jobs.length} job(s)`} do Jenkins, ${repos.length} repositório(s) do GitHub e ${ciclos.length} ciclo(s) do Zephyr${uma ? '' : intervaloMs ? `, a cada ${intervaloMs / 1000} s (demonstração)` : `, a cada ${intervaloMin} min`} (só leitura)`);
   let estado = await carregarEstado(pasta);
   let ultimo;
+  let falhas = 0;
   do {
     emitir(cfg, { agente: 'Argos', tipo: 'monitor_inicio' });
-    const r = await rodada(cfg, estado, { ...clientes, log });
-    estado = r.estado;
-    await salvar(pasta, estado, r.alertas);
+    let r;
+    try {
+      r = await rodada(cfg, estado, { ...clientes, log });
+      estado = r.estado;
+      await salvar(pasta, estado, r.alertas);
+      falhas = 0;
+    } catch (e) {
+      // na vigia contínua, um erro inesperado (arquivo travado pelo antivírus ou pelo OneDrive, disco cheio)
+      // não para o Argos: avisa e tenta na próxima volta. Numa rodada só (npm run argos -- uma), o erro sobe.
+      if (uma) throw e;
+      falhas++;
+      if (falhas === 1 || falhas % 20 === 0) log(`rodada não terminou (${resumirErro(e)}); tento de novo na próxima volta`);
+      const fim = Date.now() + (intervaloMs ?? intervaloMin * 60000);
+      while (Date.now() < fim && !parar()) await sleep(Math.min(1000, fim - Date.now()));
+      continue;
+    }
     // algo rodando: volta em intervaloRodandoS para acompanhar a execução até o fim
     const rodandoAgora = Object.values(estado.pipelines).some(p => p.rodando != null);
     const esperaMs = rodandoAgora ? (rodandoMs ?? (cfg.argos.intervaloRodandoS || 15) * 1000) : (intervaloMs ?? intervaloMin * 60000);

@@ -3,11 +3,24 @@
 // ou há destino registrado (o CLI liga; os testes, não).
 // Nunca grava segredo: todo texto passa pela mesma máscara dos logs.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { mascarar } from './config.js';
 
 const LIMITE_TEXTO = 300;
+// o arquivo de eventos não cresce para sempre (escritório de pé por meses): passou do limite, vira
+// eventos.1.jsonl (o anterior é substituído) e um novo começa. O banco guarda os eventos dos últimos 30 dias.
+export const LIMITE_ARQUIVO = 20 * 1024 * 1024;
+let escritasDesdeConferir = 0;
+export function girarSePreciso(arquivo, limite = LIMITE_ARQUIVO) {
+  try {
+    if (statSync(arquivo).size < limite) return false;
+    renameSync(arquivo, arquivo.replace(/(\.jsonl)?$/, '.1.jsonl'));
+    return true;
+  } catch {
+    return false; // sem arquivo ou sem permissão: segue escrevendo no mesmo
+  }
+}
 
 function limpar(valor, cfg) {
   if (typeof valor === 'string') return mascarar(valor, cfg).slice(0, LIMITE_TEXTO);
@@ -38,6 +51,7 @@ export function emitir(cfg, evento) {
   if (arquivo) {
     try {
       mkdirSync(dirname(arquivo), { recursive: true });
+      if (++escritasDesdeConferir >= 200) { escritasDesdeConferir = 0; girarSePreciso(arquivo); }
       appendFileSync(arquivo, JSON.stringify(limpo) + '\n');
     } catch {
       // o painel é acessório: falha ao gravar evento nunca derruba o fluxo

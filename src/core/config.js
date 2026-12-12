@@ -56,6 +56,8 @@ export function carregarConfig(e = env) {
       api: e.ZEPHYR_API_PATH || '/rest/atm/1.0',
       cycle: e.ZEPHYR_CYCLE || '',
     },
+    // antes de criar cada caso, o Hermes procura no Zephyr um igual da mesma story (ADR 0033): rodar de novo não duplica
+    hermes: { conferirAntes: e.HERMES_CONFERIR !== 'false' },
     jenkins: {
       url: url(e.JENKINS_URL) || 'http://localhost:8089',
       user: e.JENKINS_USER || '',

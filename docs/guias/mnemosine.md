@@ -83,6 +83,7 @@ $ npm run mnemosine -- erros
 - `saida/historico/cenarios.json`: cada execução do Zeus (status, execução, data e camada), até 20 por cenário, encontrado pela chave **ou pelo nome** (sem o `.feature` revisado, cada execução cria casos novos).
 - `saida/argos/estado.json`: os builds que o Argos viu. Uma execução vista pelos dois conta uma vez só; o que o Argos lê do Zephyr fica de fora (espelha o que o Zeus gravou).
 - `DRY_RUN` não grava nada.
+- **Gravação segura:** a memória (`cenarios.json`, `erros.json`) é gravada num arquivo temporário e trocada de uma vez (uma queda no meio não deixa o arquivo pela metade) e, com várias stories em paralelo, cada uma relê o arquivo e aplica só o que aprendeu: uma não apaga a outra ([ADR 0033](../adr/0033-estabilidade-para-uso-continuo.md)).
 
 ## No mock
 

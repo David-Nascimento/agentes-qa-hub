@@ -74,11 +74,12 @@ src/
     ├── erros.js      erro em três linhas: onde, o que aconteceu, o que fazer
     ├── junit.js      leitor de JUnit XML (Playwright, Cypress, RSpec, Karate, pytest, k6)
     ├── zip.js        leitor de ZIP (artefatos do GitHub)
-    ├── eventos.js    emitir: .jsonl e destinos registrados (o CLI registra o banco); story do contexto
+    ├── eventos.js    emitir: .jsonl (gira em 20 MB) e destinos registrados (o CLI registra o banco); story do contexto
+    ├── arquivos.js   gravação segura: atômica, em fila por arquivo e mesclada (memória da Mnemósine; ADR 0033)
     └── log.js
 ```
 
-Dependências entre camadas: `cli, painel → agentes → integracoes, dados → core`. Nenhuma camada importa a de cima: o `core` não conhece o banco (o CLI registra o banco como destino dos eventos) e o Zeus não conhece o banco (recebe só uma interface `retomada` com `ler` e `gravar`).
+Dependências entre camadas: `cli, painel → agentes → integracoes, dados → core`. Nenhuma camada importa a de cima: o `core` não conhece o banco (o CLI registra o banco como destino dos eventos) e o Zeus não conhece o banco (recebe só uma interface `retomada` com `ler` e `gravar`). O `npm run check` confere essa direção em cada importação (`scripts/verificar-camadas.mjs`), no CI e no Jenkinsfile.
 
 | Camada | Pode | Não pode |
 | --- | --- | --- |

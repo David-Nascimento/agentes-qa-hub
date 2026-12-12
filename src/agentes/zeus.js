@@ -299,17 +299,27 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   // cada caso criado vai para o ponto de controle na hora; numa retomada, o Hermes ainda confere no
   // Zephyr os que podem ter sido criados no instante da queda (ADR 0028)
   const parcial = ponto.ler('casos_parcial') || {};
-  const criadas = casosAntes ? casosAntes.criadas : novos.length
-    ? await hermes.criarCasos(novos, story.key, { jaCriadas: parcial, conferirAntes: retomando, aoCriar: (id, chave) => { parcial[id] = chave; ponto.gravar('casos_parcial', parcial); } })
+  const achadas = { ...(casosAntes?.achadas || {}) }; // já estavam no Zephyr (rodada anterior da mesma story)
+  const todas = casosAntes ? casosAntes.criadas : novos.length
+    ? await hermes.criarCasos(novos, story.key, {
+      jaCriadas: parcial,
+      conferirAntes: retomando || cfg.hermes?.conferirAntes !== false,
+      aoAchar: (id, chave) => { achadas[id] = chave; },
+      aoCriar: (id, chave) => { parcial[id] = chave; ponto.gravar('casos_parcial', parcial); },
+    })
     : {};
-  const chaves = { ...existentes, ...criadas };
-  if (!casosAntes) ponto.gravar('casos', { criadas });
-  emitir(cfg, { agente: 'Hermes', tipo: 'casos', story: storyKey, novos: Object.keys(criadas).length, reaproveitados: Object.keys(existentes).length });
+  // criadas = só as novas de verdade; as achadas contam como reaproveitadas
+  const criadas = Object.fromEntries(Object.entries(todas).filter(([id]) => !achadas[id]));
+  const reaproveitadas = { ...existentes, ...achadas };
+  const chaves = { ...existentes, ...todas };
+  if (!casosAntes) ponto.gravar('casos', { criadas: todas, achadas });
+  if (Object.keys(achadas).length) log(`${Object.keys(achadas).length} caso(s) desta story já estavam no Zephyr: reaproveitados, sem duplicar`);
+  emitir(cfg, { agente: 'Hermes', tipo: 'casos', story: storyKey, novos: Object.keys(criadas).length, reaproveitados: Object.keys(reaproveitadas).length });
   await agentesNoPonto('casos', { story, cenarios: gerado.cenarios, casos: chaves });
   // cenário → chave do caso: o QA Automation Kit põe a tag @PROJ-T… em cada teste automatizado
   await writeFile(join(pasta, 'casos.json'), JSON.stringify(montarCasosJson(story.key, cfg.zephyr.cycle, gerado.cenarios, chaves, criadas), null, 2));
   if (textoRevisado !== null) {
-    const anotado = anotarFeature(textoRevisado, gerado.cenarios, criadas);
+    const anotado = anotarFeature(textoRevisado, gerado.cenarios, todas);
     if (cfg.dryRun) {
       // chaves simuladas não podem ir para o arquivo revisado
       await writeFile(join(pasta, `${storyKey}.dry-run.feature`), anotado);
@@ -380,7 +390,12 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     try {
       atual.job = cfgC.jenkins.job;
       const liberar = temis.usarJob(cfgC.jenkins.job);
-      const b = await (multi ? criarHefesto(cfgC) : hefesto).executar(cfgC.jenkins.job, params).finally(liberar);
+      // build disparado antes de uma queda: o Hefesto acompanha esse em vez de disparar outro (ADR 0033)
+      const chaveBuild = `build_em_curso:${nome || '-'}`;
+      const b = await (multi ? criarHefesto(cfgC) : hefesto).executar(cfgC.jenkins.job, params, {
+        retomar: ponto.ler(chaveBuild),
+        aoIniciar: x => ponto.gravar(chaveBuild, x),
+      }).finally(liberar);
       const tipoEx = cfgC.executor?.tipo || 'jenkins';
       const origem = tipoEx === 'github' ? `GitHub ${b.job}` : tipoEx === 'jenkins' ? `Jenkins ${b.job}` : b.job;
       emitir(cfg, {

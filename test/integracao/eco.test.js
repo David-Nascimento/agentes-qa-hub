@@ -55,12 +55,13 @@ test('Eco: escalada e aprovação chegam no webhook e no e-mail; bug que já exi
     emitir(cfg, { agente: 'Mnemósine', tipo: 'bug', story: 'PROJ-101', caso: 'PROJ-T3', bug: 'PROJ-88', jaExistia: true });
     emitir(cfg, { agente: 'Zeus', tipo: 'log', msg: 'nada' });
     await eco.esvaziar();
-    assert.deepEqual(chegou.map(c => c.aviso.tipo), ['escalada', 'aprovacao']);
-    assert.match(chegou[0].text, /PROJ-105: Hefesto parou na etapa 4\/5[\s\S]*O que fazer: Renove o token/);
+    // os dois avisos saem em paralelo: a ordem de chegada pode variar
+    assert.deepEqual(chegou.map(c => c.aviso.tipo).sort(), ['aprovacao', 'escalada']);
+    assert.match(chegou.find(c => c.aviso.tipo === 'escalada').text, /PROJ-105: Hefesto parou na etapa 4\/5[\s\S]*O que fazer: Renove o token/);
     assert.equal(smtp.recebidos.length, 2);
-    const corpo = Buffer.from(smtp.recebidos[1].split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString();
-    assert.match(corpo, /npm run temis -- aprovar PROJ-106/);
-    assert.match(smtp.recebidos[1], /^From: Agentes <qa@local\.dev>\r\nTo: david@local\.dev\r\n/);
+    const corpos = smtp.recebidos.map(m => Buffer.from(m.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString());
+    assert.ok(corpos.some(c => /npm run temis -- aprovar PROJ-106/.test(c)));
+    for (const m of smtp.recebidos) assert.match(m, /^From: Agentes <qa@local\.dev>\r\nTo: david@local\.dev\r\n/);
     // o próprio Eco conta no barramento que avisou (o painel mostra)
     const avisos = vistos.filter(e => e.tipo === 'aviso');
     assert.deepEqual(avisos.map(a => a.canais), [['webhook', 'email'], ['webhook', 'email']]);

@@ -9,6 +9,7 @@ export function criarTrava(db, quando) {
       ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, em = excluded.em
       WHERE escritorio.valor = excluded.valor OR escritorio.em < ?`),
     soltar: db.prepare(`DELETE FROM escritorio WHERE chave = 'dono' AND valor = ?`),
+    assumir: db.prepare(`UPDATE escritorio SET valor = ?, em = ? WHERE chave = 'dono' AND valor = ?`),
   };
   return {
     // devolve true se este processo ficou (ou continua) com o escritório
@@ -18,6 +19,8 @@ export function criarTrava(db, quando) {
       return q.ler.get()?.valor === dono;
     },
     soltar: dono => q.soltar.run(dono),
+    // assume a trava de um dono que se sabe morto (mesma máquina, processo que não existe mais)
+    assumir: (dono, antigo) => q.assumir.run(dono, quando(), antigo).changes === 1,
     // quem está com o escritório e se está vivo
     situacao(agora = Date.now()) {
       const r = q.ler.get();

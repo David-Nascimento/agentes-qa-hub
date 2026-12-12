@@ -41,6 +41,8 @@ Ficam em `src/integracoes/jira-zephyr.js`:
 
 ## Pontos de atenção na primeira escrita
 
+- **Rodar de novo não duplica casos.** Antes de criar cada caso, o Hermes procura no Zephyr (`testcase/search`, TQL `projectKey = "…" AND name = "…"`) um caso com o mesmo nome e o rótulo do cenário ou a story ligada, e reaproveita. Vale quando a story volta para "Em teste" ou roda sem o `.feature` revisado. Se a busca falhar na sua instância, ele avisa e cria; `HERMES_CONFERIR=false` desliga a busca.
+
 - O Zephyr da empresa pode exigir **campos obrigatórios próprios** (pasta, plataforma, "automatizado"). Se a criação do caso falhar com HTTP 400, a mensagem diz qual campo falta: o conteúdo do caso é montado em `src/agentes/hermes.js`.
 - Os testes que já existem no projeto de automação **não têm a chave do caso no nome**. Para o resultado voltar ao caso certo, o nome precisa ser igual ou conter `PROJ-T…`.
 

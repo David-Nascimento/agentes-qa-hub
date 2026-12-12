@@ -133,11 +133,24 @@ export function criarCairos(cfg, { banco, jira = criarClienteJira(cfg), saida = 
   }
 
   // laço: olha o quadro a cada QUADRO_INTERVALO_S; uma falha de rede não para o escritório
-  async function vigiar({ parar = () => false, intervaloMs = (q.intervaloS || 60) * 1000 } = {}) {
-    const c = await lerColunas();
-    log(`Vigiando o quadro do ${cfg.jira.project} a cada ${Math.round(intervaloMs / 1000)} s · pronto para teste: ${c.pronto.join(', ') || '—'} → ${rotuloTarefas(tarefas.pronto)} · em teste: ${c.emTeste.join(', ') || '—'} → ${rotuloTarefas(tarefas.emTeste)} (só leitura)`);
+  // O Jira fora do ar na hora de abrir o escritório não para o Cairós: ele tenta de novo a cada volta.
+  // As colunas são relidas a cada hora (o time pode criar ou renomear uma coluna sem reiniciar nada).
+  async function vigiar({ parar = () => false, intervaloMs = (q.intervaloS || 60) * 1000, releituraMs = 3600000 } = {}) {
+    let anunciado = false, lidasEm = 0, falhas = 0;
     while (!parar()) {
-      try { await rodada(); } catch (e) { log(`não consegui ler o quadro agora (${e.message}); tento de novo na próxima volta`); }
+      try {
+        if (Date.now() - lidasEm > releituraMs) { await lerColunas(true); lidasEm = Date.now(); }
+        if (!anunciado) {
+          log(`Vigiando o quadro do ${cfg.jira.project} a cada ${Math.round(intervaloMs / 1000)} s · pronto para teste: ${colunas.pronto.join(', ') || '—'} → ${rotuloTarefas(tarefas.pronto)} · em teste: ${colunas.emTeste.join(', ') || '—'} → ${rotuloTarefas(tarefas.emTeste)} (só leitura)`);
+          anunciado = true;
+        }
+        await rodada();
+        if (falhas) log(`o quadro voltou a responder depois de ${falhas} tentativa(s)`);
+        falhas = 0;
+      } catch (e) {
+        falhas++;
+        if (falhas === 1 || falhas % 30 === 0) log(`não consegui ler o quadro agora (${e.message}); tento de novo a cada ${Math.round(intervaloMs / 1000)} s`);
+      }
       const fim = Date.now() + intervaloMs;
       while (Date.now() < fim && !parar()) await new Promise(r => setTimeout(r, Math.min(500, fim - Date.now())));
     }

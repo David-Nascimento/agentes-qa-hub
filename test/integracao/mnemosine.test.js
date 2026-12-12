@@ -96,7 +96,8 @@ test('memória: bug ligado à mão vale para o mesmo erro em outra execução (e
     const f1 = r1.resultados.find(x => x.status === 'fail');
     const ligados = await criarMnemosine(cfg, { saida }).ligar(f1.chave, 'PROJ-88');
     assert.equal(ligados.length, 1);
-    const r2 = await executarFluxo(cfg, 'PROJ-101', { saida }); // sem .feature: o caso agora tem outra chave
+    // outro caso com o mesmo erro (HERMES_CONFERIR=false cria casos novos em vez de reaproveitar, ADR 0033)
+    const r2 = await executarFluxo({ ...cfg, hermes: { conferirAntes: false } }, 'PROJ-101', { saida });
     const f2 = r2.resultados.find(x => x.status === 'fail');
     assert.notEqual(f2.chave, f1.chave);
     assert.equal(f2.triagem.tipo, 'conhecida');

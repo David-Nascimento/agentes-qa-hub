@@ -60,7 +60,7 @@ test('retomada: o pedido cai no meio da gravação e, ao voltar, não cria caso,
   await assert.rejects(executarFluxo(cfg, 'PROJ-101', { saida: pasta, retomada: bomba }), /queda simulada/);
   const antes = { casos: mock.estado().casos.length, builds: mock.estado().builds.length, resultados: mock.estado().resultados.length };
   assert.equal(antes.resultados, 1);
-  assert.deepEqual([...ponto.m.keys()], ['cenarios', 'casos_parcial', 'casos', 'execucao', 'triagem', 'gravados']);
+  assert.deepEqual([...ponto.m.keys()], ['cenarios', 'casos_parcial', 'casos', 'build_em_curso:-', 'execucao', 'triagem', 'gravados']);
   const r = await executarFluxo(cfg, 'PROJ-101', { saida: pasta, retomada: ponto });
   assert.equal(mock.estado().casos.length, antes.casos, 'nenhum caso novo');
   assert.equal(mock.estado().builds.length, antes.builds, 'nenhum build novo');

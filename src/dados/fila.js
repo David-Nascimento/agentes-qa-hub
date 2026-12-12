@@ -2,6 +2,7 @@
 // estados: aguardando → rodando → feito | erro; aguardando → cancelado; erro/cancelado → aguardando (retomar)
 import { emTransacao } from './transacao.js';
 
+export const MAX_QUEDAS = 3;
 const linha = r => r && ({ ...r, opcoes: JSON.parse(r.opcoes || '{}'), tarefas: r.tarefas.split(',') });
 
 export function criarFila(db, quando) {
@@ -17,7 +18,11 @@ export function criarFila(db, quando) {
     falhar: db.prepare(`UPDATE pedidos SET estado = 'erro', terminado_em = ?, erro = ? WHERE id = ? AND estado = 'rodando'`),
     cancelar: db.prepare(`UPDATE pedidos SET estado = 'cancelado', terminado_em = ? WHERE id = ? AND estado = 'aguardando'`),
     retomar: db.prepare(`UPDATE pedidos SET estado = 'aguardando', terminado_em = NULL WHERE id = ? AND estado IN ('erro', 'cancelado')`),
-    orfaos: db.prepare(`UPDATE pedidos SET estado = 'aguardando', trabalhador = NULL WHERE estado = 'rodando' RETURNING id, story`),
+    orfaos: db.prepare(`UPDATE pedidos SET estado = 'aguardando', trabalhador = NULL WHERE estado = 'rodando' AND tentativas < ? RETURNING id, story`),
+    // o mesmo pedido derrubou o escritório várias vezes: para de tentar sozinho (não entra em laço de quedas)
+    desistir: db.prepare(`UPDATE pedidos SET estado = 'erro', terminado_em = ?, trabalhador = NULL,
+      erro = 'parou no meio ' || tentativas || ' vezes (o escritório caiu em todas): veja o log e retome com npm run pedir -- retomar ' || id
+      WHERE estado = 'rodando' AND tentativas >= ? RETURNING id, story, tentativas`),
     um: db.prepare(`SELECT * FROM pedidos WHERE id = ?`),
     lista: db.prepare(`SELECT * FROM pedidos ORDER BY CASE estado WHEN 'rodando' THEN 0 WHEN 'aguardando' THEN 1 ELSE 2 END, prioridade DESC, id DESC LIMIT ?`),
     contagem: db.prepare(`SELECT estado, COUNT(*) n FROM pedidos GROUP BY estado`),
@@ -38,7 +43,8 @@ export function criarFila(db, quando) {
     cancelar: id => q.cancelar.run(quando(), id).changes === 1,
     retomar: id => q.retomar.run(id).changes === 1,
     // pedidos que ficaram "rodando" quando o escritório caiu voltam para a fila (e retomam do ponto de controle)
-    recuperarOrfaos: () => q.orfaos.all(),
+    // um pedido que já caiu MAX_QUEDAS vezes vira erro (retomar com npm run pedir -- retomar <id>)
+    recuperarOrfaos: (maxQuedas = MAX_QUEDAS) => emTransacao(db, () => ({ desistidos: q.desistir.all(quando(), maxQuedas), orfaos: q.orfaos.all(maxQuedas) })),
     ver: id => linha(q.um.get(id)),
     listar: (limite = 30) => q.lista.all(limite).map(linha),
     contagem: () => Object.fromEntries(q.contagem.all().map(r => [r.estado, r.n])),

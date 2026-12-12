@@ -312,7 +312,7 @@ export function criarMock({
       // TQL simplificada: projectKey e name (o suficiente para a retomada do Hermes)
       const q = url.searchParams.get('query') || '';
       const proj = q.match(/projectKey = "([^"]*)"/)?.[1];
-      const nome = q.match(/name = "([^"]*)"/)?.[1];
+      const nome = q.match(/name = "((?:[^"\\]|\\.)*)"/)?.[1]?.replace(/\\(.)/g, '$1'); // como no Zephyr: \" e \\ escapados
       return json(res, 200, estado.casos.filter(c => (!proj || c.projectKey === proj) && (!nome || c.name === nome)).map(c => ({ key: c.key, name: c.name, labels: c.labels || [], issueLinks: c.issueLinks || [] })));
     }
     m = p.match(/^\/rest\/atm\/1\.0\/testcase\/([^/]+)$/);

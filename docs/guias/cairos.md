@@ -56,4 +56,6 @@ QUADRO_COLUNAS_EM_TESTE=Validação do PO
 - Se a story volta para desenvolvimento e depois para teste, entra de novo.
 - Pedido igual já na fila não repete (regra da Héstia).
 - O Cairós só **lê** o Jira; quem escreve é o Zeus, do jeito de sempre.
+- Story que volta para "Em teste" reaproveita os casos que já tem no Zephyr (o Hermes procura antes de criar): nada duplica.
+- Jira fora do ar, mesmo na hora de abrir o escritório: o Cairós avisa e tenta de novo a cada volta. As colunas do projeto são relidas a cada hora (coluna nova ou renomeada entra sem reiniciar).
 - No painel, o Cairós tem a mesa **QUADRO** no andar de cima, com um mini quadro onde um cartão passa de coluna; cada story que cai aparece na atividade.

@@ -2,6 +2,28 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.0.1] - 2026-12-12
+
+Higienização para uso contínuo: revisão do código e uma bateria de testes de comportamento (story repetida, queda no meio, Jenkins e Jira fora, três stories em paralelo, servidor reiniciado com o painel aberto, porta ocupada). Decisões em [ADR 0033](docs/adr/0033-estabilidade-para-uso-continuo.md).
+
+### Corrigido
+- **Caso duplicado no Zephyr:** rodar a mesma story de novo sem o `.feature` revisado, ou a story voltar para "Em teste", criava todos os casos outra vez. Agora o Hermes procura antes de criar e reaproveita (`HERMES_CONFERIR`, padrão `true`); o resumo conta como reaproveitado. Nomes com aspas também são encontrados (antes viravam espaço e a busca falhava).
+- **Build disparado duas vezes:** com o escritório caindo no meio do build, a retomada disparava outro. Agora o número do build vai para o ponto de controle assim que sai da fila e a retomada acompanha esse mesmo build.
+- **Escritório preso depois de uma queda:** recusava abrir por 30 s mesmo com o processo antigo morto na mesma máquina. Agora assume na hora. Um pedido que derruba o escritório 3 vezes vira `erro` em vez de entrar num laço de quedas.
+- **Escritório caindo por uma falha passageira:** um erro do banco numa volta da Héstia derrubava o processo; a porta do painel ocupada também. Agora as duas viram aviso e o escritório segue.
+- **Cairós desistindo:** com o Jira fora na hora de abrir, a vigia parava para sempre. Agora tenta a cada volta e relê as colunas a cada hora.
+- **Argos parando:** uma rodada com o `estado.json` travado (antivírus, OneDrive) ou disco cheio parava a vigia. Agora pula a rodada e segue.
+- **Memória da Mnemósine perdida:** com várias stories em paralelo, uma gravação apagava o aprendizado da outra, e uma queda no meio da gravação zerava a memória. Agora a gravação é atômica, em fila e mesclada.
+- **Painel em dobro:** com o escritório reiniciado e a aba aberta, a reconexão somava o histórico de novo (atividade, histórico e cartões em dobro). Agora a visão recomeça.
+- **Quadro do Zeus × placar:** no fim da story, o quadro mostrava a contagem do build inteiro do job e o placar, a dos casos da story. Agora os dois mostram os casos da story.
+
+### Adicionado
+- O escritório fecha igual com `SIGTERM` (Docker, serviço, tarefa agendada) e `SIGHUP` (terminal fechado), não só com Ctrl+C.
+- Limites de crescimento: `eventos.jsonl` gira em 20 MB (`eventos.1.jsonl`, lido também pelo relatório do dia); eventos antigos saem do banco uma vez por dia; o Argos guarda até 3.000 cenários e tira os jobs apagados do Jenkins; o Eco esquece as chaves de silêncio vencidas.
+- `npm run check` confere a direção das camadas em cada importação (`scripts/verificar-camadas.mjs`), também no CI e no Jenkinsfile.
+- [Roadmap](docs/roadmap.md): validação no ambiente real, próximas funcionalidades, agentes novos, degrau 2, painel e limites conhecidos.
+- Guias de operação, escritório, Jira/Zephyr, Mnemósine, Cairós, Argos e painel com o comportamento em uso contínuo. 263 testes (eram 252).
+
 ## [1.0.0] - 2026-12-12
 
 Primeira versão estável. Nada muda no código em relação à 0.29.1: a 1.0 marca que a esteira completa roda de ponta a ponta.

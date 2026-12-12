@@ -44,9 +44,28 @@
 | `npm run zeus -- <STORY> --tarefas cenarios\|casos\|executar\|tudo` | Até onde o fluxo vai | Depende da tarefa |
 | `npm run painel` | Coworking dos agentes em `localhost:4848` (somente leitura) | Não |
 | `npm test` | Todos os testes (usa o mock, sem rede externa) | Não |
-| `npm run check` | Sintaxe + varredura de segredos | Não |
+| `npm run check` | Sintaxe, varredura de segredos e direção das camadas | Não |
 
 Código de saída: `0` sucesso; `1` quando há teste reprovado, critério vago no `avaliar`, fluxo bloqueado ou aguardando aprovação da Têmis. Assim a esteira enxerga a falha.
+
+## Escritório de pé por dias
+
+O escritório foi feito para ficar aberto (ADR 0033). O que ele faz sozinho e o que cabe a você:
+
+| Situação | O que acontece |
+| --- | --- |
+| Fechar | `Ctrl+C`, o fim do serviço (`SIGTERM`: Docker, tarefa agendada, systemd) ou fechar o terminal (`SIGHUP`): espera até 30 s as stories em andamento e solta a trava |
+| O escritório caiu (queda de energia, processo morto) | Ao abrir de novo na mesma máquina, assume o banco na hora. Em outra máquina, espere 30 s. Os pedidos que estavam rodando voltam para a fila e retomam do último ponto |
+| Caiu com o build rodando no Jenkins | A retomada acompanha o mesmo build até o fim, sem disparar outro |
+| Um pedido derrubou o escritório 3 vezes | Ele vira `erro` com a explicação, em vez de voltar para a fila; retome com `npm run pedir -- retomar <ID>` depois de olhar o log |
+| A story volta para "Em teste" | Os casos já criados no Zephyr são reaproveitados (`HERMES_CONFERIR=true`): nada duplica |
+| Banco ocupado ou disco cheio numa volta | A Héstia avisa uma vez e tenta de novo a cada segundo; nada cai |
+| Jira fora do ar | O Cairós tenta de novo a cada volta, mesmo que o Jira esteja fora na hora de abrir |
+| Arquivo do Argos travado pelo antivírus ou pelo OneDrive | A rodada é pulada com um aviso; a vigia continua |
+| Porta do painel ocupada | O escritório segue sem painel e diz o que fazer (`PAINEL_PORTA` no `.env`) |
+| Painel aberto quando o escritório reinicia | A página reconecta sozinha e remonta a visão, sem nada em dobro |
+
+O que não cresce para sempre: `saida/eventos.jsonl` gira ao passar de 20 MB (fica o `eventos.1.jsonl` anterior); o banco guarda os eventos de `ESCRITORIO_DIAS_EVENTOS` dias (limpa ao abrir e uma vez por dia); o Argos guarda até 3.000 cenários e tira os jobs apagados do Jenkins.
 
 ## Saídas
 

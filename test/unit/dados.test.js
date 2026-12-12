@@ -46,9 +46,25 @@ test('fila: transições (feito, erro, cancelar só antes de começar, retomar) 
   assert.equal(fila.retomar(p2.id), true);
   assert.equal(fila.pegar('t').tentativas, 2, 'segunda tentativa');
   // o escritório caiu com a P-2 rodando: ela volta para a fila
-  assert.deepEqual(fila.recuperarOrfaos().map(o => o.story), ['P-2']);
+  assert.deepEqual(fila.recuperarOrfaos().orfaos.map(o => o.story), ['P-2']);
   assert.equal(fila.ver(p2.id).estado, 'aguardando');
   assert.deepEqual(fila.listar().map(p => p.estado), ['aguardando', 'cancelado', 'feito']);
+  // caiu de novo com a P-2 (3ª tentativa): o pedido que derruba o escritório vira erro, sem laço de quedas
+  assert.equal(fila.pegar('t').tentativas, 3);
+  const r = fila.recuperarOrfaos();
+  assert.deepEqual(r.orfaos, []);
+  assert.deepEqual(r.desistidos.map(o => [o.story, o.tentativas]), [['P-2', 3]]);
+  assert.equal(fila.ver(p2.id).estado, 'erro');
+  assert.match(fila.ver(p2.id).erro, /parou no meio 3 vezes.*retomar/);
+});
+
+test('trava: assumir só troca o dono quando ele é o esperado', () => {
+  const { trava } = novo();
+  assert.equal(trava.pegar('maquina:111'), true);
+  assert.equal(trava.pegar('maquina:222'), false, 'o outro está vivo há menos de 30 s');
+  assert.equal(trava.assumir('maquina:222', 'maquina:999'), false, 'dono errado: não assume');
+  assert.equal(trava.assumir('maquina:222', 'maquina:111'), true);
+  assert.equal(trava.situacao().dono, 'maquina:222');
 });
 
 test('pontos de controle: por pedido e por nome, a interface do Zeus só lê e grava', () => {

@@ -20,6 +20,7 @@ Para outro ambiente (ex.: a empresa), crie `.env.<nome>` só com o que muda e ro
 | `JIRA_CAMPO_CRITERIOS` | não | vazio | Id do campo próprio com os critérios de aceite (ex.: `customfield_10500`). Vazio = seção "Critérios de aceite" da descrição. Descubra com `npm run hermes -- campos <STORY>` |
 | `ZEPHYR_CYCLE` | para gravar | — | Ciclo (testrun) que recebe os resultados |
 | `ZEPHYR_API_PATH` | não | `/rest/atm/1.0` | Caminho da API ATM do Zephyr Scale Server/DC |
+| `HERMES_CONFERIR` | `true` | Antes de criar cada caso, o Hermes procura no Zephyr um igual da mesma story e reaproveita: a story que volta para "Em teste" não duplica casos. `false` cria sem procurar ([ADR 0033](adr/0033-estabilidade-para-uso-continuo.md)) |
 
 ## Jenkins
 
@@ -144,8 +145,8 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
 | `EVENTOS` | ligado | `off` (no terminal) para os agentes não gravarem eventos |
-| `EVENTOS_ARQUIVO` | `saida/eventos.jsonl` | Arquivo de eventos lido pelo painel |
-| `PAINEL_PORTA` | `4848` | Porta do painel (sempre em `127.0.0.1`) |
+| `EVENTOS_ARQUIVO` | `saida/eventos.jsonl` | Arquivo de eventos lido pelo painel sem banco. Gira ao passar de 20 MB (`eventos.1.jsonl`) |
+| `PAINEL_PORTA` | `4848` | Porta do painel (sempre em `127.0.0.1`). Ocupada: o escritório segue sem painel e avisa |
 
 ## Rede corporativa (no terminal, não no `.env`)
 

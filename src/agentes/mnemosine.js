@@ -9,7 +9,8 @@
 // O mesmo erro em outro cenário ou outro dia é reconhecido, com o bug que já foi ligado a ele. Sem bug,
 // ela procura no Jira bugs abertos com as mesmas palavras e aponta o provável.
 // Só leitura no Jira/Zephyr. Regras puras; arquivos em saida/historico/ (cenarios.json e erros.json).
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { gravarAtomico, gravarMesclado } from '../core/arquivos.js';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
@@ -154,8 +155,7 @@ export async function lerJson(arquivo, padrao) {
 }
 
 export async function gravarHistorico(saida, historico) {
-  await mkdir(join(saida, 'historico'), { recursive: true });
-  await writeFile(join(saida, 'historico', 'cenarios.json'), JSON.stringify(historico, null, 2));
+  await gravarAtomico(join(saida, 'historico', 'cenarios.json'), JSON.stringify(historico, null, 2));
 }
 
 // ---------------------------------------------------------------- memória de erros (puro)
@@ -332,6 +332,8 @@ export function criarMnemosine(cfg, { saida = 'saida' } = {}) {
     const arqErros = join(saida, 'historico', 'erros.json');
     const historico = await lerJson(arqHistorico, {});
     const memoria = await lerJson(arqErros, {});
+    // o que estava no disco ao começar: na gravação só vai o que esta execução mudou (ADR 0033)
+    const memoriaAntes = structuredClone(memoria);
     const estadoArgos = await lerJson(join(cfg.argos?.pasta || join(saida, 'argos'), 'estado.json'), null);
     const falhando = resultados.filter(r => r.status === 'fail');
     const bugs = falhando.length ? await bugsDosCasos(falhando.map(r => r.chave)) : {};
@@ -373,8 +375,9 @@ export function criarMnemosine(cfg, { saida = 'saida' } = {}) {
       if (r.status === 'fail' && r.erro) registrarErro(memoria, { erro: r.erro, chave: r.chave, nome: r.nome, ts, bug: r.triagem?.tipo === 'conhecida' ? r.triagem.bug : null, ref });
     }
     if (!simulado) {
-      await gravarHistorico(saida, triado.historico);
-      await writeFile(arqErros, JSON.stringify(memoria, null, 2));
+      // várias stories em paralelo: relê, mescla e grava em fila; uma não apaga o aprendizado da outra
+      await gravarMesclado(arqHistorico, historico, triado.historico);
+      await gravarMesclado(arqErros, memoriaAntes, memoria);
     }
     const contagem = contarTriagem(triado.resultados);
     const itens = triado.resultados.filter(r => r.triagem && r.triagem.tipo !== 'voltou');
@@ -389,11 +392,11 @@ export function criarMnemosine(cfg, { saida = 'saida' } = {}) {
   async function ligar(alvo, bug) {
     const arq = join(saida, 'historico', 'erros.json');
     const memoria = await lerJson(arq, {});
+    const antes = structuredClone(memoria);
     const achados = Object.entries(memoria).filter(([k, v]) => k === alvo || v.cenarios.includes(alvo));
     if (!achados.length) return [];
     for (const [, v] of achados) if (!v.bugs.includes(bug)) v.bugs.push(bug);
-    await mkdir(join(saida, 'historico'), { recursive: true });
-    await writeFile(arq, JSON.stringify(memoria, null, 2));
+    await gravarMesclado(arq, antes, memoria);
     return achados.map(([k, v]) => ({ assinatura: k, exemplo: v.exemplo }));
   }
 

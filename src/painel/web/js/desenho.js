@@ -154,7 +154,8 @@ function quadroZeus(t) {
     const status = f.erro ? 'ERRO · SALA DE INCIDENTE' : f.aguardando ? 'AGUARDANDO APROVAÇÃO'
       : f.fim ? (f.bloqueado ? 'BLOQUEADA' : f.totais?.fail ? 'COM FALHAS' : 'CONCLUÍDA') : f.etapa ? 'EM ANDAMENTO' : 'AGUARDANDO STORY';
     escrever(status, 8, 72, f.erro ? '#E5484D' : f.aguardando ? '#B7791F' : '#2A2433', 8, 700, 'left');
-    const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null, gg ? `gargalo ${gg.nome} ${gg.pct}%` : null].filter(Boolean).join(' · ');
+    // no fim vale o resultado dos casos da story (como no placar), não a contagem do build inteiro do job
+    const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.totais ? `${f.totais.pass ?? 0} ok · ${f.totais.fail ?? 0} falha` : f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null, gg ? `gargalo ${gg.nome} ${gg.pct}%` : null].filter(Boolean).join(' · ');
     if (resumo) escrever(curto(resumo, 40), 8, 81, '#6A5F80', 6.5, 500, 'left');
     // várias stories (ADR 0024): a cor da story em foco e, no canto do cartão, uma ficha para cada outra em andamento
     const outras = Object.values(fluxos).filter(o => o !== f && (!o.fim || incidentes.some(i => i.story === o.story)));

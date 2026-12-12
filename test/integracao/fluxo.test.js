@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { criarMock } from '../../mock/servidor.js';
 import { carregarConfig, exigirHttps } from '../../src/core/config.js';
 import { executarFluxo, casarResultados } from '../../src/agentes/zeus.js';
+import { adicionarDestino } from '../../src/core/eventos.js';
 import { criarHefesto, caminhoJob, motivo } from '../../src/agentes/hefesto.js';
 
 let mock, porta, pasta;
@@ -33,6 +34,55 @@ before(async () => {
 after(async () => {
   mock.servidor.close();
   await rm(pasta, { recursive: true, force: true });
+});
+
+test('rodar a mesma story de novo, sem o .feature revisado, reaproveita os casos e não duplica no Zephyr (ADR 0033)', async () => {
+  mock.reset();
+  const saida = await mkdtemp(join(tmpdir(), 'agentes-dup-'));
+  await executarFluxo(cfgPara(), 'PROJ-101', { saida });
+  const r2 = await executarFluxo(cfgPara(), 'PROJ-101', { saida });
+  const e = mock.estado();
+  assert.equal(e.casos.length, 4, 'os 4 casos da primeira rodada; nenhum novo');
+  assert.equal(e.resultados.length, 8, 'os resultados das duas rodadas vão para os mesmos casos');
+  assert.deepEqual([...new Set(e.resultados.map(x => x.testCaseKey))].sort(), ['PROJ-T1', 'PROJ-T2', 'PROJ-T3', 'PROJ-T4']);
+  assert.deepEqual(r2.totais, { pass: 3, fail: 1, skip: 0, blocked: 0 });
+  const pacote = JSON.parse(await readFile(join(saida, 'PROJ-101', 'casos.json'), 'utf8'));
+  assert.ok(pacote.casos.every(c => c.chave && !c.novo), 'na segunda rodada nenhum caso é novo');
+  // com HERMES_CONFERIR=false, o comportamento antigo: cria sem procurar
+  await executarFluxo(cfgPara({ HERMES_CONFERIR: 'false' }), 'PROJ-101', { saida });
+  assert.equal(mock.estado().casos.length, 8);
+  await rm(saida, { recursive: true, force: true });
+});
+
+test('retomada com build já disparado: o Hefesto acompanha o build em curso e não dispara outro (ADR 0033)', async () => {
+  mock.reset();
+  const saida = await mkdtemp(join(tmpdir(), 'agentes-ret-'));
+  await executarFluxo(cfgPara({ JENKINS_JOB: 'karate-api-tests' }), 'PROJ-101', { saida }); // o build que "estava rodando"
+  const antes = mock.estado().builds.filter(b => b.job === 'karate-api-tests').map(b => b.numero);
+  assert.equal(antes.length, 1);
+  const gravados = {};
+  const retomada = { ler: n => (n === 'build_em_curso:-' ? { job: 'karate-api-tests', numero: antes.at(-1) } : null), gravar: (n, d) => { gravados[n] = d; } };
+  const r = await executarFluxo(cfgPara({ JENKINS_JOB: 'karate-api-tests' }), 'PROJ-101', { saida, retomada, retomando: true });
+  const depois = mock.estado().builds.filter(b => b.job === 'karate-api-tests').map(b => b.numero);
+  assert.deepEqual(depois, antes, 'nenhum build novo no Jenkins');
+  assert.equal(r.build.numero, antes.at(-1));
+  // sem build anterior, o número do disparado vai para o ponto de controle assim que sai da fila
+  const r2 = await executarFluxo(cfgPara({ JENKINS_JOB: 'karate-api-tests' }), 'PROJ-101', { saida, retomada: { ler: () => null, gravar: (n, d) => { gravados[n] = d; } } });
+  assert.deepEqual(gravados['build_em_curso:-'], { job: 'karate-api-tests', numero: r2.build.numero });
+  await rm(saida, { recursive: true, force: true });
+});
+
+test('etapa que falha sai da supervisão (a escalada da Têmis fecha a etapa): o prazo não dispara depois do fim', async () => {
+  mock.reset();
+  const eventos = [];
+  const tirar = adicionarDestino(e => eventos.push(e));
+  try {
+    await assert.rejects(executarFluxo(cfgPara({ TEMIS_PRAZOS: '1=0.05' }), 'PROJ-999', { saida: pasta }));
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(eventos.filter(e => e.tipo === 'prazo').length, 0);
+  } finally {
+    tirar();
+  }
 });
 
 test('fluxo completo: cria casos, executa e grava resultados no ciclo', async () => {

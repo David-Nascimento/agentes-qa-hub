@@ -285,6 +285,25 @@ test('uso no dia a dia: cartão do agente e filtro por story (só leitura)', asy
   assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon/);
 });
 
+test('estabilidade do painel: reconexão recomeça a visão e o quadro mostra o resultado dos casos da story', async () => {
+  const { script } = await lerPainel();
+  // o servidor reiniciou: o histórico chega de novo e não pode somar em dobro
+  assert.match(script, /if \(jaConectou\) recomecarVisao\(\);/);
+  assert.match(script, /function recomecarVisao\(\) \{[\s\S]*?limparVisao\(\);[\s\S]*?todos\.length = 0; pedidos\.clear\(\);/);
+  // no fim vale o total da story (como no placar), não a contagem do build inteiro
+  assert.match(script, /f\.totais \? `\$\{f\.totais\.pass \?\? 0\} ok/);
+});
+
+test('porta ocupada: o painel recusa com o que fazer, sem derrubar o processo', async () => {
+  const { criarPainel } = await import('../../src/painel/servidor.js');
+  const um = criarPainel({ arquivo: '/nao/existe.jsonl', porta: 0 });
+  const porta = await um.iniciar();
+  const outro = criarPainel({ arquivo: '/nao/existe.jsonl', porta });
+  await assert.rejects(outro.iniciar(), e => e.code === 'EADDRINUSE' && /já está em uso/.test(e.message) && /PAINEL_PORTA/.test(e.acao));
+  await outro.parar();
+  await um.parar();
+});
+
 test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, luz e obstáculos', async () => {
   const { tudo: html } = await lerPainel();
   // cada agente tem uma sala com divisórias e porta na frente; as divisórias são obstáculos do A*

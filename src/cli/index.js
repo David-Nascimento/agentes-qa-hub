@@ -225,8 +225,17 @@ async function main() {
       // um comando deixa tudo de pé (ADR 0026): Héstia (fila), painel e, se configurado, o Argos
       const hestia = criarHestia(cfg, { banco });
       hestia.iniciar();
-      const painel = flags.semPainel ? null : criarPainel({ banco: cfg.banco.arquivo, arquivo: cfg.eventos.arquivo, porta: Number(process.env.PAINEL_PORTA || 4848) });
-      if (painel) console.log(`Héstia: painel em http://localhost:${await painel.iniciar()}`);
+      let painel = flags.semPainel ? null : criarPainel({ banco: cfg.banco.arquivo, arquivo: cfg.eventos.arquivo, porta: Number(process.env.PAINEL_PORTA || 4848) });
+      if (painel) {
+        try {
+          console.log(`Héstia: painel em http://localhost:${await painel.iniciar()}`);
+        } catch (e) {
+          // o painel é acessório: sem ele, o escritório segue trabalhando
+          console.error(`Héstia: sem painel (${e.message}); o escritório segue. ${e.acao || ''}`);
+          await painel.parar().catch(() => {});
+          painel = null;
+        }
+      }
       let parar = false;
       const argosLigado = !flags.semArgos && (cfg.jenkins?.url || cfg.github?.token) && process.env.ESCRITORIO_ARGOS !== 'false';
       const argos = argosLigado ? vigiar(cfg, { parar: () => parar }).catch(e => console.error(`Argos parou: ${resumirErro(e)}`)) : null;
@@ -235,14 +244,21 @@ async function main() {
       const cairos = quadroLigado ? criarCairos(cfg, { banco, registro: await lerRegistro(cfg.registro.pasta || 'registro') }) : null;
       if (cairos) cairos.vigiar({ parar: () => parar }).catch(e => console.error(`Cairós parou: ${resumirErro(e)}`));
       console.log(`Héstia: peça stories em outro terminal com: npm run pedir -- <STORY> [--tarefas cenarios|casos|executar|tudo]${argos ? ' · Argos vigiando' : ''}${cairos ? ' · Cairós olhando o quadro do Jira' : ''} · Ctrl+C fecha`);
-      await new Promise(fim => process.once('SIGINT', async () => {
-        console.log('\nHéstia: fechando o escritório (esperando até 30 s as stories em andamento; elas retomam no próximo início)…');
-        parar = true;
-        await hestia.parar({ esperarMs: 30000 });
-        if (painel) await painel.parar();
-        await eco.esvaziar(); // avisos em andamento saem antes de fechar
-        fim();
-      }));
+      // Ctrl+C, o fim do serviço (SIGTERM: Docker, tarefa agendada, systemd) ou fechar o terminal: fecha do mesmo jeito
+      await new Promise(fim => {
+        let fechando = false;
+        const fechar = async sinal => {
+          if (fechando) return;
+          fechando = true;
+          console.log(`\nHéstia: fechando o escritório${sinal === 'SIGINT' ? '' : ` (${sinal})`} (esperando até 30 s as stories em andamento; elas retomam no próximo início)…`);
+          parar = true;
+          await hestia.parar({ esperarMs: 30000 });
+          if (painel) await painel.parar();
+          await eco.esvaziar(); // avisos em andamento saem antes de fechar
+          fim();
+        };
+        for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, () => fechar(s));
+      });
       process.exit(0);
       break;
     }
@@ -433,7 +449,9 @@ async function main() {
         console.log(await readFile(join('saida', alvo, 'revisao-temis.md'), 'utf8').catch(() => `Sem revisão da ${alvo}. Rode: npm run zeus -- ${alvo}`));
       } else if (acao === 'relatorio') {
         const dia = alvo || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-        const texto = await readFile(cfg.eventos.arquivo || join('saida', 'eventos.jsonl'), 'utf8').catch(() => '');
+        // o arquivo girado (eventos.1.jsonl) entra antes: o dia pode ter começado nele
+        const arq = cfg.eventos.arquivo || join('saida', 'eventos.jsonl');
+        const texto = (await readFile(arq.replace(/(\.jsonl)?$/, '.1.jsonl'), 'utf8').catch(() => '')) + (await readFile(arq, 'utf8').catch(() => ''));
         const eventos = texto.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
         const r = relatorioDoDia(eventos, dia);
         const pasta = cfg.temis.pasta || join('saida', 'temis');

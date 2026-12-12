@@ -87,16 +87,32 @@ export function criarHefesto(cfg) {
     return lerVariosJUnit(textos);
   }
 
-  async function viaJenkins(job, params) {
+  // retomar: { job, numero } de um build disparado antes de o escritório cair. Em vez de disparar outro,
+  // acompanha esse até o fim (ADR 0033). aoIniciar: avisa o número assim que o Jenkins tira o build da fila.
+  async function viaJenkins(job, params, { retomar = null, aoIniciar = () => {} } = {}) {
     if (!job) throw erroCom('Hefesto: nenhum job para rodar', 'configuracao', 'Defina JENKINS_JOB no .env (npm run hefesto -- jobs lista os nomes).');
     if (cfg.dryRun) {
       const q = Object.keys(params).length ? '?' + new URLSearchParams(params) : '';
       log(`[dry-run] dispararia ${job}${q}`);
       return { simulado: true, job, casos: [] };
     }
-    const fila = await jenkins.disparar(job, params);
-    const numero = await jenkins.aguardarInicio(fila);
-    const build = await jenkins.aguardarFim(job, numero);
+    let numero = null, build = null;
+    if (retomar?.job === job && retomar.numero != null) {
+      try {
+        log(`retomando: acompanhando ${job} #${retomar.numero}, disparado antes da queda (não dispara outro)`);
+        build = await jenkins.aguardarFim(job, retomar.numero);
+        numero = retomar.numero;
+      } catch (e) {
+        if (e.status !== 404) throw e;
+        log(`${job} #${retomar.numero} não existe mais no Jenkins: disparo de novo`);
+      }
+    }
+    if (numero == null) {
+      const fila = await jenkins.disparar(job, params);
+      numero = await jenkins.aguardarInicio(fila);
+      try { aoIniciar({ job, numero }); } catch { /* ponto de controle é extra */ }
+      build = await jenkins.aguardarFim(job, numero);
+    }
     const casos = await jenkins.lerResultados(job, numero);
     return { job, numero, resultado: build.result, duracaoMs: build.duration, url: build.url, casos };
   }
@@ -173,12 +189,12 @@ export function criarHefesto(cfg) {
     return { job: `JUnit · ${basename(caminho)}`, numero: null, resultado: resultadoGeral(casos), duracaoMs: casos.reduce((a, c) => a + c.duracao * 1000, 0), url: '', casos, simulado: cfg.dryRun };
   }
 
-  async function executar(job = cfg.jenkins.job, extras = {}) {
+  async function executar(job = cfg.jenkins.job, extras = {}, opcoes = {}) {
     const params = { ...(cfg.jenkins.params || {}), ...extras };
     if (tipo === 'github') return viaGitHub(extras); // inputs do workflow: só os pedidos com --param
     if (tipo === 'local') return viaLocal();
     if (tipo === 'junit') return viaJUnit();
-    return viaJenkins(job, params);
+    return viaJenkins(job, params, opcoes);
   }
 
   return { executar, lerJUnit: viaJUnit, listarJobs: jenkins.listarJobs };

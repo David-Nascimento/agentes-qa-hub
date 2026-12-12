@@ -10,7 +10,7 @@
 
 1. Crie uma branch a partir da `main`: `feat/…`, `fix/…`, `docs/…` ou `refactor/…`.
 2. Faça a mudança com teste. Rota nova do Jira, Jenkins ou IA entra também no mock (ADR 0003).
-3. Rode `npm test` e `npm run check`.
+3. Rode `npm test` e `npm run check` (sintaxe, segredos e direção das camadas).
 4. Atualize o `README.md`, o `docs/` e o `CHANGELOG.md` (seção "Não lançado") quando o comportamento mudar.
 5. Abra o PR usando o template. O CI precisa estar verde.
 

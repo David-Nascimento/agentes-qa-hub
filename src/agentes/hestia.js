@@ -3,6 +3,7 @@
 // ao Zeus com o ponto de controle do pedido e anota como terminou. Se o escritório cair, os pedidos que
 // estavam rodando voltam para a fila e o Zeus retoma de onde parou (sem duplicar nada no Zephyr).
 // Regras puras: lerTarefas, linhaDoPedido. O resto só coordena (banco, Zeus e eventos).
+import { readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { executarFluxo, linhaDoResultado, TAREFAS } from './zeus.js';
 import { emitir } from '../core/eventos.js';
@@ -68,24 +69,54 @@ export function criarHestia(cfg, { banco, paralelo = cfg.zeus?.paralelo || 1, in
     }
   }
 
-  // uma volta: renova o sinal de vida e pega pedidos até encher as vagas
+  // uma volta: renova o sinal de vida e pega pedidos até encher as vagas.
+  // Um erro do banco (arquivo ocupado, disco cheio) não derruba o escritório: avisa e tenta na próxima volta.
+  let falhasSeguidas = 0, ultimaLimpeza = Date.now();
   function rodada() {
-    if (!banco.trava.pegar(dono)) { log('outro escritório assumiu este banco: parando'); parar(); return; }
-    while (!parando && ativos.size < paralelo) {
-      const p = banco.fila.pegar(dono);
-      if (!p) break;
-      const promessa = rodarPedido(p).finally(() => ativos.delete(p.id));
-      ativos.set(p.id, promessa);
+    try {
+      if (!banco.trava.pegar(dono)) { log('outro escritório assumiu este banco: parando'); parar(); return; }
+      while (!parando && ativos.size < paralelo) {
+        const p = banco.fila.pegar(dono);
+        if (!p) break;
+        const promessa = rodarPedido(p).finally(() => ativos.delete(p.id));
+        ativos.set(p.id, promessa);
+      }
+      // escritório de pé por semanas: os eventos antigos saem do banco uma vez por dia, não só ao abrir
+      if (Date.now() - ultimaLimpeza > 86400000) { ultimaLimpeza = Date.now(); banco.eventos.limparAntigos(cfg.escritorio?.diasEventos || 30); }
+      if (falhasSeguidas) log(`banco voltou a responder depois de ${falhasSeguidas} tentativa(s)`);
+      falhasSeguidas = 0;
+    } catch (e) {
+      falhasSeguidas++;
+      if (falhasSeguidas === 1 || falhasSeguidas % 60 === 0) log(`não consegui falar com o banco (${e.message}); tento de novo a cada ${Math.round(intervaloMs / 1000)} s`);
     }
+  }
+  // a trava ficou com um escritório desta máquina que caiu (o processo não existe mais): assume na hora,
+  // sem esperar os 30 s do sinal de vida
+  function donoMorto(s) {
+    const [host, pid] = String(s.dono || '').split(':');
+    if (host !== hostname() || !/^\d+$/.test(pid || '') || +pid === process.pid) return false;
+    try { process.kill(+pid, 0); } catch (e) { return e.code === 'ESRCH'; }
+    // Linux: processo morto que o sistema ainda não recolheu (zumbi) conta como morto
+    try { return /^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; }
   }
 
   function iniciar() {
     if (!banco.trava.pegar(dono)) {
       const s = banco.trava.situacao();
-      throw erroCom(`Já há um escritório aberto neste banco (${s.dono}, último sinal ${s.ultimoSinal})`, 'configuracao', 'Use o escritório que já está de pé (npm run pedir -- <STORY>) ou feche o outro com Ctrl+C.');
+      if (donoMorto(s) && banco.trava.assumir(dono, s.dono)) {
+        dizer(`o escritório anterior desta máquina (${s.dono}) caiu sem fechar: assumo o banco`);
+      } else {
+        throw erroCom(`Já há um escritório aberto neste banco (${s.dono}, último sinal ${s.ultimoSinal})`, 'configuracao', 'Use o escritório que já está de pé (npm run pedir -- <STORY>) ou feche o outro com Ctrl+C. Se ele caiu em outra máquina, espere 30 s e abra de novo.');
+      }
     }
-    // pedidos que ficaram "rodando" quando o escritório caiu voltam para a fila e retomam do ponto de controle
-    for (const o of banco.fila.recuperarOrfaos()) {
+    // pedidos que ficaram "rodando" quando o escritório caiu voltam para a fila e retomam do ponto de controle;
+    // um que já derrubou o escritório 3 vezes vira erro, para não entrar num laço de quedas
+    const { orfaos, desistidos } = banco.fila.recuperarOrfaos();
+    for (const o of desistidos) {
+      dizer(`✗ pedido #${o.id} (${o.story}) parou no meio ${o.tentativas} vezes: não retomo sozinho (npm run pedir -- retomar ${o.id})`);
+      emitir(cfg, { agente: 'Héstia', tipo: 'pedido', story: o.story, pedido: o.id, estado: 'erro', msg: `parou no meio ${o.tentativas} vezes` });
+    }
+    for (const o of orfaos) {
       dizer(`pedido #${o.id} (${o.story}) estava rodando quando o escritório parou: volta para a fila e retoma do último ponto`);
       emitir(cfg, { agente: 'Héstia', tipo: 'pedido', story: o.story, pedido: o.id, estado: 'aguardando', retomado: true });
     }

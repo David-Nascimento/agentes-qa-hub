@@ -152,7 +152,13 @@ export function criarPainel({ arquivo = 'saida/eventos.jsonl', banco = '', porta
   return {
     servidor,
     fonte: fonte.tipo,
-    iniciar: () => new Promise(ok => servidor.listen(porta, '127.0.0.1', () => ok(servidor.address().port))),
+    // porta ocupada (outro painel aberto, outro programa): rejeita com o que fazer, em vez de derrubar o processo
+    iniciar: () => new Promise((ok, falhou) => {
+      servidor.once('error', e => falhou(Object.assign(new Error(e.code === 'EADDRINUSE' ? `a porta ${porta} já está em uso` : `não consegui abrir a porta ${porta} (${e.code || e.message})`), {
+        code: e.code, categoria: 'configuracao', acao: `Feche o outro painel ou programa nessa porta, ou escolha outra com PAINEL_PORTA no .env (ex.: PAINEL_PORTA=${porta + 1}).`,
+      })));
+      servidor.listen(porta, '127.0.0.1', () => ok(servidor.address().port));
+    }),
     parar: () => {
       if (relogio) clearInterval(relogio);
       else unwatchFile(arquivo, atualizar);
@@ -172,5 +178,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   p.iniciar().then(n => {
     console.log(`Painel dos agentes em http://localhost:${n}  (somente leitura)`);
     console.log(`Lendo ${p.fonte === 'banco' ? `o banco ${banco}` : arquivo}. Demonstração: http://localhost:${n}/?demo=1`);
+  }, e => {
+    console.error(`✗ Painel: ${e.message}\n  → ${e.acao}`);
+    process.exit(1);
   });
 }

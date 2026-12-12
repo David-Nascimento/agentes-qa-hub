@@ -69,10 +69,21 @@ Cada pedido guarda no banco o que cada etapa já produziu:
 | --- | --- | --- |
 | `cenarios` | os cenários gerados (com IA, a mesma resposta) | não gera de novo |
 | `casos_parcial` | cada caso, assim que é criado no Zephyr | não cria de novo os que já foram; na retomada, o Hermes ainda procura no Zephyr (só leitura) o que pode ter sido criado no instante da queda |
-| `casos` | os casos criados no Zephyr | não cria de novo |
+| `casos` | os casos criados no Zephyr (e os que já estavam lá) | não cria de novo |
+| `build_em_curso:<camada>` | o número do build assim que o Jenkins o tira da fila | acompanha o mesmo build até o fim, sem disparar outro (se ele sumiu do Jenkins, dispara de novo) |
 | `execucao` | builds e resultados de cada camada | não dispara build de novo |
 | `triagem` | a triagem da Mnemósine | não registra o histórico duas vezes |
 | `gravados` | as chaves já gravadas no ciclo | não grava duas vezes |
+
+## Quedas e uso contínuo
+
+- **Reabrir depois de uma queda:** na mesma máquina, o escritório novo vê que o processo antigo não existe mais e assume o banco na hora. Em outra máquina, espere 30 s (o sinal de vida do antigo vence).
+- **Pedido que derruba o escritório:** depois de 3 quedas no meio do mesmo pedido, ele vira `erro` ("parou no meio 3 vezes") em vez de voltar para a fila. Olhe o log e retome com `npm run pedir -- retomar <ID>`.
+- **Fechar:** `Ctrl+C`, `SIGTERM` (serviço, Docker, tarefa agendada) ou fechar o terminal: todos esperam até 30 s as stories em andamento.
+- **Falha passageira:** um erro do banco numa volta (arquivo ocupado, disco cheio) vira aviso, e a Héstia tenta na volta seguinte. Os eventos antigos saem do banco ao abrir e uma vez por dia.
+- **Painel:** porta ocupada não derruba o escritório: ele segue sem painel e diz como trocar a porta (`PAINEL_PORTA`).
+
+Detalhes e motivos: [ADR 0033](../adr/0033-estabilidade-para-uso-continuo.md).
 
 ## O banco
 

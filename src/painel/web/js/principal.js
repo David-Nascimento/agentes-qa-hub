@@ -170,7 +170,12 @@ if (parametros.has('demo')) {
   demo();
 } else {
   const fonteEventos = new EventSource('/eventos');
+  let jaConectou = false;
   fonteEventos.addEventListener('historico', m => {
+    // o servidor reiniciou (escritório fechado e aberto de novo) e o navegador reconectou sozinho:
+    // o histórico chega inteiro outra vez, então a visão recomeça do zero em vez de somar em dobro
+    if (jaConectou) recomecarVisao();
+    jaConectou = true;
     for (const e of JSON.parse(m.data)) { guardar(e); aplicar(e, false); }   // o passado entra sem animação
     setStatus(document.body.classList.contains('tv') ? 'ao vivo · modo TV' : 'ao vivo');
   });
@@ -194,6 +199,14 @@ function limparVisao() {
   fluxo = null; incidente = null; incidentes.length = 0; for (const k of Object.keys(fluxos)) delete fluxos[k]; feed.length = 0; for (const k of Object.keys(cadernos)) delete cadernos[k];
   for (const n of ORDEM) { estado[n].situacao = 'ocioso'; estado[n].badgeAte = 0; estado[n].ultimo = agora(); }
   assinaturaListas = '';
+}
+// tudo o que veio do servidor sai da visão (reconexão): o histórico que chega em seguida remonta o estado
+function recomecarVisao() {
+  replay = null;
+  $('replay').hidden = true;
+  aoVivoEmEspera.length = 0;
+  limparVisao();
+  historico.length = 0; monitor = null; todos.length = 0; pedidos.clear();
 }
 function iniciarReplay(ref) {
   const fim = todos.indexOf(ref);

@@ -193,8 +193,11 @@ export function criarEco(cfg, { enviarHttp = postarJson, smtp = enviarEmail, ago
     if (!tipo || !canais.length) return;
     const chave = `${tipo}|${e.story || ''}|${e.etapa || ''}|${e.bug || ''}`;
     const t = agora();
-    if (ultimos.has(chave) && t - ultimos.get(chave) < (av.silencioMin ?? 30) * 60000) return;
+    const silencioMs = (av.silencioMin ?? 30) * 60000;
+    if (ultimos.has(chave) && t - ultimos.get(chave) < silencioMs) return;
     ultimos.set(chave, t);
+    // escritório de pé por semanas: as chaves que já passaram do silêncio saem da memória
+    if (ultimos.size > 500) for (const [k, quando] of ultimos) if (t - quando >= silencioMs) ultimos.delete(k);
     const p = avisar(montarAviso(tipo, e)).finally(() => pendentes.delete(p));
     pendentes.add(p);
   }

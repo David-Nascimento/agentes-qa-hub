@@ -165,6 +165,8 @@ agentes (npm run …) ──grava──▶ banco saida/agentes.db (tabela evento
 - **Front** (`src/painel/web/`): `index.html`, `estilo.css` e oito scripts por assunto (`base`, `estado`, `interface`, `planta`, `cenas`, `desenho`, `personagens`, `principal`). O front só desenha o que os eventos dizem; quem decide é o back (ADR 0027).
 - Desligar os eventos: `$env:EVENTOS="off"` (arquivo) e `$env:BANCO="off"` (banco). Outro banco: `BANCO_ARQUIVO`. Outra porta: `PAINEL_PORTA`.
 - Para começar do zero, apague `saida/agentes.db` e `saida/eventos.jsonl` com o escritório fechado.
+- **Escritório reiniciado com o painel aberto:** a página reconecta sozinha e remonta a visão a partir do histórico, sem nada em dobro.
+- **Porta ocupada:** o `npm run painel` diz qual porta e como trocar; o `npm run escritorio` segue sem painel.
 
 ## Segurança
 
