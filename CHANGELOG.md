@@ -12,6 +12,7 @@ Esteira no Jenkins e escritório em container. Decisões em [ADR 0034](docs/adr/
 - **Aprovação com IA não se perde:** os cenários que esperam aprovação ficam em `cenarios-em-revisao.json`; aprovados, a rodada seguinte usa esses mesmos em vez de gerar de novo.
 - **`saida/<STORY>/situacao.json`:** como cada story terminou (`ok`, `parcial`, `falhas`, `aguardando_aprovacao`, `bloqueada`, `erro`), lido por `scripts/situacao-esteira.mjs`. Teste reprovado deixa o build UNSTABLE; esteira quebrada, FAILURE.
 - **`docker-compose.yml`:** escritório de pé (`docker compose up -d`), painel só em `127.0.0.1:4848`, memória em volume, `init`, reinício automático e perfil `demo` com o mock. [Guia do Docker](docs/guias/docker.md).
+- **Passo a passo para validar o Docker** na máquina, com o esperado de cada passo ([validar-docker.md](docs/guias/validar-docker.md)).
 - **`PAINEL_HOST`:** o painel pode escutar em `0.0.0.0` dentro do container; só valores locais ou `0.0.0.0` são aceitos e a checagem do Host continua.
 
 ### Alterado

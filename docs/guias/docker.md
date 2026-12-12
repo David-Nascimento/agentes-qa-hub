@@ -51,4 +51,6 @@ No PowerShell, troque `"$(pwd)/saida"` por `"${PWD}/saida"`.
 | Avisos | `node:sqlite` é experimental no Node 22; o aviso não aparece, os erros sim |
 | Saúde | `HEALTHCHECK` no painel (só faz sentido no escritório) |
 
+Para conferir tudo na sua máquina, passo a passo: [validar o Docker](validar-docker.md).
+
 O CI constrói a imagem, confere usuário e `.env`, sobe a demonstração pelo compose, checa o painel (200, 403 para outro Host, 405 para POST) e roda uma story de ponta a ponta contra o mock.
