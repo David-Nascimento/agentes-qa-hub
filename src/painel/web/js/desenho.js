@@ -62,20 +62,12 @@ const TEMAS = [
   { nome: 'Laboratório', placa: 'LABORATÓRIO DOS AGENTES', fundo: '#07090D', piso: '#2E333B', tabua: '#262A31', parede: '#15181E', paredeEsq: '#121519', rodape: '#2DD4BF', tapete: '#173332', mesa: ['#3E4552', '#2F3540', '#262B34'], cadeira: '#0F766E', divisoria: ['#2A3038', '#22272E', '#1B1F25'], luz: '120,220,255', texto: '#E6E9EF', sub: '#9AA3B5', placaFundo: '#0F172A', placaTexto: '#5EEAD4' },
   { nome: 'Terraço', placa: 'TERRAÇO DOS AGENTES', fundo: '#070B14', piso: '#6A4F37', tabua: '#55402C', parede: '#141C2B', paredeEsq: '#111826', rodape: '#3A2E22', tapete: '#2F4A35', mesa: ['#4A4038', '#3A322B', '#2E2822'], cadeira: '#7A2E1A', divisoria: ['#3A3028', '#2E2620', '#251F1A'], luz: '255,200,140', texto: '#F3E9DB', sub: '#B9A58C', placaFundo: '#3A2A1A', placaTexto: '#FFD58A' },
 ];
-// tema claro (projetor de reunião): as mesmas salas com luz do dia
-const CLAROS = [
-  { fundo: '#E9E4DC', piso: '#C9A27E', tabua: '#AD8560', parede: '#F4EFE7', paredeEsq: '#E9E3D9', rodape: '#CFC6B8', tapete: '#D9CBB4', mesa: ['#F5F2ED', '#DED8CE', '#CAC3B7'], cadeira: '#55505C', divisoria: ['#E6E1D8', '#D8D2C7', '#CBC4B8'], luz: '255,240,214', texto: '#2A2420', sub: '#6B6257' },
-  { fundo: '#E4EAF0', piso: '#BAC4CE', tabua: '#A6B1BC', parede: '#F2F5F8', paredeEsq: '#E5EBF0', tapete: '#C1E3DF', mesa: ['#F8FAFB', '#DEE4EA', '#CCD4DC'], divisoria: ['#E2E8EE', '#D4DBE2', '#C6CED6'], luz: '226,246,255', texto: '#1E2530', sub: '#5D6878' },
-  { fundo: '#ECE5DA', piso: '#C99D70', tabua: '#AF855A', parede: '#F6EFE4', paredeEsq: '#EDE4D6', rodape: '#BFA98A', tapete: '#BBD2B2', mesa: ['#EDE4D8', '#D6C9B8', '#C4B5A1'], divisoria: ['#E6DCCE', '#D8CCBC', '#CABDAB'], luz: '255,240,214', texto: '#2E2418', sub: '#76664F' },
-];
-const TEMAS_DIA = TEMAS.map((t, i) => ({ ...t, ...CLAROS[i] }));
-const tema = piso => (temaClaro ? TEMAS_DIA : TEMAS)[piso % TEMAS.length];
+const tema = piso => TEMAS[piso % TEMAS.length];
 const nomeAndar = piso => `${piso === 0 ? 'Térreo' : `${piso}º andar`} · ${tema(piso).nome}`;
 
 // ---------- piso, paredes e o que fica nelas
 function ceu(t) { // cor da janela pela hora do dia
   const h = new Date().getHours() + new Date().getMinutes() / 60;
-  if (temaClaro) return ['#9FD1F2', '#CFE8F8', false];
   if (h < 5.5 || h > 19) return ['#1B2440', '#2A3558', true];
   if (h < 7 || h > 17.5) return ['#F2B48C', '#F7D9B8', false];
   return ['#9FD1F2', '#CFE8F8', false];
@@ -250,8 +242,8 @@ function desenharCamada(piso) {
   }
   g.fillStyle = 'rgba(30,34,52,.55)'; g.fillRect(442, 340, 192, 58);
   // poças de luz quente
-  g.globalCompositeOperation = temaClaro ? 'source-over' : 'lighter';
-  if (!temaClaro) for (const l of luzes(piso)) {
+  g.globalCompositeOperation = 'lighter';
+  for (const l of luzes(piso)) {
     const gr = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
     gr.addColorStop(0, `rgba(${T.luz},${l.f})`); gr.addColorStop(1, `rgba(${T.luz},0)`);
     g.fillStyle = gr; g.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
@@ -263,7 +255,7 @@ function desenharCamada(piso) {
   g = gAntes;
 }
 function chao(piso, t) {
-  const chave = `${piso}|${ORDEM.length}|${cv.width}|${cv.height}|${temaClaro}`;
+  const chave = `${piso}|${ORDEM.length}|${cv.width}|${cv.height}`;
   if (chave !== chaveCamada) { desenharCamada(piso); chaveCamada = chave; }
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(camadaPiso, 0, 0); g.setTransform(S, 0, 0, S, 0, 0);
   // sala de incidente: piso próprio, avermelhado quando em uso
@@ -493,7 +485,7 @@ function estante(e, k) {
 }
 function vinheta() {
   const gr = g.createRadialGradient(LW / 2, LH / 2, LH * 0.35, LW / 2, LH / 2, LW * 0.7);
-  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, temaClaro ? 'rgba(60,50,40,.16)' : 'rgba(0,0,0,.55)');
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
   g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
 }
 // mesa acesa ou apagada (ADR 0021): quem trabalha tem a sala com luz na cor dele; quem está ocioso, a sala na penumbra
@@ -505,7 +497,7 @@ function luzDaSala(nome, t) {
     const pulso = 0.12 + 0.04 * Math.sin(t / 420);
     poli(retPiso(x0 + 2, y0 + 2, x1 - 2, y1 - 2), AGENTES[nome].cor + Math.round(pulso * 255).toString(16).padStart(2, '0'));
   } else if (s.situacao === 'ocioso' || dormindo(nome) || !naMesa) {
-    poli(retPiso(x0 + 2, y0 + 2, x1 - 2, y1 - 2), temaClaro ? 'rgba(40,36,60,.08)' : 'rgba(4,3,10,.28)');
+    poli(retPiso(x0 + 2, y0 + 2, x1 - 2, y1 - 2), 'rgba(4,3,10,.28)');
   }
 }
 // rastro do mensageiro: o caminho que ele ainda vai fazer, tracejado no chão

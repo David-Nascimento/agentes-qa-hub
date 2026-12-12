@@ -152,8 +152,6 @@ function pontoDoCanvas(ev) {
   const r = cv.getBoundingClientRect();
   return [(ev.clientX - r.left) * LW / r.width, (ev.clientY - r.top) * LH / r.height];
 }
-// no celular o escritório rola de lado: começa no meio
-{ const r = cv.parentElement; if (r.scrollWidth > r.clientWidth) r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2.4; }
 cv.addEventListener('click', ev => { const n = agenteNoPonto(...pontoDoCanvas(ev)); if (n) abrirCartao(n); else fecharCartao(); });
 cv.addEventListener('mousemove', ev => { cv.style.cursor = agenteNoPonto(...pontoDoCanvas(ev)) ? 'pointer' : ''; });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') fecharCartao(); });

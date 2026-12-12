@@ -12,7 +12,6 @@
   <h1><span class="logo"></span>agentes-qa-hub · coworking</h1>
   <span id="status">conectando…</span>
   <span class="somente-leitura">Somente leitura: o painel só observa os eventos dos agentes.</span>
-  <button type="button" id="tema" aria-pressed="false" title="Alternar entre noite e dia (projetor)">☀ Dia</button>
   <button type="button" id="tela-cheia">Tela cheia</button>
 </header>
 
@@ -42,7 +41,7 @@
     <button type="button" id="replay-sair">Sair do replay</button>
   </div>
   <div class="palco">
-    <div class="rolagem"><canvas id="coworking" aria-label="Coworking dos agentes em 2.5D. Clique num agente para ver o que ele fez."></canvas></div>
+    <canvas id="coworking" aria-label="Coworking dos agentes em 2.5D. Clique num agente para ver o que ele fez."></canvas>
     <aside id="cartao-agente" hidden aria-live="polite">
       <div class="ca-topo"><span class="ca-cor" id="ca-cor"></span><div><b id="ca-nome"></b><small id="ca-papel"></small></div><span class="ca-sit" id="ca-sit"></span><button type="button" id="ca-fechar" aria-label="Fechar o cartão">×</button></div>
       <h3>O que faz</h3>
@@ -74,7 +73,7 @@
       <h2>Monitoramento · Argos</h2>
       <ul id="monitor"><li class="vazio">O Argos ainda não fez nenhuma consulta. Rode <code>npm run argos</code>.</li></ul>
     </section>
-    <section class="caixa" id="caixa-fila">
+    <section class="caixa">
       <h2>Fila do escritório · Héstia</h2>
       <ul id="fila"><li class="vazio">Sem pedidos. Abra o escritório com <code>npm run escritorio</code> e peça com <code>npm run pedir -- PROJ-101</code>.</li></ul>
       <h2>Histórico de stories</h2>

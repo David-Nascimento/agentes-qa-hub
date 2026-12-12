@@ -253,8 +253,8 @@ test('leitura do que acontece: balão com ícone e tempo da etapa, sala acesa ou
   assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|WebSocket/);
 });
 
-test('uso no dia a dia: cartão do agente, filtro por story, tema dia e celular (só leitura)', async () => {
-  const { html, css, script, arquivos } = await lerPainel();
+test('uso no dia a dia: cartão do agente e filtro por story (só leitura)', async () => {
+  const { html, script, arquivos } = await lerPainel();
   // o estado roda fora do navegador: cada linha do feed vai para o caderno do agente, com a story
   const ctx = vm.createContext({ Date, Math, JSON, performance: { now: () => 0 } });
   vm.runInContext(`${arquivos['js/base.js']}\nfunction distribuirMesas() { for (const n of ORDEM) MESAS[n] ||= { piso: 0 }; }\nfunction teleportar() {}\n${arquivos['js/estado.js']}\nthis.R = { aplicar, resumoDoAgente, storiesConhecidas, fluxoVisivel, cadernos, set filtro(v) { filtroStory = v; }, get daStory() { return daStory; } };`, ctx);
@@ -277,14 +277,10 @@ test('uso no dia a dia: cartão do agente, filtro por story, tema dia e celular 
   R.filtro = 'PROJ-1';
   assert.equal(R.fluxoVisivel().story, 'PROJ-1');
   assert.equal(R.daStory('PROJ-2'), false);
-  // a tela: cartão, filtro, botão de tema e o modo celular
+  // a tela: cartão e filtro
   assert.match(html, /<aside id="cartao-agente" hidden/);
   assert.match(html, /<select id="filtro-story"/);
-  assert.match(html, /<button type="button" id="tema"/);
   assert.match(script, /function agenteNoPonto\(px, py\)/);
-  assert.match(script, /function aplicarTema\(claro\)/);
-  assert.match(css, /@media \(max-width: 760px\)/);
-  assert.match(css, /#caixa-fila \{ order: -2; \}/);
   // só mostra: o comando é texto para copiar, nada é enviado
   assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon/);
 });

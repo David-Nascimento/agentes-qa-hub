@@ -230,20 +230,3 @@ $('ca-copiar').addEventListener('click', () => {
   const b = $('ca-copiar');
   navigator.clipboard?.writeText($('ca-cmd').textContent).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {});
 });
-
-// tema: noite (padrão) ou dia, para o projetor da reunião; ?tema=dia na URL ou o botão (lembrado neste navegador)
-function aplicarTema(claro) {
-  temaClaro = claro;
-  document.body.classList.toggle('claro', claro);
-  const b = $('tema'); b.textContent = claro ? '☾ Noite' : '☀ Dia'; b.setAttribute('aria-pressed', String(claro));
-}
-{
-  const pedido = new URLSearchParams(location.search).get('tema');
-  let salvo = null;
-  try { salvo = localStorage.getItem('painel.tema'); } catch { /* navegador sem armazenamento: fica a noite */ }
-  aplicarTema(pedido ? pedido === 'dia' || pedido === 'claro' : salvo === 'dia');
-  $('tema').addEventListener('click', () => {
-    aplicarTema(!temaClaro);
-    try { localStorage.setItem('painel.tema', temaClaro ? 'dia' : 'noite'); } catch { /* sem armazenamento */ }
-  });
-}
