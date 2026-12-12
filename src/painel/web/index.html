@@ -41,7 +41,7 @@
     <button type="button" id="replay-sair">Sair do replay</button>
   </div>
   <div class="palco">
-    <canvas id="coworking" aria-label="Coworking dos agentes em 2.5D. Clique num agente para ver o que ele fez."></canvas>
+    <canvas id="coworking" aria-label="Coworking dos agentes em pixel art. Clique num agente para ver o que ele fez."></canvas>
     <aside id="cartao-agente" hidden aria-live="polite">
       <div class="ca-topo"><span class="ca-cor" id="ca-cor"></span><div><b id="ca-nome"></b><small id="ca-papel"></small></div><span class="ca-sit" id="ca-sit"></span><button type="button" id="ca-fechar" aria-label="Fechar o cartão">×</button></div>
       <h3>O que faz</h3>
@@ -54,12 +54,15 @@
       <div class="ca-cmd"><code id="ca-cmd"></code><button type="button" id="ca-copiar">Copiar</button></div>
       <p class="ca-nota">Só leitura: o painel mostra o comando, quem roda é você.</p>
     </aside>
-    <div id="incidente" hidden role="alert">
-      <div class="tit"><span>Sala de incidente</span><button type="button" id="incidente-fechar">Fechar</button></div>
-      <div class="onde" id="incidente-onde"></div>
-      <div class="msg" id="incidente-msg"></div>
-      <div class="acao" id="incidente-acao" hidden></div>
-      <div class="quando" id="incidente-quando"></div>
+    <div id="canto-direito">
+      <section id="esteira" aria-label="Quadro da esteira: as etapas das stories em andamento"></section>
+      <div id="incidente" hidden role="alert">
+        <div class="tit"><span>Sala de incidente</span><button type="button" id="incidente-fechar">Fechar</button></div>
+        <div class="onde" id="incidente-onde"></div>
+        <div class="msg" id="incidente-msg"></div>
+        <div class="acao" id="incidente-acao" hidden></div>
+        <div class="quando" id="incidente-quando"></div>
+      </div>
     </div>
   </div>
   <div id="linha-tempo" aria-label="Linha do tempo da story em foco"></div>
@@ -88,6 +91,7 @@
 <script src="/web/js/interface.js"></script>
 <script src="/web/js/planta.js"></script>
 <script src="/web/js/cenas.js"></script>
+<script src="/web/js/pixel.js"></script>
 <script src="/web/js/desenho.js"></script>
 <script src="/web/js/personagens.js"></script>
 <script src="/web/js/principal.js"></script>

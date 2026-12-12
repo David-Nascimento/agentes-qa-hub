@@ -87,6 +87,15 @@ function gargalo(f) {
   const maior = d.reduce((a, b) => (b.s > a.s ? b : a));
   return { n: maior.n, nome: NOMES_ETAPA[maior.n - 1] || `etapa ${maior.n}`, s: maior.s, pct: Math.round((maior.s / total) * 100) };
 }
+// situação de cada etapa de uma story: feita, agora, erro, bloqueada (barrada ou esperando aprovação) ou falta
+function estadoDaEtapa(f, i) {
+  const n = i + 1;
+  if (f.erro && f.etapa === n) return 'erro';
+  if (f.fim && f.bloqueado && f.etapa === n) return 'bloqueada';
+  if (f.etapa > n || (f.fim && !f.bloqueado && f.etapa >= n)) return 'feita';
+  if (f.etapa === n && !f.fim) return f.aguardando ? 'bloqueada' : 'agora';
+  return 'falta';
+}
 const feed = [], historico = [];
 const pedidos = new Map(); // fila do escritório (ADR 0026): id → { id, story, tarefas, estado, ts }
 

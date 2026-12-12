@@ -1,5 +1,7 @@
 # ADR 0023: um mensageiro, todos nas mesas, e movimento suave
 
+> Personagens arredondados e poses interpoladas substituídos pela [ADR 0035](0035-painel-em-pixel-art.md) (pixel art). O mensageiro, as rotas e o movimento continuam.
+
 - Status: aceito (substitui a "vida no escritório" do ADR 0020 para os outros agentes)
 - Data: 2026-12-11
 

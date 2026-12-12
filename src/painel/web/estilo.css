@@ -25,7 +25,8 @@
   .chip.ok b { color: var(--ok); }
   .chip.falha b { color: var(--erro); }
   main { padding: 16px 20px 24px; max-width: 1500px; margin: 0 auto; }
-  #coworking { width: 100%; aspect-ratio: 1020 / 620; display: block; border-radius: 16px; border: 1px solid var(--borda); background: #0A0A0E; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  /* pixel art (ADR 0035): o tamanho vem do script (ampliação inteira, sem suavizar) */
+  #coworking { width: 100%; aspect-ratio: 1020 / 620; display: block; margin: 0 auto; border-radius: 16px; border: 1px solid var(--borda); background: #0A0A0E; box-shadow: 0 10px 40px rgba(0,0,0,.5); image-rendering: pixelated; }
   #andares { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
   #andares[hidden] { display: none; }
   #andares button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); cursor: pointer; }
@@ -68,7 +69,7 @@
   #replay button.ativo { background: #F0A35E; border-color: #F0A35E; color: #1A1410; }
   #replay input[type=range] { flex: 1; min-width: 160px; accent-color: #F0A35E; }
   #replay .contador { font-family: ui-monospace, Consolas, monospace; color: #F5C76B; }
-  #incidente { position: absolute; top: 14px; right: 14px; width: min(360px, 46%); background: #17171C; color: var(--texto); border: 2px solid #E5484D; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 13px; }
+  #incidente { width: 100%; pointer-events: auto; background: #17171C; color: var(--texto); border: 2px solid #E5484D; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 13px; }
   #incidente[hidden] { display: none; }
   #incidente .tit { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #C0392B; font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
   #incidente .onde { margin-top: 6px; font-weight: 700; }
@@ -88,7 +89,7 @@
   body.tv #legenda-tv { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-top: 8px; padding: 10px; border-radius: 10px; background: #1C1A20; color: #fff; font-weight: 700; font-size: 19px; }
   body.tv #legenda-tv.erro { background: #C0392B; }
   body.tv #tela-cheia { display: inline-block; font: inherit; font-size: 13px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); border-radius: 99px; padding: 4px 12px; cursor: pointer; margin-left: auto; }
-  body.tv #incidente { width: min(460px, 46%); font-size: 16px; }
+  body.tv #incidente { font-size: 16px; }
   footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1500px; margin: 0 auto; }
   @media (max-width: 1200px) { .paineis { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) { .paineis { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
@@ -138,3 +139,41 @@
 #cartao-agente .ca-nota { margin: 8px 0 0; font-size: 11px; color: var(--suave); }
 
 #ca-desc { margin: 0; line-height: 1.4; }
+
+/* canto de cima à direita do escritório (o maior espaço livre, em cima da parede do fundo): quadro da esteira e, quando houver, o incidente */
+#canto-direito { position: absolute; top: 14px; right: 14px; width: min(350px, 40%); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+/* quadro da esteira (ADR 0035): por cima do escritório, reto e legível; só mostra (os cliques passam para o escritório) */
+#esteira { padding: 10px 12px; border-radius: 12px; background: rgba(16,16,22,.92); border: 1px solid #34313C; box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 12px; color: var(--texto); pointer-events: none; }
+#esteira .es-cabeca { display: flex; justify-content: space-between; font-size: 10.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--suave); margin-bottom: 6px; }
+#esteira .es-cabeca b { font-weight: 800; }
+#esteira .es-story { border-left: 3px solid var(--cor); padding-left: 8px; }
+#esteira .es-topo { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#esteira .es-id { font-weight: 800; white-space: nowrap; }
+#esteira .es-nome { flex: 1; min-width: 0; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#esteira .es-sit { font-size: 9.5px; font-weight: 800; letter-spacing: .4px; padding: 2px 7px; border-radius: 99px; background: #24222B; color: var(--suave); white-space: nowrap; }
+#esteira .es-sit.andamento { background: #3A3218; color: #F5C76B; }
+#esteira .es-sit.ok { background: #16301F; color: var(--ok); }
+#esteira .es-sit.erro { background: #3A1C1E; color: var(--erro); }
+#esteira .es-sit.espera { background: #3A2E14; color: #F5C76B; }
+#esteira ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; list-style: none; margin: 8px 0 6px; padding: 0; }
+#esteira li { padding: 4px 2px 3px; border-radius: 6px; background: #24222B; border: 1px solid #34313C; text-align: center; min-width: 0; }
+#esteira li b { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .3px; overflow: hidden; text-overflow: ellipsis; }
+#esteira li span { display: block; font-size: 10.5px; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#esteira li.feita { background: #1E3A2C; border-color: #2F9E6B; }
+#esteira li.agora { background: #3A3218; border-color: #E9B52F; animation: lt-pulso 1.2s ease-in-out infinite; }
+#esteira li.erro { background: #3A1C1E; border-color: #E5484D; }
+#esteira li.bloqueada { background: #3A2E14; border-color: #E8A33D; }
+#esteira li.gargalo { box-shadow: inset 0 -3px 0 #E8A33D; }
+#esteira .es-resumo { color: #CFC8BD; font-size: 11.5px; }
+#esteira .es-outra { display: flex; align-items: center; gap: 8px; margin-top: 7px; padding: 6px 0 0 8px; border-top: 1px solid #2A2830; border-left: 3px solid var(--cor); }
+#esteira .es-pontos { display: flex; gap: 3px; }
+#esteira .es-pontos i { width: 8px; height: 8px; border-radius: 50%; background: #3A3744; }
+#esteira .es-pontos i.feita { background: #2F9E6B; } #esteira .es-pontos i.agora { background: #E9B52F; }
+#esteira .es-pontos i.erro { background: #E5484D; } #esteira .es-pontos i.bloqueada { background: #E8A33D; }
+#esteira .es-etapa { color: var(--suave); font-size: 11px; white-space: nowrap; }
+#esteira .es-mais { margin-top: 5px; color: var(--suave); font-size: 11px; }
+body.tv #canto-direito { width: min(460px, 36%); }
+body.tv #esteira { font-size: 14px; }
+body.tv #esteira li b, body.tv #esteira li span { font-size: 12.5px; }
+body.tv #esteira .es-resumo { font-size: 13.5px; }
+@media (max-width: 760px) { #canto-direito { position: static; width: auto; margin-top: 8px; } }

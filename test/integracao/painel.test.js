@@ -140,13 +140,70 @@ test('painel: replay, cronômetro com gargalo, sala de incidente e modo TV só m
   assert.equal(g.pct, 70);
 });
 
-test('coworking 2.5D (ADR 0020): personagens com traço e sala de incidente', async () => {
-  const { tudo: html } = await lerPainel();
-  // desenho vetorial: nada de pixel art
-  assert.doesNotMatch(html, /image-rendering:\s*pixelated|imageSmoothingEnabled = false/);
-  // cada agente conhecido tem um traço próprio na cabeça
-  for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine', 'jano']) assert.match(html, new RegExp(`case '${extra}':`));
+test('coworking em pixel art (ADR 0035): arte ampliada sem suavizar, personagens com traço e sala de incidente', async () => {
+  const { tudo: html, css } = await lerPainel();
+  // a arte é um buffer pequeno, ampliado por um número inteiro e sem suavizar (pixels quadrados e iguais)
+  assert.match(css, /image-rendering:\s*pixelated/);
+  assert.match(html, /g\.imageSmoothingEnabled = false/);
+  assert.match(html, /let escala = Math\.max\(1, Math\.round\(disponivel \/ ARTE_LARGURA\)\)/);
+  assert.match(html, /cv\.width = w \* escala; cv\.height = h \* escala;/);
+  // cada agente conhecido tem um traço próprio na cabeça (e um objeto na mesa)
+  for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine', 'jano', 'hestia', 'cairos', 'eco']) assert.match(html, new RegExp(`case '${extra}':`));
   assert.match(html, /incidente1:\s*\{ visita/);
+});
+
+// carrega pixel.js e personagens.js fora do navegador, com um buffer de verdade, para conferir o desenho dos bonecos
+function carregarPixel(arquivos, extra = '') {
+  const doc = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }) };
+  const ctx = vm.createContext({ document: doc, performance: { now: () => 1234 }, Path2D: class {}, Math, Date, JSON, Map, Set, Uint8Array, Uint32Array, Uint8ClampedArray, Float32Array });
+  const conhecidos = arquivos['js/estado.js'].slice(arquivos['js/estado.js'].indexOf('const CONHECIDOS'), arquivos['js/estado.js'].indexOf('};', arquivos['js/estado.js'].indexOf('const CONHECIDOS')) + 2);
+  vm.runInContext(`${arquivos['js/base.js']}\n${conhecidos}\nconst AGENTES = { ...CONHECIDOS, Extra: { cor: 'hsl(210 52% 40%)', cabelo: 'hsl(30 30% 22%)', pele: '#C98F63', calca: '#33415C', extra: null } };\n${arquivos['js/pixel.js']}\n${extra}`, ctx);
+  return ctx;
+}
+
+test('pixel art (ADR 0035): cores, formas, letras e luz da noite', async () => {
+  const { arquivos } = await lerPainel();
+  const ctx = carregarPixel(arquivos, 'prepararArte(40, 30, 1, 3); definirProjecao(20, 4); this.R = { rgbDe, corPx, tom, misturar, ret, poliPx, caixaPx, letrasPx, larguraLetrasPx, montarLuz, tintasDaLuz, iluminarArte, get px() { return artePx; }, get img() { return arteImg; }, get nivel() { return arteNivel; }, NIVEIS_LUZ, LETRAS_PX };');
+  const R = ctx.R;
+  // cores em todos os formatos que os agentes usam (os de fora do núcleo vêm em hsl)
+  assert.deepEqual([...R.rgbDe('#2563A8')], [37, 99, 168]);
+  assert.deepEqual([...R.rgbDe('#fff')], [255, 255, 255]);
+  assert.deepEqual([...R.rgbDe('hsl(0 100% 50%)')], [255, 0, 0]);
+  assert.deepEqual([...R.rgbDe('rgb(1, 2, 3)')], [1, 2, 3]);
+  assert.equal(R.corPx('#000000') >>> 24, 255, 'pixel opaco');
+  // formas ficam dentro do buffer (o que passa da borda é cortado, sem erro)
+  R.ret(-5, -5, 100, 100, '#102030');
+  assert.ok(R.px.every(v => v === R.corPx('#102030')));
+  R.caixaPx(0, 0, 10, 10, 6, '#C2542D');
+  R.letrasPx('ZEPHYR 2/5 É', 0, 0, '#FFFFFF');
+  assert.equal(R.larguraLetrasPx('ABC'), 11);
+  for (const [k, v] of Object.entries(R.LETRAS_PX)) assert.equal(v.length, 15, `letra ${k}`);
+  // luz: níveis de 0 ao máximo, com a poça mais clara no centro
+  R.montarLuz([{ x: 20, y: 15, r: 10, i: 1, k: 0.6 }], 0.1, () => 1);
+  const nivel = R.nivel;
+  assert.ok(Math.max(...nivel) === R.NIVEIS_LUZ - 1 && Math.min(...nivel) === 0);
+  assert.ok(nivel[15 * 40 + 20] > nivel[0]);
+  const tintas = R.tintasDaLuz([0.5, 0.5, 0.7], [1.1, 1, 0.8]);
+  assert.equal(tintas.length, R.NIVEIS_LUZ);
+  R.iluminarArte(tintas, [{ x: 5, y: 5, r: 4, k: 0.6, rgb: [255, 0, 0], forca: 1 }]);
+});
+
+test('personagens em pixel art (ADR 0035): cada pose cabe no boneco de 16 x 24 e, sentado, as pernas ficam atrás da mesa', async () => {
+  const { arquivos } = await lerPainel();
+  const ctx = carregarPixel(arquivos, `${arquivos['js/personagens.js']}\nthis.R = { bonecoPx, set px(f) { px = f; } };`);
+  const nomes = ['Zeus', 'Atena', 'Hermes', 'Hefesto', 'Argos', 'Têmis', 'Íris', 'Mnemósine', 'Héstia', 'Jano', 'Cairós', 'Eco', 'Extra'];
+  const poses = ['digitando', 'sentado', 'dormindo', 'cafezinho', 'celular', 'alongando', 'comemorando', 'pedindo', 'andando', 'em_pe'];
+  for (const nome of nomes) for (const pose of poses) for (const costas of [false, true]) for (const quadro of [0, 1, 2, 3]) {
+    const sentado = !['andando', 'em_pe'].includes(pose);
+    const pts = [];
+    ctx.R.px = (x, y) => pts.push([x, y]);
+    ctx.R.bonecoPx(nome, 100, 100, { pose, quadro, costas, espelho: quadro % 2 === 1, sentado, piscando: false, humor: quadro === 2 ? -1 : 0, olhar: 0, carga: null });
+    assert.ok(pts.length > 60, `${nome} ${pose}: desenhou`);
+    for (const [x, y] of pts) {
+      assert.ok(x >= 100 && x <= 115 && y >= 96 && y <= 123, `${nome} ${pose}${costas ? ' de costas' : ''}: pixel fora do boneco (${x - 100}, ${y - 100})`);
+      if (sentado) assert.ok(y - 100 <= 18, `${nome} ${pose}: perna aparecendo sentado (linha ${y - 100})`);
+    }
+  }
 });
 
 test('mensageiro (ADR 0023): no fluxo só o Hermes anda; café e sala de incidente são as saídas da mesa', async () => {
@@ -190,12 +247,10 @@ test('movimento suave (ADR 0023): curvas nas quinas, aceleração, partes do cor
   assert.match(html, /const raio = Math\.min\(8, la \/ 2, lb \/ 2\)/);       // raio pequeno: não sai do corredor livre (folga do A*)
   assert.match(html, /const ritmo = Math\.min\(1, 0\.3 \+/);                    // acelera na saída e freia na chegada
   assert.match(html, /a\.fase = \(a\.fase \|\| 0\) \+ passo \* 0\.17/);    // passos pela distância andada
-  assert.match(html, /function animar\(a, alvo\)/);
-  assert.match(html, /1 - Math\.exp\(-dtQuadro \* 9\)/);                        // suavização exponencial das poses
-  // corpo arredondado: braços em dois segmentos com ponta redonda, sombra e luz em gradiente
-  assert.match(html, /function braco\(d, ombroY, ang, dobra, manga, pele\)/);
-  assert.match(html, /g\.lineCap = 'round'/);
-  assert.match(html, /createRadialGradient/);
+  // pixel art (ADR 0035): a pose troca de quadro no ritmo dela; andando, os passos seguem a distância andada
+  assert.match(html, /function quadroDaPose\(pose, a, t\)/);
+  assert.match(html, /case 'andando': return Math\.floor\(\(a\.fase \|\| 0\) \/ 1\.6\) % 4;/);
+  assert.match(html, /const costas = pose === 'andando' && \(a\.vy \?\? 0\) < -0\.15;/);      // de costas quando sobe na tela
 });
 
 test('caminhos (ADR 0020): A* na grade do piso, desviando de mesas, móveis e do vidro da sala', async () => {
@@ -325,10 +380,15 @@ test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, l
   // a etiqueta conta quem está na sala
   assert.match(html, /\$\{nomeSala\(nome\)\} \$\{n\}\/1/);
   for (const sala of ['ORQUESTRADOR', 'OFICINA', 'MEMÓRIA', 'VIGIA', 'SUPERVISÃO']) assert.ok(html.includes(`'${sala}'`), sala);
-  // luz: poças das luminárias na camada guardada, brilho de quem trabalha e vinheta
-  assert.match(html, /globalCompositeOperation = 'lighter'/);
+  // luz (ADR 0035): poças das luminárias com pontilhado na camada guardada, brilho de quem trabalha e vinheta
+  assert.match(html, /function montarLuz\(fontes, ambiente, vinheta\)/);
+  assert.match(html, /const BAYER = \[/);
+  assert.match(html, /function iluminarArte\(tintas, dinamicas = \[\]\)/);
   assert.match(html, /function brilhoDoMonitor/);
   assert.match(html, /function vinheta\(\)/);
+  // mobília miúda de cada sala (planta e estante baixa) também é obstáculo do A*
+  assert.match(html, /retangulo\(x0 \+ 2, y0 \+ 2, x0 \+ 12, y0 \+ 12\), retangulo\(x1 - 16, y0 \+ 2, x1 - 3, y0 \+ 9\)/);
+  assert.match(html, /function decoracaoDaSala\(nome, t\)/);
   // estantes e luminárias também bloqueiam o caminho
   assert.match(html, /for \(const e of ESTANTES\) r\.push/);
   assert.match(html, /for \(const l of luminarias\(piso\)\) r\.push/);
@@ -338,10 +398,42 @@ test('back e front separados (ADR 0027): HTML sem script embutido, estado sem te
   const { html, arquivos, nomes } = await lerPainel();
   assert.doesNotMatch(html, /<script>(?!<\/script>)/, 'nenhum script embutido no HTML');
   assert.doesNotMatch(html, /<style>/, 'estilo em web/estilo.css');
-  assert.deepEqual(nomes, ['js/base.js', 'js/estado.js', 'js/interface.js', 'js/planta.js', 'js/cenas.js', 'js/desenho.js', 'js/personagens.js', 'js/principal.js']);
+  assert.deepEqual(nomes, ['js/base.js', 'js/estado.js', 'js/interface.js', 'js/planta.js', 'js/cenas.js', 'js/pixel.js', 'js/desenho.js', 'js/personagens.js', 'js/principal.js']);
   // estado = regras e dados dos eventos: não toca em HTML nem em canvas
   assert.doesNotMatch(arquivos['js/estado.js'], /document\.|\$\(|innerHTML|\bg\.(fill|stroke|beginPath)/);
   // só o principal começa a rodar coisas (laço de desenho e conexão)
   for (const [n, js] of Object.entries(arquivos)) if (n !== 'js/principal.js') assert.doesNotMatch(js, /requestAnimationFrame\(quadro\)|new EventSource/, n);
   assert.match(arquivos['js/principal.js'], /new EventSource\('\/eventos'\)/);
+});
+
+test('quadro da esteira (ADR 0035): fora da parede, reto e só mostrando; a regra de cada etapa vem do estado', async () => {
+  const { html, css, script, arquivos } = await lerPainel();
+  assert.match(html, /<section id="esteira"/);
+  // no canto de cima à direita (o maior espaço livre), junto do cartão do incidente; os cliques passam para o escritório
+  assert.match(html, /<div id="canto-direito">\s*<section id="esteira"/);
+  assert.match(css, /#canto-direito \{ position: absolute; top: 14px; right: 14px;/);
+  assert.match(css, /#esteira \{[^}]*pointer-events: none;/);
+  const fn = script.slice(script.indexOf('function atualizarEsteira(f)'), script.indexOf('function atualizarIncidente()'));
+  assert.ok(fn.length > 200);
+  assert.doesNotMatch(fn, /innerHTML/, 'texto da story (vem do Jira) entra só como textContent');
+  // na parede fica o quadro de luzes, uma por etapa
+  assert.match(script, /function quadroDeLuzes\(t\)/);
+  // a regra das etapas roda fora do navegador
+  const ctx = vm.createContext({ Date, Math, JSON, performance: { now: () => 0 } });
+  vm.runInContext(`${arquivos['js/base.js']}\nfunction distribuirMesas() { for (const n of ORDEM) MESAS[n] ||= { piso: 0 }; }\nfunction teleportar() {}\n${arquivos['js/estado.js']}\nthis.R = { aplicar, estadoDaEtapa, fluxos };`, ctx);
+  const R = ctx.R, ts = new Date().toISOString(), etapas = s => [0, 1, 2, 3, 4].map(i => R.estadoDaEtapa(R.fluxos[s], i)).join(' ');
+  R.aplicar({ tipo: 'fluxo_inicio', story: 'P-1', ts }, false);
+  R.aplicar({ tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'P-1', ts }, false);
+  R.aplicar({ tipo: 'etapa', etapa: 2, ativo: 'Atena', story: 'P-1', ts }, false);
+  assert.equal(etapas('P-1'), 'feita agora falta falta falta');
+  R.aplicar({ tipo: 'aguardando_aprovacao', story: 'P-1', ts }, false);
+  assert.equal(etapas('P-1'), 'feita bloqueada falta falta falta');
+  R.aplicar({ tipo: 'fluxo_inicio', story: 'P-2', ts }, false);
+  for (const n of [1, 2, 3, 4]) R.aplicar({ tipo: 'etapa', etapa: n, ativo: 'Hefesto', story: 'P-2', ts }, false);
+  R.aplicar({ tipo: 'erro', agente: 'Hefesto', story: 'P-2', etapa: 4, msg: 'Jenkins fora', ts }, false);
+  assert.equal(etapas('P-2'), 'feita feita feita erro falta');
+  R.aplicar({ tipo: 'fluxo_inicio', story: 'P-3', ts }, false);
+  for (const n of [1, 2, 3, 4, 5]) R.aplicar({ tipo: 'etapa', etapa: n, ativo: 'Hermes', story: 'P-3', ts }, false);
+  R.aplicar({ tipo: 'fluxo_fim', story: 'P-3', totais: { pass: 3, fail: 1 }, ts }, false);
+  assert.equal(etapas('P-3'), 'feita feita feita feita feita');
 });

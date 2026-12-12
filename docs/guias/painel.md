@@ -1,6 +1,6 @@
 # Guia do painel: o coworking dos agentes
 
-Um coworking em 2.5D que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente tem um traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris, a Mnemósine de coque e óculos, o Jano com a faixa dourada, a Héstia, guardiã do escritório, com a presilha de chama, o Eco com a coroa de folhas e o megafone na mesa e o Cairós com o topete do momento certo e um mini quadro na mesa. É noite no escritório: piso de madeira, luz quente das luminárias e uma sala para cada agente, com etiqueta de ocupação. Decisões: [ADR 0020](../adr/0020-coworking-2-5d.md) e [ADR 0021](../adr/0021-noite-no-escritorio.md).
+Um coworking em pixel art isométrico que mostra, em tempo real, os agentes trabalhando, conversando e passando o trabalho de um para o outro. Cada agente é um personagem chibi com traço próprio: o Zeus de barba branca, a Atena de elmo com crista, o Hermes com o capacete alado, o Hefesto de barba e óculos de forja, o Argos com a faixa cheia de olhos, a Têmis vendada, a Íris com o arco-íris, a Mnemósine de coque e óculos, o Jano com a faixa dourada, a Héstia, guardiã do escritório, com a presilha de chama, o Eco com a coroa de folhas e o megafone na mesa e o Cairós com o topete do momento certo e um mini quadro na mesa. É noite no escritório: piso de madeira, luz quente das luminárias e uma sala para cada agente, com tapete na cor dele, planta, estante e etiqueta de ocupação. Decisões: [ADR 0020](../adr/0020-coworking-2-5d.md), [ADR 0021](../adr/0021-noite-no-escritorio.md) e [ADR 0035](../adr/0035-painel-em-pixel-art.md) (pixel art e quadro da esteira).
 
 ```powershell
 npm run painel        # http://localhost:4848
@@ -18,10 +18,11 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 | Onde | O que é |
 | --- | --- |
-| **Salas** | Uma por agente, com divisória baixa de vidro e porta na frente. A etiqueta flutuante diz o nome da sala e quantos estão dentro: **ORQUESTRADOR** (Zeus), **CENÁRIOS** (Atena), **INTEGRAÇÕES** (Hermes), **OFICINA** (Hefesto), **VIGIA** (Argos), **SUPERVISÃO** (Têmis), **CAMADAS** (Íris), **MEMÓRIA** (Mnemósine). "0/1" quando o dono saiu, "2/1" numa visita; o ponto fica verde quando ele trabalha, vermelho no erro e âmbar quando está só presente |
-| **Luz** | Poças quentes das luminárias e das salas; o monitor de quem trabalha ilumina a mesa |
+| **Salas** | Uma por agente, com divisória baixa de vidro, porta na frente, tapete na cor do agente, uma planta num canto e uma estante baixa no outro. A etiqueta flutuante diz o nome da sala e quantos estão dentro: **ORQUESTRADOR** (Zeus), **CENÁRIOS** (Atena), **INTEGRAÇÕES** (Hermes), **OFICINA** (Hefesto), **VIGIA** (Argos), **SUPERVISÃO** (Têmis), **CAMADAS** (Íris), **MEMÓRIA** (Mnemósine). "0/1" quando o dono saiu, "2/1" numa visita; o ponto fica verde quando ele trabalha, vermelho no erro e âmbar quando está só presente |
+| **Luz** | Poças quentes das luminárias e das salas, em pontilhado de pixel art; o notebook de quem trabalha ilumina a mesa na cor do agente |
 | **Mesas** | Uma por agente, com o nome na frente e o objeto dele (livros da Atena, bigorna do Hefesto, fichário da Mnemósine…). O notebook brilha na cor do agente enquanto ele trabalha |
-| **Quadro do fluxo** (parede) | Story atual, as 5 etapas e o resumo (critérios, cenários, build) |
+| **Quadro da esteira** (canto de cima à direita) | A story em foco, as 5 etapas com o tempo de cada uma, o status, o gargalo e o resultado; as outras stories em andamento, uma linha cada. Texto reto e legível, por cima do escritório |
+| **Quadro de luzes** (parede do fundo) | Uma luz por etapa da story em foco: verde feita, amarela agora, laranja parada, vermelha com erro |
 | **Quiosque do Jira** | Onde o Hermes busca a story |
 | **Arquivo do Zephyr** | Onde os casos são guardados; a gaveta acende a cada caso criado |
 | **Rack do Jenkins** | Os LEDs piscam e a forja acende, com faíscas, durante o build; a luz de baixo fica verde ou vermelha no fim |
@@ -66,9 +67,9 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 Sem o Hermes (um conjunto de agentes sem ele), os papéis voam de mesa em mesa como antes.
 
-Cada um pisca no seu ritmo, respira, acena para a tela ao digitar e, depois de um build longo (2 min ou mais), estica os braços. À noite, as janelas mostram a cidade com as janelas acesas; as mesas têm caneca (com fumaça enquanto o agente trabalha) e algumas, uma plantinha.
+Cada um pisca no seu ritmo, digita batendo as mãos no teclado e, depois de um build longo (2 min ou mais), estica os braços. Enquanto alguma story espera aprovação, a Têmis fica com a mão levantada. À noite, as janelas mostram a cidade com as janelas acesas; as mesas têm caneca (com fumaça enquanto o agente trabalha) e algumas, uma plantinha.
 
-No dia a dia: **clique num agente** para ver o que ele faz, o que fez nas últimas 4 horas, a última falha e o comando útil (o painel só mostra o comando; quem roda é você). Com várias stories, use **Ver só a story** no placar.
+No dia a dia: **clique num agente** (o cartão abre no canto de cima à esquerda) para ver o que ele faz, o que fez nas últimas 4 horas, a última falha e o comando útil (o painel só mostra o comando; quem roda é você). Com várias stories, use **Ver só a story** no placar.
 
 Para ler de longe: o balão de fala traz o ícone do assunto e o tempo da etapa; o Hermes deixa um rastro tracejado do caminho que vai fazer; a sala de quem trabalha fica acesa na cor dele e a de quem está ocioso, na penumbra; e a linha do tempo embaixo do escritório mostra as 5 etapas da story em foco, com o tempo de cada uma, a etapa atual e o gargalo.
 
@@ -87,7 +88,7 @@ Os eventos chegam mais rápido que as cenas (o mock termina em segundos). Por is
 
 ## Cronômetro e gargalo
 
-Cada etapa do quadro mostra quanto durou (a etapa aberta conta ao vivo). Quando há duas ou mais etapas fechadas, a mais demorada ganha moldura laranja e o resumo diz quanto ela pesou no total, por exemplo **gargalo: build 31%**. O placar tem um chip **Gargalo** e cada linha do histórico guarda o gargalo daquela story.
+Cada etapa do quadro da esteira mostra quanto durou (a etapa aberta conta ao vivo). Quando há duas ou mais etapas fechadas, a mais demorada ganha moldura laranja e o resumo diz quanto ela pesou no total, por exemplo **gargalo: build 31%**. O placar tem um chip **Gargalo** e cada linha do histórico guarda o gargalo daquela story.
 
 ![Quadro com o tempo de cada etapa e o gargalo no build](../img/painel-gargalo.png)
 
@@ -109,16 +110,16 @@ Os outros só saem da mesa em dois casos:
 
 - O caminho é calculado (A*): sai pela porta da sala, anda pelo corredor e entra pela porta da outra, desviando de mesas, estantes, luminárias, móveis e do vidro da sala de incidente. Cada quina vira uma curva curta, sem sair do corredor livre.
 - O Hermes acelera na saída, freia na chegada e vira aos poucos. Os passos seguem a distância andada (as pernas não "patinam") e o corpo sobe e desce a cada passo. Indo para o fundo da sala, aparece de costas, com o que carrega escondido na frente dele.
-- Os personagens são arredondados: cabeça com luz e sombra, bochechas, brilho nos olhos e boca que muda com o humor (sorri no sucesso, fica preocupada no erro); tronco com ombros e volume; braços e pernas em dois segmentos com pontas redondas; sombra macia no chão. Eles respiram.
-- Nenhuma pose troca de uma vez: braços, cabeça e inclinação do corpo seguem a pose nova com suavização. Os papéis voam com aceleração e freada.
+- Os personagens são pixel art (16 × 24 pixels, ADR 0035): olhos com brilho, bochechas e boca que muda com o humor (sorri no sucesso, fica preocupada no erro, com gota de suor); de costas, aparece o cabelo (ou o elmo, o coque, a careca do Cairós). Cada pose tem poucos quadros, trocados no ritmo dela, como nos jogos de pixel art.
+- A cena é desenhada num buffer pequeno e ampliada por um número inteiro, sem suavizar; o texto (etiquetas, balões, placas) fica nítido por cima. Os papéis voam com aceleração e freada.
 
 ## Sala de incidente
 
-Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido e entrega o relato ao Hermes. Ele, o Zeus e a Mnemósine vão para a sala de incidente, e o Hermes leva o relato até a mesa de reunião. O Zeus pergunta o que houve e a Mnemósine diz que vai ver se o erro já apareceu antes. A sala acende: piso avermelhado, giroflex girando, placa **INCIDENTE · EM USO** e a tela de vidro com agente e erro; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). A sala fica em uso **até a resolução**, não só até a próxima story: um erro de ambiente (token, endereço, sistema fora) fecha quando qualquer story passa da etapa que falhou; um erro de dados, quando a própria story passa. O Argos vendo o job voltar a passar e `npm run temis -- resolver [STORY]` também fecham. O cartão diz há quanto tempo o incidente está aberto e como ele fecha; **Fechar** só esconde o cartão. Com mais de um incidente, o cartão mostra o mais recente e "+N aberto(s)". Na próxima story, quem estava na reunião volta para a mesa, e a sala continua acesa se o problema não foi resolvido ([guia da Têmis](temis.md#o-incidente-fica-aberto-até-a-resolução)). Quem abre e fecha é a Têmis, no back: o painel acende a sala no `incidente_aberto` e apaga no `incidente_resolvido`; ao abrir a página, recebe do banco os incidentes que ainda estão abertos (ADR 0028).
+Quando uma etapa falha (evento `erro`), o agente que falhou diz o motivo resumido e entrega o relato ao Hermes. Ele, o Zeus e a Mnemósine vão para a sala de incidente, e o Hermes leva o relato até a mesa de reunião. O Zeus pergunta o que houve e a Mnemósine diz que vai ver se o erro já apareceu antes. A sala acende: piso avermelhado, giroflex girando, placa **INCIDENTE · EM USO** e a tela de vidro com agente e erro; no quadro, a etapa fica vermelha e o status vira "ERRO · SALA DE INCIDENTE". Um cartão no canto de cima à direita, logo abaixo do quadro da esteira, mostra story, etapa, agente, motivo e horário (o botão **Fechar** só esconde o cartão). A sala fica em uso **até a resolução**, não só até a próxima story: um erro de ambiente (token, endereço, sistema fora) fecha quando qualquer story passa da etapa que falhou; um erro de dados, quando a própria story passa. O Argos vendo o job voltar a passar e `npm run temis -- resolver [STORY]` também fecham. O cartão diz há quanto tempo o incidente está aberto e como ele fecha; **Fechar** só esconde o cartão. Com mais de um incidente, o cartão mostra o mais recente e "+N aberto(s)". Na próxima story, quem estava na reunião volta para a mesa, e a sala continua acesa se o problema não foi resolvido ([guia da Têmis](temis.md#o-incidente-fica-aberto-até-a-resolução)). Quem abre e fecha é a Têmis, no back: o painel acende a sala no `incidente_aberto` e apaga no `incidente_resolvido`; ao abrir a página, recebe do banco os incidentes que ainda estão abertos (ADR 0028).
 
 ## Várias stories ao mesmo tempo
 
-O painel guarda um fluxo por story: o quadro mostra a que acabou de andar, e as outras em andamento aparecem como fichas no canto do cartão. O que o Hermes leva ganha uma etiqueta com a story. Veja o [guia de várias stories](varias-stories.md). O histórico registra a story como "erro na etapa N".
+O painel guarda um fluxo por story: o quadro da esteira mostra a que acabou de andar e, embaixo, as outras em andamento, uma linha cada (com cinco pontos, um por etapa). O que o Hermes leva ganha uma etiqueta com a story. Veja o [guia de várias stories](varias-stories.md). O histórico registra a story como "erro na etapa N".
 
 ![Sala de incidente depois do 401 no Jenkins](../img/sala-incidente.png)
 
@@ -162,7 +163,7 @@ agentes (npm run …) ──grava──▶ banco saida/agentes.db (tabela evento
 
 - Os agentes gravam cada passo no banco do escritório e, também, como uma linha JSON em `saida/eventos.jsonl` (os dois fora do Git). Os textos passam pela mesma máscara dos logs: **nenhum token chega ao banco nem ao arquivo**.
 - **Back** (`src/painel/servidor.js`): abre o banco **só para leitura** (sem banco, lê o `.jsonl`), entrega os arquivos de `web/` e envia as novidades ao navegador (Server-Sent Events).
-- **Front** (`src/painel/web/`): `index.html`, `estilo.css` e oito scripts por assunto (`base`, `estado`, `interface`, `planta`, `cenas`, `desenho`, `personagens`, `principal`). O front só desenha o que os eventos dizem; quem decide é o back (ADR 0027).
+- **Front** (`src/painel/web/`): `index.html`, `estilo.css` e nove scripts por assunto (`base`, `estado`, `interface`, `planta`, `cenas`, `pixel`, `desenho`, `personagens`, `principal`). O `pixel.js` só tem as ferramentas de pixel art (buffer, formas, letras, luz). O front só desenha o que os eventos dizem; quem decide é o back (ADR 0027).
 - Desligar os eventos: `$env:EVENTOS="off"` (arquivo) e `$env:BANCO="off"` (banco). Outro banco: `BANCO_ARQUIVO`. Outra porta: `PAINEL_PORTA`. Em container: `PAINEL_HOST=0.0.0.0` com a porta publicada em `127.0.0.1` ([guia do Docker](docker.md)).
 - Para começar do zero, apague `saida/agentes.db` e `saida/eventos.jsonl` com o escritório fechado.
 - **Escritório reiniciado com o painel aberto:** a página reconecta sozinha e remonta a visão a partir do histórico, sem nada em dobro.

@@ -72,67 +72,71 @@ function atualizarMovimento(t) {
   for (let i = voos.length - 1; i >= 0; i--) if (t - voos[i].t0 >= voos[i].dur) { const v = voos.splice(i, 1)[0]; v.fim(); }
 }
 
-// ---------- um quadro
+// ---------- um quadro (ADR 0035): a cena em pixel art e, por cima, o texto nítido
 function quadro(t) {
-  if (cv.width !== Math.round((cv.clientWidth || 1100) * (window.devicePixelRatio || 1))) dimensionar();
+  if (precisaDimensionar()) dimensionar();
   envelhecer();
   atualizarMovimento(t);
   if (focoPendente !== null && performance.now() - ultimaTroca >= 1500) focar(focoPendente);
   if (pisoVisivel >= totalAndares()) pisoVisivel = 0;
   const piso = pisoVisivel, T = tema(piso);
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, cv.width, cv.height);
-  g.setTransform(S, 0, 0, S, 0, 0);
-  chao(piso, t);
-  if (piso === 0) salaFundo(t);
-  // no chão: a luz de cada sala (acesa/apagada) e o rastro do mensageiro
-  for (const n of ORDEM) if (MESAS[n].piso === piso) luzDaSala(n, t);
+  // 1. arte: a camada guardada (paredes, piso, tapetes, janelas, estantes) e o que muda na parede e no chão
+  prepararCamada(piso);
+  comecarQuadroArte();
+  etiquetasDeItens.length = 0;
+  naParedeAgora(piso, t);
+  if (piso === 0) { pisoDoIncidente(t); salaFundo(t); }
+  const daqui = ORDEM.filter(n => MESAS[n].piso === piso);
+  for (const n of daqui) luzDaSala(n, t);
   const mens = MENSAGEIRO();
   if (mens && atores[mens]?.piso === piso) rastro(atores[mens], t);
-  // tudo o que fica no piso, do fundo para a frente
+  if (agenteAberto && atores[agenteAberto]?.piso === piso) destaque(atores[agenteAberto], t);
+  // 2. tudo o que fica no piso, do fundo para a frente
   const objs = [];
-  const daqui = ORDEM.filter(n => MESAS[n].piso === piso);
   for (const n of daqui) {
     const m = MESAS[n];
-    objs.push([m.cx + m.topo + 3, () => cadeiraDe(n)], [m.cx + m.topo + 24, () => mesaDe(n, t)]);
+    objs.push([m.cx + m.topo + 3, () => cadeiraDe(n)], [m.cx + m.topo + 24, () => mesaDe(n, t)], ...decoracaoDaSala(n, t));
     for (const tr of trechosDivisoria(m)) objs.push([(tr[0] + tr[2]) / 2 + (tr[1] + tr[3]) / 2 + (tr[1] === m.sala.y1 || tr[0] === m.sala.x1 ? 2 : -2), () => divisoria(tr, T)]);
   }
   luminarias(piso).forEach(l => objs.push([l.x + l.y, () => luminaria(l.x, l.y, T, t)]));
-  ESTANTES.forEach((e, k) => objs.push([(e.x0 + e.x1) / 2 + (e.y0 + e.y1) / 2, () => estante(e, k)]));
   const visiveis = Object.values(atores).filter(a => a.piso === piso && !a.oculto);
   for (const a of visiveis) objs.push([a.x + a.y + 0.5, () => desenharAtor(a, t)]);
   if (piso === 0) {
     objs.push([500 + 76, () => quiosqueJira(t)], [564 + 77, () => arquivoZephyr(t)], [608 + 187, () => rackJenkins(t)],
       [447 + 73, () => bebedouro(t)], [481 + 360, () => sofa()], [597 + 365, () => cafe(t)],
       [316 + 72, () => planta(316, 72, t)], [628 + 140, () => planta(628, 140, t, 1.1)], [24 + 380, () => planta(24, 380, t, 1.2)]);
-    objs.push(...salaMoveis());
+    objs.push(...salaMoveis(t));
   } else if (piso % 3 === 1) {
-    objs.push([458 + 130, maquinaLanches], [515 + 242, () => pingPong(t)], [482 + 362, puffs], [597 + 365, () => cafe(t)], [628 + 140, () => planta(628, 140, t)]);
+    objs.push([458 + 130, () => maquinaLanches(t)], [515 + 242, () => pingPong(t)], [482 + 362, puffs], [597 + 365, () => cafe(t)], [628 + 140, () => planta(628, 140, t)]);
   } else {
     objs.push([515 + 242, () => pingPong(t)], [481 + 360, () => sofa('#2F7A4F')], [597 + 365, () => cafe(t)], [450 + 214, () => planta(450, 214, t, 1.3)], [628 + 300, () => planta(628, 300, t, 1.3)]);
   }
   objs.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
-  for (const n of daqui) if (estado[n].situacao === 'trabalhando' && atores[n].local === `mesa:${n}`) brilhoDoMonitor(MESAS[n], AGENTES[n].cor);
-  for (const n of daqui) etiquetaSala(n, MESAS[n], piso);
-  if (piso === 0) { etiquetaArea('INFRA', 540, 96, 52); etiquetaArea('LOUNGE', 480, 372, 34); }
-  else etiquetaArea('LOUNGE', 480, 372, 34);
+  // 3. papéis voando entre as mesas (sem mensageiro) e pelo elevador
   for (const v of voos) {
-    if (v.piso !== piso) continue;
+    if (v.piso !== piso || (v.story && !daStory(v.story))) continue;
     const u = Math.min(1, (t - v.t0) / v.dur), p = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     const arco = Math.min(26, 8 + Math.hypot(v.x1 - v.x0, v.y1 - v.y0) * 0.25);
-    const [x, y] = P(v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p, 28 + Math.sin(Math.PI * p) * arco);
-    g.globalAlpha = daStory(v.story) || !v.story ? 1 : 0.22;
-    item(v.item, x, y, v.story);
-    g.globalAlpha = 1;
+    item(v.item, ...pa(v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p, 28 + Math.sin(Math.PI * p) * arco), v.story);
   }
-  vinheta();
+  // 4. a luz da noite (guardada) e as luzes do quadro (monitor de quem trabalha, forja, giroflex)
+  iluminarArte(tintasDoTema(T), luzesDoQuadro(piso, t, daqui));
+  // 5. na tela: a arte ampliada sem suavizar e, por cima, o texto nítido
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.drawImage(entregarArte(), 0, 0, ARTE.w * ARTE.escala, ARTE.h * ARTE.escala);
+  g.setTransform(S, 0, 0, S, 0, 0);
+  etiquetasDoAndar(piso);
+  for (const n of daqui) { etiquetaSala(n, MESAS[n], piso); plaquinha(n); }
+  if (piso === 0) placaDaSala();
+  for (const [story, x, y] of etiquetasDeItens) etiquetaDaStory(story, x, y);
   for (const a of visiveis.sort((a, b) => (a.x + a.y) - (b.x + b.y))) {
     // com filtro por story, o balão das outras stories fica apagado
     g.globalAlpha = !a.bolha?.story || daStory(a.bolha.story) ? 1 : 0.22;
     if (!bolha(a, t)) icone(a, t);
     g.globalAlpha = 1;
   }
-  if (agenteAberto && atores[agenteAberto]?.piso === piso) destaque(atores[agenteAberto], t);
   if (t - ultimoPainel > 250) { atualizarPainel(); atualizarAndares(); ultimoPainel = t; }
   requestAnimationFrame(quadro);
 }
@@ -143,7 +147,7 @@ function agenteNoPonto(px, py) {
   let melhor = null, dist = 24;
   for (const a of Object.values(atores)) {
     if (a.piso !== pisoVisivel || a.oculto || a.xTela == null) continue;
-    const d = Math.hypot(px - a.xTela, (py - (a.topoTela + 28)) * 0.7);
+    const d = Math.hypot(px - a.xTela, (py - (a.centroTela ?? a.topoTela + 24)) * 0.7);
     if (d < dist) { dist = d; melhor = a.nome; }
   }
   return melhor;

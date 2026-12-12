@@ -23,6 +23,7 @@ function atualizarPainel() {
   atualizarIncidente();
   atualizarLegendaTV();
   atualizarLinhaDoTempo(f);
+  atualizarEsteira(f);
 
   const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}:${historico.map(h => h.aprovadoPor ?? '').join()}|${monitor?.ts}|${todos.length > 0}|${[...pedidos.values()].map(p => p.id + p.estado).join()}|${filtroStory}`;
   if (assinatura === assinaturaListas) return;
@@ -140,6 +141,65 @@ function atualizarLinhaDoTempo(f) {
   }
   const tot = document.createElement('span'); tot.className = 'lt-total'; tot.textContent = formatarS(seg.reduce((a, b) => a + b.s, 0));
   el.append(barra, tot);
+}
+// quadro da esteira (ADR 0035): fica por cima do escritório, reto e legível; antes era desenhado na parede.
+// A story em foco com as 5 etapas, o tempo de cada uma, o status, o gargalo e o resultado; as outras em andamento, uma linha cada.
+const SITUACAO_ESTEIRA = {
+  erro: ['ERRO · SALA DE INCIDENTE', 'erro'], aguardando: ['AGUARDANDO APROVAÇÃO', 'espera'], bloqueada: ['BLOQUEADA', 'espera'],
+  cenarios: ['CENÁRIOS PRONTOS', 'ok'], casos: ['CASOS CRIADOS', 'ok'], falhas: ['COM FALHAS', 'erro'], ok: ['CONCLUÍDA', 'ok'],
+  andamento: ['EM ANDAMENTO', 'andamento'], parada: ['AGUARDANDO STORY', ''],
+};
+function situacaoNaEsteira(f) {
+  if (!f.story) return 'parada';
+  if (f.erro) return 'erro';
+  if (f.aguardando && !f.aprovado) return 'aguardando';
+  if (f.fim) return f.bloqueado ? 'bloqueada' : f.parcial === 'cenarios' || f.parcial === 'casos' ? f.parcial : f.totais?.fail ? 'falhas' : 'ok';
+  return f.etapa ? 'andamento' : 'parada';
+}
+function tempoDaEtapaNaEsteira(f, n) {
+  const tt = f.tempos?.[n];
+  if (!tt) return '—';
+  return formatarS(Math.max(0, ((tt.fim ?? (f.fim ? tt.inicio : agora())) - tt.inicio) / 1000));
+}
+function atualizarEsteira(f) {
+  const el = $('esteira');
+  const gg = gargalo(f), sit = situacaoNaEsteira(f);
+  const outras = filtroStory ? [] : Object.values(fluxos).filter(o => o !== f && (!o.fim || incidentes.some(i => i.story === o.story)));
+  // no fim vale o resultado dos casos da story (como no placar), não a contagem do build inteiro do job
+  const resumo = [f.pontos != null ? `crit. ${f.pontos}/100` : null, f.totais ? `${f.totais.pass ?? 0} ok · ${f.totais.fail ?? 0} falha` : f.build ? `${f.build.pass} ok · ${f.build.fail} falha` : null, gg ? `gargalo ${gg.nome} ${gg.pct}%` : null].filter(Boolean).join(' · ');
+  const etapas = NOMES_ETAPA.map((nome, i) => ({ nome, estado: f.story ? estadoDaEtapa(f, i) : 'falta', tempo: tempoDaEtapaNaEsteira(f, i + 1), gargalo: gg && gg.n === i + 1 }));
+  const chave = JSON.stringify([f.story, f.titulo, sit, resumo, etapas, outras.map(o => [o.story, o.etapa, o.cor, incidentes.some(i => i.story === o.story)])]);
+  if (el.dataset.chave === chave) return;
+  el.dataset.chave = chave;
+  el.replaceChildren();
+  const novo = (tag, classe, txt) => { const e = document.createElement(tag); if (classe) e.className = classe; if (txt != null) e.textContent = txt; return e; };
+  const cabeca = novo('div', 'es-cabeca');
+  cabeca.append(novo('b', null, 'Quadro da esteira'), novo('span', null, outras.length ? `${outras.length + 1} stories` : ''));
+  const bloco = novo('div', 'es-story');
+  bloco.style.setProperty('--cor', f.cor || '#5B4BB7');
+  const topo = novo('div', 'es-topo');
+  const [txtSit, classeSit] = SITUACAO_ESTEIRA[sit];
+  topo.append(novo('span', 'es-id', f.story || '—'), novo('span', 'es-nome', f.titulo || ''), novo('span', `es-sit ${classeSit}`, txtSit));
+  const lista = novo('ol');
+  for (const e of etapas) {
+    const li = novo('li', `${e.estado}${e.gargalo ? ' gargalo' : ''}`);
+    li.append(novo('b', null, e.nome), novo('span', null, e.tempo));
+    li.title = `${e.nome}${e.gargalo ? ' · gargalo' : ''}`;
+    lista.append(li);
+  }
+  bloco.append(topo, lista);
+  if (resumo) bloco.append(novo('div', 'es-resumo', resumo));
+  el.append(cabeca, bloco);
+  for (const o of outras.slice(0, 2)) {
+    const erro = incidentes.some(i => i.story === o.story);
+    const linha = novo('div', 'es-outra');
+    linha.style.setProperty('--cor', o.cor || corDaStory(o.story));
+    const pontos = novo('span', 'es-pontos');
+    for (let i = 0; i < 5; i++) pontos.append(novo('i', estadoDaEtapa(o, i)));
+    linha.append(novo('span', 'es-id', o.story), pontos, novo('span', 'es-etapa', erro ? 'incidente' : `${o.etapa || 0}/5 ${NOMES_ETAPA[(o.etapa || 1) - 1] || ''}`));
+    el.append(linha);
+  }
+  if (outras.length > 2) el.append(novo('div', 'es-mais', `+${outras.length - 2} story(s)`));
 }
 function atualizarIncidente() {
   const card = $('incidente');

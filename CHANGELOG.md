@@ -2,6 +2,20 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] - 2026-12-12
+
+Painel em pixel art e quadro da esteira fora da parede. Decisão em [ADR 0035](docs/adr/0035-painel-em-pixel-art.md).
+
+### Alterado
+- **Coworking em pixel art isométrico:** a mesma planta, as mesmas salas, rotas e cenas. A cena é desenhada pixel a pixel num buffer pequeno e ampliada por número inteiro, sem suavizar; etiquetas, balões e placas continuam nítidos, por cima.
+- **Personagens chibi (16 × 24)** com o traço de cada agente, de frente e de costas, e poses: digitar, café, celular, alongar, dormir, comemorar, andar carregando a entrega e levantar a mão (a Têmis, enquanto alguma story espera aprovação).
+- **Luz da noite** com pontilhado de pixel art: poças das luminárias, brilho do notebook de quem trabalha na cor dele, forja do Jenkins e giroflex do incidente.
+- **Cartão do incidente** no canto de cima à direita, logo abaixo do quadro da esteira.
+
+### Adicionado
+- **Quadro da esteira** por cima do escritório, no canto de cima à direita: a story em foco com as 5 etapas, o tempo de cada uma, o status, o gargalo e o resultado; as outras stories em andamento, uma linha cada. Na parede, um quadro com 5 luzes, uma por etapa.
+- **Mobília miúda:** planta e estante baixa em cada sala (também obstáculos das rotas), tapete na cor do agente, mural de post-its, estantes com livros e plaquinha com o nome na frente de cada mesa.
+
 ## [1.0.2] - 2026-12-12
 
 Esteira no Jenkins e escritório em container. Decisões em [ADR 0034](docs/adr/0034-esteira-jenkins-e-container.md).

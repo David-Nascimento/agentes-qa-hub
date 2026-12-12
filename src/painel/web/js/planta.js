@@ -96,6 +96,7 @@ function obstaculos(piso) {
     const { x0, x1, y0, y1, porta } = m.sala;                                           // divisórias, com a porta na frente
     r.push(retangulo(x0, y0 - 1, x1, y0 + 1), retangulo(x0 - 1, y0, x0 + 1, y1), retangulo(x1 - 1, y0, x1 + 1, y1),
       retangulo(x0, y1 - 1, porta[0], y1 + 1), retangulo(porta[1], y1 - 1, x1, y1 + 1));
+    r.push(retangulo(x0 + 2, y0 + 2, x0 + 12, y0 + 12), retangulo(x1 - 16, y0 + 2, x1 - 3, y0 + 9));             // mobília miúda: planta e estante baixa (ADR 0035)
   }
   for (const e of ESTANTES) r.push(retangulo(e.x0, e.y0, e.x1, e.y1));
   for (const l of luminarias(piso)) r.push(retangulo(l.x - 4, l.y - 4, l.x + 4, l.y + 4));
