@@ -559,6 +559,19 @@ export function linhaDoResultado(story, r, erro = null) {
   return `${r.totais.fail ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha${r.parcial === 'executar' ? ' (sem gravar no ciclo)' : ''}`;
 }
 
+// Puro: como a story terminou, numa palavra que uma esteira (Jenkins, GitHub Actions) entende sem ler o log.
+// ok · falhas (teste reprovado: a esteira funcionou e achou defeito) · aguardando_aprovacao · bloqueada ·
+// parcial (parou na tarefa pedida) · erro (a esteira não conseguiu terminar)
+export function situacaoDoFluxo(story, r, erro = null) {
+  const base = { story, ts: new Date().toISOString(), linha: linhaDoResultado(story, r, erro) };
+  if (erro) return { ...base, situacao: 'erro', etapa: erro.etapa || null, msg: String(erro.message || erro).slice(0, 300) };
+  const totais = r.totais || { pass: 0, fail: 0, skip: 0, blocked: 0 };
+  if (r.aguardandoAprovacao) return { ...base, situacao: 'aguardando_aprovacao', totais };
+  if (r.bloqueado) return { ...base, situacao: 'bloqueada', totais };
+  if (r.parcial === 'cenarios' || r.parcial === 'casos') return { ...base, situacao: 'parcial', tarefa: r.parcial, totais };
+  return { ...base, situacao: totais.fail > 0 ? 'falhas' : 'ok', totais, ...(r.parcial ? { tarefa: r.parcial } : {}) };
+}
+
 // resumo do lote, uma linha por story
 export function resumoVarias(itens) {
   const linhas = itens.map(({ story, r, erro }) => linhaDoResultado(story, r, erro));

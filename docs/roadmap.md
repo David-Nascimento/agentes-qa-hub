@@ -17,7 +17,8 @@ A 1.0 roda de ponta a ponta no mock e já foi validada com um Jenkins real (job 
 | 5 | Primeiro bug real | `MNEMOSINE_BUGS=propor` primeiro; `abrir` depois de conferir os rascunhos | 🧪 |
 | 6 | Avisos no canal do time | `npm run eco -- testar teams` | 🧪 |
 | 7 | Quadro do time | `QUADRO_VIGIAR=true` com `QUADRO_PRIMEIRA=registrar` na primeira volta | 🧪 |
-| 8 | Escritório de pé com o Jenkins real | `npm run escritorio -- --quadro` num servidor ou numa máquina que fica ligada | 🧪 |
+| 8 | Escritório de pé com o Jenkins real | `docker compose up -d` num servidor ([guia do Docker](guias/docker.md)) ou `npm run escritorio -- --quadro` numa máquina que fica ligada | 🧪 |
+| 8b | Esteira no Jenkins da empresa | Job Pipeline com o `Jenkinsfile`, credenciais e `APROVADORES` ([guia](guias/esteira-jenkins.md)) | 🧪 |
 | 9 | Argos com os sistemas reais | `npm run argos -- uma`, depois em laço | 🧪 |
 | 10 | Conta de serviço | Pedir `svc-agentes-qa` para não usar o token pessoal no dia a dia | 📋 |
 

@@ -37,3 +37,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0031](0031-eco-avisos.md) | Eco: avisos fora do terminal (Teams, webhook, e-mail) | Aceito |
 | [0032](0032-cairos-quadro-do-jira.md) | Cairós: as colunas de teste do Jira (pt e en) alimentam a fila do escritório | Aceito |
 | [0033](0033-estabilidade-para-uso-continuo.md) | Estabilidade para uso contínuo: sem caso nem build duplicado, laços que não morrem, limites de crescimento e gravação segura | Aceito |
+| [0034](0034-esteira-jenkins-e-container.md) | Esteira no Jenkins (situação por story, UNSTABLE, aprovação da Têmis no Jenkins) e escritório em container (`PAINEL_HOST`, volume, compose) | Aceito |

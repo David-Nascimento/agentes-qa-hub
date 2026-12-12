@@ -90,7 +90,21 @@ export function arquivoDaWeb(caminho) {
   return alvo.startsWith(WEB.endsWith(sep) ? WEB : WEB + sep) && existsSync(alvo) ? alvo : null;
 }
 
-export function criarPainel({ arquivo = 'saida/eventos.jsonl', banco = '', porta = 4848, intervaloMs = 400 } = {}) {
+// Onde o painel escuta. Padrão: só esta máquina (127.0.0.1). Dentro de um container, 0.0.0.0 deixa o Docker
+// publicar a porta, e quem decide quem chega é o -p 127.0.0.1:4848:4848 (ADR 0034). A checagem do Host continua:
+// o navegador só é atendido como "localhost". Qualquer outro valor é recusado, para o painel nunca ir à rede por engano.
+export const HOSTS_DO_PAINEL = ['127.0.0.1', 'localhost', '::1', '0.0.0.0', '::'];
+export function hostDoPainel(valor) {
+  const h = String(valor ?? '').trim();
+  if (!h) return '127.0.0.1';
+  if (HOSTS_DO_PAINEL.includes(h)) return h;
+  throw Object.assign(new Error(`PAINEL_HOST=${h} não é aceito`), {
+    categoria: 'configuracao', acao: 'Deixe PAINEL_HOST vazio (só esta máquina) ou use 0.0.0.0 dentro de um container, publicando com -p 127.0.0.1:4848:4848.',
+  });
+}
+
+export function criarPainel({ arquivo = 'saida/eventos.jsonl', banco = '', porta = 4848, host = '127.0.0.1', intervaloMs = 400 } = {}) {
+  host = hostDoPainel(host);
   const clientes = new Set();
   const fonte = criarFonte({ banco, arquivo });
   let historico = fonte.inicio();
@@ -157,7 +171,7 @@ export function criarPainel({ arquivo = 'saida/eventos.jsonl', banco = '', porta
       servidor.once('error', e => falhou(Object.assign(new Error(e.code === 'EADDRINUSE' ? `a porta ${porta} já está em uso` : `não consegui abrir a porta ${porta} (${e.code || e.message})`), {
         code: e.code, categoria: 'configuracao', acao: `Feche o outro painel ou programa nessa porta, ou escolha outra com PAINEL_PORTA no .env (ex.: PAINEL_PORTA=${porta + 1}).`,
       })));
-      servidor.listen(porta, '127.0.0.1', () => ok(servidor.address().port));
+      servidor.listen(porta, host, () => ok(servidor.address().port));
     }),
     parar: () => {
       if (relogio) clearInterval(relogio);
@@ -172,9 +186,16 @@ export function criarPainel({ arquivo = 'saida/eventos.jsonl', banco = '', porta
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const porta = +(process.env.PAINEL_PORTA || 4848);
+  const host = process.env.PAINEL_HOST;
   const arquivo = process.env.EVENTOS_ARQUIVO || 'saida/eventos.jsonl';
   const banco = process.env.BANCO_ARQUIVO ?? 'saida/agentes.db';
-  const p = criarPainel({ arquivo, banco, porta });
+  let p;
+  try {
+    p = criarPainel({ arquivo, banco, porta, host });
+  } catch (e) {
+    console.error(`✗ Painel: ${e.message}\n  → ${e.acao}`);
+    process.exit(1);
+  }
   p.iniciar().then(n => {
     console.log(`Painel dos agentes em http://localhost:${n}  (somente leitura)`);
     console.log(`Lendo ${p.fonte === 'banco' ? `o banco ${banco}` : arquivo}. Demonstração: http://localhost:${n}/?demo=1`);

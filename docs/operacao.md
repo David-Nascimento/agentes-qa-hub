@@ -79,6 +79,7 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `<STORY>.feature` | Cenários com as chaves dos casos, tags de tipo e avisos de revisão |
 | `resumo.md` | Tabela de resultados para colar no Jira ou no PR |
 | `relatorio.json` | Mesmo resultado em JSON, para outras ferramentas |
+| `situacao.json` | Como o `zeus` terminou: `ok`, `parcial`, `falhas`, `aguardando_aprovacao`, `bloqueada` ou `erro`, com totais e uma linha pronta. A esteira do Jenkins decide o build por ele ([guia](guias/esteira-jenkins.md)) |
 | `saida/eventos.jsonl` | Todos os passos de todos os agentes, para o painel (sem segredos) |
 | `revisao-temis.md` / `.json` | Revisão da Têmis: o que bloqueia, avisos e impressão digital dos cenários |
 | `aprovacao-temis.json` | Quem aprovou, quando e a impressão digital aprovada |

@@ -55,6 +55,8 @@ Somente leitura: só `GET`, só `127.0.0.1`, verificação do `Host` e CSP sem s
 ## Docker
 
 - A imagem roda com usuário sem privilégios (`node`), sem o `.env` e sem a pasta `saida/` (veja `.dockerignore`).
+- No container o painel escuta em `0.0.0.0` só para o Docker publicar a porta; o compose publica em `127.0.0.1`, e a checagem do Host e o somente leitura continuam. `PAINEL_HOST` aceita só endereços locais ou `0.0.0.0`.
+- Na esteira, cada credencial só é pedida quando o parâmetro usa aquele sistema, e só dentro da etapa do fluxo. A aprovação da Têmis exige o clique de uma pessoa (limitável em `APROVADORES`); sem clique, o build é abortado.
 
 ## Como reportar uma vulnerabilidade
 

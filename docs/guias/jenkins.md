@@ -1,5 +1,7 @@
 # Guia do Jenkins
 
+Este guia liga os agentes ao Jenkins que **roda a sua suíte**. Para rodar os próprios agentes numa pipeline, veja o [guia da esteira no Jenkins](esteira-jenkins.md).
+
 ## Conectar
 
 1. Gere um **API token**. O lugar muda conforme a versão: `<jenkins>/me/security` (versões novas) ou `<jenkins>/me/configure` (versões antigas), seção **API Token**. Sem essa seção, dá para usar a **senha** em `JENKINS_TOKEN`: o Hefesto obtém o crumb (CSRF) sozinho. O token é melhor porque pode ser revogado sem trocar a senha.

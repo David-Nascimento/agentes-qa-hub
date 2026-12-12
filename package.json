@@ -1,6 +1,6 @@
 {
   "name": "agentes-qa-hub",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Esteira de QA com 12 agentes de IA: do quadro do Jira (Cairós) à fila do escritório (Héstia), cenários (Atena), casos e resultados no Zephyr (Hermes), execução (Hefesto), camadas (Íris), triagem e bugs (Mnemósine), supervisão (Têmis), monitoramento (Argos), agentes de fora (Jano), avisos (Eco), orquestrados pelo Zeus.",
   "type": "module",
   "private": true,

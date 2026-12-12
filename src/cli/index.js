@@ -21,7 +21,7 @@ import { criarIA } from '../integracoes/ia.js';
 import { logger } from '../core/log.js';
 import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
-import { executarFluxo, executarVarias, linhaDoResultado, resumoVarias } from '../agentes/zeus.js';
+import { executarFluxo, executarVarias, linhaDoResultado, resumoVarias, situacaoDoFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
 import { aprovar, conexoesTexto, criarVigiaDeIncidentes, diagnosticarConexoes, relatorioDoDia, resolverIncidente } from '../agentes/temis.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
@@ -112,6 +112,16 @@ function separar(args) {
     } else resto.push(args[i]);
   }
   return { params, resto, feature, junit, camadas, flags };
+}
+
+// saida/<STORY>/situacao.json: como a story terminou, para a esteira (Jenkinsfile) decidir sem ler o log.
+// Gravar é acessório: uma falha aqui nunca troca o resultado do fluxo.
+async function gravarSituacao(story, r, erro = null) {
+  try {
+    const pasta = join('saida', story);
+    await mkdir(pasta, { recursive: true });
+    await writeFile(join(pasta, 'situacao.json'), JSON.stringify(situacaoDoFluxo(story, r, erro), null, 2));
+  } catch { /* sem pasta de saída: a esteira usa o código de saída */ }
 }
 
 async function main() {
@@ -210,11 +220,19 @@ async function main() {
         // várias stories (ADR 0024): até ZEUS_PARALELO ao mesmo tempo; uma que falha não para as outras
         if (feature) throw erroCom('--feature vale para uma story só', 'configuracao', 'Rode a story da .feature sozinha: npm run zeus -- PROJ-101 --feature caminho.feature');
         const itens = await executarVarias(cfg, resto, { params, camadas, ate: tarefas.ate, agentes: tarefas.agentes });
+        for (const i of itens) await gravarSituacao(i.story, i.r, i.erro);
         console.log('\n' + resumoVarias(itens));
         if (itens.some(i => i.erro || i.r.bloqueado || i.r.totais.fail > 0)) process.exitCode = 1;
         break;
       }
-      const r = await executarFluxo(cfg, resto[0], { params, feature, camadas, ate: tarefas.ate, agentes: tarefas.agentes });
+      let r;
+      try {
+        r = await executarFluxo(cfg, resto[0], { params, feature, camadas, ate: tarefas.ate, agentes: tarefas.agentes });
+      } catch (e) {
+        await gravarSituacao(resto[0], null, e);
+        throw e;
+      }
+      await gravarSituacao(resto[0], r);
       if (r.parcial) console.log(`\n${linhaDoResultado(resto[0], r)}`);
       if (r.aguardandoAprovacao) console.log(`\nTêmis: confira saida/${resto[0]}/revisao-temis.md e aprove com: npm run temis -- aprovar ${resto[0]}`);
       else if (r.revisao && !r.revisao.aprovado) console.log(`\nTêmis: gravação bloqueada. Motivos em saida/${resto[0]}/revisao-temis.md`);
@@ -225,14 +243,15 @@ async function main() {
       // um comando deixa tudo de pé (ADR 0026): Héstia (fila), painel e, se configurado, o Argos
       const hestia = criarHestia(cfg, { banco });
       hestia.iniciar();
-      let painel = flags.semPainel ? null : criarPainel({ banco: cfg.banco.arquivo, arquivo: cfg.eventos.arquivo, porta: Number(process.env.PAINEL_PORTA || 4848) });
-      if (painel) {
+      let painel = null;
+      if (!flags.semPainel) {
         try {
+          painel = criarPainel({ banco: cfg.banco.arquivo, arquivo: cfg.eventos.arquivo, porta: Number(process.env.PAINEL_PORTA || 4848), host: process.env.PAINEL_HOST });
           console.log(`Héstia: painel em http://localhost:${await painel.iniciar()}`);
         } catch (e) {
           // o painel é acessório: sem ele, o escritório segue trabalhando
           console.error(`Héstia: sem painel (${e.message}); o escritório segue. ${e.acao || ''}`);
-          await painel.parar().catch(() => {});
+          await painel?.parar().catch(() => {});
           painel = null;
         }
       }
@@ -463,7 +482,9 @@ async function main() {
         const c = { ...cfg, temis: { ...cfg.temis, tentativas: 1, silenciosa: true, semEventos: true } };
         let ia = null;
         try { ia = criarIA(c); } catch (erro) { ia = { erro }; }
-        const linhas = await diagnosticarConexoes(c, { jira: criarClienteJira(c), jenkins: criarClienteJenkins(c), github: cfg.github?.token ? criarClienteGitHub(c) : null, ia });
+        // o Jenkins só entra no teste quando é ele que roda os testes (EXECUTOR=github ou junit não precisam dele)
+        const usaJenkins = cfg.executor?.tipo === 'jenkins' || (cfg.camadas || []).length > 0;
+        const linhas = await diagnosticarConexoes(c, { jira: criarClienteJira(c), jenkins: usaJenkins ? criarClienteJenkins(c) : null, github: cfg.github?.token ? criarClienteGitHub(c) : null, ia });
         console.log(conexoesTexto(linhas, cfg.ambiente));
         if (linhas.some(l => !l.ok)) process.exitCode = 1;
       } else console.log(AJUDA);

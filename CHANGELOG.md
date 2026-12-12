@@ -2,6 +2,22 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.0.2] - 2026-12-12
+
+Esteira no Jenkins e escritório em container. Decisões em [ADR 0034](docs/adr/0034-esteira-jenkins-e-container.md).
+
+### Adicionado
+- **Jenkinsfile novo:** várias stories por build (`STORIES`), `TAREFAS`, executor (`jenkins`, `github`, `junit`), os 12 provedores de IA com `IA_MODELO` e `IA_URL`, `JIRA_AUTH`/`JIRA_USER`, `MNEMOSINE_BUGS` e aviso no Teams. Testa as conexões antes de qualquer escrita e pede cada credencial só quando o parâmetro usa aquele sistema. [Guia da esteira](docs/guias/esteira-jenkins.md).
+- **Aprovação da Têmis no Jenkins:** a esteira arquiva a revisão e para no botão "Aprovar e gravar"; quem clica fica registrado (`TEMIS_APROVADO_POR`) e o Zeus segue só com as stories aprovadas. `APROVADORES` limita quem pode aprovar; sem clique no prazo, o build é abortado.
+- **`saida/<STORY>/situacao.json`:** como cada story terminou (`ok`, `parcial`, `falhas`, `aguardando_aprovacao`, `bloqueada`, `erro`), lido por `scripts/situacao-esteira.mjs`. Teste reprovado deixa o build UNSTABLE; esteira quebrada, FAILURE.
+- **`docker-compose.yml`:** escritório de pé (`docker compose up -d`), painel só em `127.0.0.1:4848`, memória em volume, `init`, reinício automático e perfil `demo` com o mock. [Guia do Docker](docs/guias/docker.md).
+- **`PAINEL_HOST`:** o painel pode escutar em `0.0.0.0` dentro do container; só valores locais ou `0.0.0.0` são aceitos e a checagem do Host continua.
+
+### Alterado
+- **Imagem:** `saida/` como volume, `HEALTHCHECK` no painel, sem o aviso experimental do `node:sqlite`, `registro/` e o script da esteira dentro.
+- **CI:** além do build, sobe a demonstração do compose, confere o painel (200, 403, 405) e roda uma story de ponta a ponta contra o mock.
+- **`temis conexoes`:** só testa o Jenkins quando ele é o executor.
+
 ## [1.0.1] - 2026-12-12
 
 Higienização para uso contínuo: revisão do código e uma bateria de testes de comportamento (story repetida, queda no meio, Jenkins e Jira fora, três stories em paralelo, servidor reiniciado com o painel aberto, porta ocupada). Decisões em [ADR 0033](docs/adr/0033-estabilidade-para-uso-continuo.md).

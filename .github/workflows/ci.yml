@@ -50,3 +50,28 @@ jobs:
           docker run --rm agentes-qa-hub:ci --help
           test "$(docker run --rm --entrypoint whoami agentes-qa-hub:ci)" = "node"
           docker run --rm --entrypoint sh agentes-qa-hub:ci -c 'test ! -f /app/.env'
+      - name: Escritório de demonstração (compose + mock)
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          docker compose --profile demo up -d --build demo mock
+          for i in $(seq 1 30); do
+            test "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q demo)")" = healthy && break
+            sleep 3
+          done
+          docker compose ps
+          test "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q demo)")" = healthy
+          # painel: responde como localhost e recusa outro Host (DNS rebinding), só leitura
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4849/)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: exemplo.com' http://127.0.0.1:4849/)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:4849/)" = 405
+          # uma story de ponta a ponta contra o mock, e a esteira lendo a situação
+          docker compose exec -T demo node src/cli/index.js zeus PROJ-101 || true
+          docker compose exec -T demo node scripts/situacao-esteira.mjs PROJ-101 | tee situacao.txt
+          ! grep -q '^PIOR=erro' situacao.txt
+      - name: Logs do escritório
+        if: failure()
+        run: docker compose --profile demo logs
+      - name: Fecha
+        if: always()
+        run: docker compose --profile demo down -v

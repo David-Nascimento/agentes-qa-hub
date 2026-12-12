@@ -114,6 +114,7 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
+| `TEMIS_APROVADO_POR` | usuário do sistema | Nome gravado em `aprovacao-temis.json`. A esteira do Jenkins preenche com quem clicou em aprovar |
 | `TEMIS_APROVACAO` | `humana` fora da máquina local, `auto` no mock | `humana`: o Zeus só cria casos no Zephyr depois de `npm run temis -- aprovar <STORY>` |
 | `TEMIS_RIGOR` | `bloquear` fora da máquina local, `avisar` no mock | `bloquear`: critérios abaixo da nota mínima e cenários fora do formato impedem a gravação |
 | `TEMIS_NOTA_MINIMA` | `40` | Nota mínima dos critérios de aceite (0 a 100) |
@@ -146,7 +147,8 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 | --- | --- | --- |
 | `EVENTOS` | ligado | `off` (no terminal) para os agentes não gravarem eventos |
 | `EVENTOS_ARQUIVO` | `saida/eventos.jsonl` | Arquivo de eventos lido pelo painel sem banco. Gira ao passar de 20 MB (`eventos.1.jsonl`) |
-| `PAINEL_PORTA` | `4848` | Porta do painel (sempre em `127.0.0.1`). Ocupada: o escritório segue sem painel e avisa |
+| `PAINEL_PORTA` | `4848` | Porta do painel. Ocupada: o escritório segue sem painel e avisa |
+| `PAINEL_HOST` | `127.0.0.1` | Onde o painel escuta. Só `0.0.0.0` dentro de container (a imagem já usa), com a porta publicada em `127.0.0.1`. Outros valores são recusados ([guia do Docker](guias/docker.md)) |
 
 ## Rede corporativa (no terminal, não no `.env`)
 

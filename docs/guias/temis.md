@@ -46,6 +46,8 @@ Têmis: confira saida/PROJ-101/revisao-temis.md e aprove com: npm run temis -- a
 [Zeus] Pronto: 3 ok, 1 falha, 0 sem resultado → saida/PROJ-101
 ```
 
+Na esteira do Jenkins, a aprovação é o botão "Aprovar e gravar" do próprio build, e o nome de quem clicou vai para o `aprovacao-temis.json` (`TEMIS_APROVADO_POR`; [guia da esteira](esteira-jenkins.md)).
+
 A aprovação guarda a impressão digital dos cenários novos: mudou um passo, precisa aprovar de novo. Story com bloqueio não pode ser aprovada. Com `DRY_RUN=true` não há aprovação, porque nada é gravado.
 
 ![No painel: aguardando aprovação e depois aprovada por david](../img/temis-aprovacao.png)

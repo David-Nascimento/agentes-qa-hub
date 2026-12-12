@@ -409,7 +409,10 @@ export function criarVigiaDeIncidentes(cfg, loja = incidentesEmMemoria()) {
   };
 }
 
+// quem aprova: TEMIS_APROVADO_POR vem da esteira (o Jenkinsfile passa quem clicou em "Aprovar");
+// sem ela, o usuário do sistema que rodou o comando
 function quemSou() {
+  if (process.env.TEMIS_APROVADO_POR?.trim()) return process.env.TEMIS_APROVADO_POR.trim().slice(0, 80);
   try {
     return userInfo().username || 'qa';
   } catch {

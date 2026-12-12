@@ -1,0 +1,55 @@
+# Escritório dos agentes em container (guia: docs/guias/docker.md · ADR 0034).
+#   docker compose up -d                          escritório de pé com o seu .env; painel em http://localhost:4848
+#   docker compose run --rm escritorio pedir PROJ-101    pede uma story à fila (mesmo banco, mesmo volume)
+#   docker compose --profile demo up demo mock    demonstração com o mock, sem tocar em nada real; painel em http://localhost:4849
+#   docker compose logs -f escritorio             acompanha
+#   docker compose down                           fecha (a Héstia termina o que pegou e solta a trava)
+services:
+  escritorio:
+    build: .
+    image: agentes-qa-hub:local
+    command: ["escritorio"]
+    env_file: .env                 # nunca copie o .env para dentro da imagem
+    init: true                     # Ctrl+C e docker stop chegam ao Node; processos filhos não viram zumbis
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:4848:4848"      # só esta máquina: o painel não é para a rede
+    volumes:
+      - saida:/app/saida
+      # .feature revisados e agentes de fora (Jano): descomente se usar
+      # - ./features:/app/features:ro
+      # - ./registro:/app/registro:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Jenkins/Jira na própria máquina: use http://host.docker.internal:8080
+
+  # ---- demonstração: o escritório falando com o mock, na mesma rede (localhost:8089 de dentro do container)
+  demo:
+    profiles: ["demo"]
+    build: .
+    image: agentes-qa-hub:local
+    command: ["escritorio", "--sem-argos"]
+    init: true
+    environment:
+      JIRA_TOKEN: token-do-mock
+      JENKINS_USER: admin
+      JENKINS_TOKEN: token-do-mock
+      ZEPHYR_CYCLE: PROJ-C1
+    ports:
+      - "127.0.0.1:4849:4848"
+    volumes:
+      - saida-demo:/app/saida
+
+  mock:
+    profiles: ["demo"]
+    build: .
+    image: agentes-qa-hub:local
+    entrypoint: ["node", "mock/servidor.js"]
+    network_mode: "service:demo"   # o mock escuta em 127.0.0.1:8089 do demo
+    depends_on: [demo]
+    healthcheck:
+      disable: true
+
+volumes:
+  saida:
+  saida-demo:

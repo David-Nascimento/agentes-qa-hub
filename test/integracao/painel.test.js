@@ -304,6 +304,19 @@ test('porta ocupada: o painel recusa com o que fazer, sem derrubar o processo', 
   await um.parar();
 });
 
+test('container (ADR 0034): com PAINEL_HOST=0.0.0.0 o painel escuta fora do loopback e segue só para localhost', async () => {
+  const painel = criarPainel({ arquivo: '/nao/existe.jsonl', porta: 0, host: '0.0.0.0' });
+  const porta = await painel.iniciar();
+  try {
+    assert.equal(painel.servidor.address().address, '0.0.0.0');
+    assert.equal((await http(porta)).status, 200);
+    assert.equal((await http(porta, { host: 'site-malicioso.com' })).status, 403);
+    assert.equal((await http(porta, { metodo: 'POST' })).status, 405);
+  } finally {
+    await painel.parar();
+  }
+});
+
 test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, luz e obstáculos', async () => {
   const { tudo: html } = await lerPainel();
   // cada agente tem uma sala com divisórias e porta na frente; as divisórias são obstáculos do A*
