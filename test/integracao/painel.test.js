@@ -241,6 +241,18 @@ test('caminhos: nenhuma rota atravessa mesa, divisória, móvel ou o vidro, com 
   }
 });
 
+test('leitura do que acontece: balão com ícone e tempo da etapa, sala acesa ou apagada, rastro do mensageiro e linha do tempo', async () => {
+  const { html, script } = await lerPainel();
+  for (const a of ['story', 'cenario', 'caso', 'build', 'bug', 'alerta', 'revisao', 'fim', 'pedido', 'aviso', 'monitor']) assert.match(script, new RegExp(`\\b${a}: new Path2D`), `ícone ${a}`);
+  assert.match(script, /function tempoDaEtapa\(story\)/);
+  assert.match(script, /function luzDaSala\(nome, t\)/);
+  assert.match(script, /function rastro\(a, t\)/);
+  assert.match(html, /<div id="linha-tempo"/);
+  assert.match(script, /function atualizarLinhaDoTempo\(f\)/);
+  // continua só mostrando: nada disso escreve ou fala com fora
+  assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|WebSocket/);
+});
+
 test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, luz e obstáculos', async () => {
   const { tudo: html } = await lerPainel();
   // cada agente tem uma sala com divisórias e porta na frente; as divisórias são obstáculos do A*

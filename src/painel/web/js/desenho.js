@@ -488,6 +488,31 @@ function vinheta() {
   gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
   g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
 }
+// mesa acesa ou apagada (ADR 0021): quem trabalha tem a sala com luz na cor dele; quem está ocioso, a sala na penumbra
+function luzDaSala(nome, t) {
+  const m = MESAS[nome], s = estado[nome], a = atores[nome];
+  const naMesa = a.local === `mesa:${nome}` && !a.caminho.length;
+  const { x0, x1, y0, y1 } = m.sala;
+  if (s.situacao === 'trabalhando' && naMesa) {
+    const pulso = 0.12 + 0.04 * Math.sin(t / 420);
+    poli(retPiso(x0 + 2, y0 + 2, x1 - 2, y1 - 2), AGENTES[nome].cor + Math.round(pulso * 255).toString(16).padStart(2, '0'));
+  } else if (s.situacao === 'ocioso' || dormindo(nome) || !naMesa) {
+    poli(retPiso(x0 + 2, y0 + 2, x1 - 2, y1 - 2), 'rgba(4,3,10,.28)');
+  }
+}
+// rastro do mensageiro: o caminho que ele ainda vai fazer, tracejado no chão
+function rastro(a, t) {
+  if (!a.caminho.length || a.oculto) return;
+  const cor = AGENTES[a.nome]?.cor || '#FFFFFF';
+  g.save();
+  g.setLineDash([4, 4]); g.lineDashOffset = -t / 60; g.lineCap = 'round';
+  g.strokeStyle = cor; g.globalAlpha = 0.65; g.lineWidth = 1.8;
+  g.beginPath(); g.moveTo(...P(a.x, a.y, 0.5)); for (const p of a.caminho) g.lineTo(...P(p.x, p.y, 0.5)); g.stroke();
+  g.setLineDash([]); g.globalAlpha = 0.9;
+  const fim = a.caminho[a.caminho.length - 1], [fx, fy] = P(fim.x, fim.y, 0.5);
+  g.beginPath(); g.ellipse(fx, fy, 6 + Math.sin(t / 200), 3 + Math.sin(t / 200) / 2, 0, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
 function brilhoDoMonitor(m, cor) { // quem trabalha ilumina a própria mesa
   const [x, y] = P(m.cx, m.topo + 18, 18);
   g.save(); g.globalCompositeOperation = 'lighter';

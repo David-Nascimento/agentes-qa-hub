@@ -20,6 +20,7 @@ function atualizarPainel() {
   texto($('p-gargalo'), gg ? `${gg.nome} ${gg.pct}%` : '—');
   atualizarIncidente();
   atualizarLegendaTV();
+  atualizarLinhaDoTempo(f);
 
   const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}:${historico.map(h => h.aprovadoPor ?? '').join()}|${monitor?.ts}|${todos.length > 0}|${[...pedidos.values()].map(p => p.id + p.estado).join()}`;
   if (assinatura === assinaturaListas) return;
@@ -103,6 +104,39 @@ function atualizarPainel() {
 
 const ORDEM_PEDIDO = { rodando: 0, aguardando: 1, erro: 2, feito: 3, cancelado: 4 };
 const aberto = ts => { const m = Math.max(0, Math.round((agora() - ts) / 60000)); return m < 1 ? 'agora há pouco' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`; };
+// linha do tempo (embaixo do escritório): as 5 etapas da story em foco, com o tempo de cada uma,
+// a etapa em curso contando e o gargalo marcado
+function atualizarLinhaDoTempo(f) {
+  const el = $('linha-tempo');
+  if (!f.story) { if (el.dataset.chave !== '') { el.dataset.chave = ''; el.innerHTML = '<span class="lt-vazio">Linha do tempo: esperando uma story</span>'; } return; }
+  const gg = gargalo(f);
+  const seg = NOMES_ETAPA.map((nome, i) => {
+    const n = i + 1, tt = f.tempos?.[n];
+    const s = tt ? Math.max(0, ((tt.fim ?? (f.fim ? tt.inicio : agora())) - tt.inicio) / 1000) : 0;
+    const estadoSeg = f.erro && f.etapa === n ? 'erro' : tt && tt.fim != null ? 'feita' : tt && !f.fim ? 'agora' : 'falta';
+    return { n, nome, s, estadoSeg, gargalo: gg && gg.n === n };
+  });
+  const total = seg.reduce((a, b) => a + b.s, 0) || 1;
+  const chave = `${f.story}|${seg.map(x => `${x.estadoSeg}${x.s.toFixed(1)}${x.gargalo ? 'g' : ''}`).join(',')}`;
+  if (el.dataset.chave === chave) return;
+  el.dataset.chave = chave;
+  el.replaceChildren();
+  const rot = document.createElement('span'); rot.className = 'lt-story'; rot.textContent = f.story; rot.style.borderColor = f.cor || '#5B4BB7';
+  el.append(rot);
+  const barra = document.createElement('div'); barra.className = 'lt-barra';
+  for (const x of seg) {
+    const d = document.createElement('div');
+    d.className = `lt-seg ${x.estadoSeg}${x.gargalo ? ' gargalo' : ''}`;
+    d.style.flexGrow = x.s > 0 ? String(Math.max(0.12, x.s / total)) : '0.12';
+    const nome = document.createElement('b'); nome.textContent = x.nome;
+    const tempo = document.createElement('span'); tempo.textContent = x.s > 0 ? formatarS(x.s) : x.estadoSeg === 'falta' ? '—' : '…';
+    d.append(nome, tempo);
+    d.title = `${x.n}/5 ${x.nome}${x.gargalo ? ' · gargalo' : ''}`;
+    barra.append(d);
+  }
+  const tot = document.createElement('span'); tot.className = 'lt-total'; tot.textContent = formatarS(seg.reduce((a, b) => a + b.s, 0));
+  el.append(barra, tot);
+}
 function atualizarIncidente() {
   const card = $('incidente');
   const visivel = incidentes.filter(i => !i.oculto).at(-1);

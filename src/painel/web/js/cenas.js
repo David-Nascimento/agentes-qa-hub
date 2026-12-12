@@ -116,7 +116,7 @@ function falar(nome, frase, tipo = 'fala', ms = 1600) {
   if (!a) return Promise.resolve();
   if (estado[nome]) estado[nome].ultimo = Math.max(estado[nome].ultimo, agora()); // quem fala (ou é chamado) acorda
   focar(a.piso);
-  a.bolha = { texto: curto(frase, 40), tipo, ate: performance.now() + ms / vel };
+  a.bolha = { texto: curto(frase, 40), tipo, ate: performance.now() + ms / vel, assunto: assuntoDaCena, story: storyDaCena };
   return pular ? Promise.resolve() : dormir(ms / vel);
 }
 
@@ -452,6 +452,16 @@ const fila = [];
 let processando = false;
 let ambienteAtivo = false;
 let storyDaCena = null; // etiqueta do que o mensageiro leva quando há várias stories
+// assunto da cena: vira o ícone do balão de fala (story, cenário, caso, build, bug…)
+let assuntoDaCena = null;
+const ASSUNTO = { story: 'story', avaliacao: 'story', cenarios: 'cenario', casos: 'caso', plano: 'caso', build: 'build', triagem: 'bug', bug: 'bug',
+  erro: 'alerta', escalada: 'alerta', incidente_aberto: 'alerta', alerta: 'alerta', revisao: 'revisao', aguardando_aprovacao: 'revisao', aprovacao: 'revisao',
+  fluxo_fim: 'fim', pedido: 'pedido', quadro: 'pedido', aviso: 'aviso', monitor: 'monitor', fluxo_inicio: 'story' };
+function assuntoDe(e) {
+  if (e.tipo === 'etapa') return ['story', 'cenario', 'caso', 'build', 'caso'][(e.etapa || 1) - 1];
+  if (e.tipo === 'log' && /Caso .* criado|→ (Pass|Fail)/.test(e.msg || '')) return 'caso';
+  return ASSUNTO[e.tipo] || null;
+}
 async function cenaResolvida(r, lista) {
   for (const i of lista.slice(0, 3)) await r.falar('Zeus', `Incidente ${i.story ? `da ${i.story} ` : ''}resolvido ✓`, 'ok', 1600);
   if (lista[0]) await r.falar('Têmis', curto(lista[0].via, 40), 'fala', 1300);
@@ -464,6 +474,7 @@ async function cenaResolvida(r, lista) {
 async function rodarCena(e) {
   const r = roteiro();
   storyDaCena = e.story || null;
+  assuntoDaCena = assuntoDe(e);
   if (e._resolveu?.length) await cenaResolvida(r, e._resolveu).catch(err => console.warn('resolvida', err));
   let timer;
   await Promise.race([

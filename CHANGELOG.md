@@ -2,6 +2,11 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.28.3] - 2026-12-12
+
+### Adicionado
+- **Painel: leitura do que está acontecendo.** Balão de fala com o ícone do assunto (story, cenário, caso, build, bug, alerta, revisão, pedido, aviso) e o tempo da etapa correndo ("3/5 · 4,2 s"); rastro tracejado do Hermes com o caminho antes de ele andar; sala acesa na cor de quem trabalha e na penumbra para quem está ocioso; linha do tempo embaixo do escritório com as 5 etapas da story em foco, proporcional ao tempo, a etapa atual, o erro e o gargalo.
+
 ## [0.28.2] - 2026-12-12
 
 ### Adicionado

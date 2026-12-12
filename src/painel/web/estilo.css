@@ -92,3 +92,18 @@
   footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1500px; margin: 0 auto; }
   @media (max-width: 1200px) { .paineis { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) { .paineis { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
+
+/* linha do tempo da story em foco (embaixo do escritório) */
+#linha-tempo { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; font-size: 12px; color: #CFC8BD; min-height: 34px; }
+#linha-tempo .lt-vazio { color: #8A8378; }
+#linha-tempo .lt-story { font-weight: 800; border-left: 4px solid; padding: 2px 8px; border-radius: 3px; background: #1C1B21; white-space: nowrap; }
+#linha-tempo .lt-barra { display: flex; flex: 1; gap: 3px; min-width: 0; }
+#linha-tempo .lt-seg { display: flex; flex-direction: column; justify-content: center; min-width: 48px; padding: 4px 8px; border-radius: 6px; background: #24222B; border: 1px solid #34313C; overflow: hidden; transition: flex-grow .6s ease; }
+#linha-tempo .lt-seg b { font-size: 11px; letter-spacing: .4px; text-transform: uppercase; }
+#linha-tempo .lt-seg span { font-size: 11px; color: #9C948A; font-variant-numeric: tabular-nums; }
+#linha-tempo .lt-seg.feita { background: #1E3A2C; border-color: #2F9E6B; }
+#linha-tempo .lt-seg.agora { background: #3A3218; border-color: #E9B52F; animation: lt-pulso 1.2s ease-in-out infinite; }
+#linha-tempo .lt-seg.erro { background: #3A1C1E; border-color: #E5484D; }
+#linha-tempo .lt-seg.gargalo { box-shadow: inset 0 -3px 0 #E8A33D; }
+#linha-tempo .lt-total { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@keyframes lt-pulso { 50% { border-color: #F5C76B; } }

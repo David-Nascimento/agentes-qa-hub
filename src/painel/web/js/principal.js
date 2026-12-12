@@ -85,6 +85,10 @@ function quadro(t) {
   g.setTransform(S, 0, 0, S, 0, 0);
   chao(piso, t);
   if (piso === 0) salaFundo(t);
+  // no chão: a luz de cada sala (acesa/apagada) e o rastro do mensageiro
+  for (const n of ORDEM) if (MESAS[n].piso === piso) luzDaSala(n, t);
+  const mens = MENSAGEIRO();
+  if (mens && atores[mens]?.piso === piso) rastro(atores[mens], t);
   // tudo o que fica no piso, do fundo para a frente
   const objs = [];
   const daqui = ORDEM.filter(n => MESAS[n].piso === piso);

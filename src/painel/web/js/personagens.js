@@ -359,11 +359,30 @@ function item(tipo, x, y, story = null) {
 }
 
 // ---------- balões e ícones sobre a cabeça (em tela)
+// ícones dos assuntos (grade de 24): aparecem no balão de fala
+const ASSUNTOS = {
+  story: new Path2D('M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7'), cenario: new Path2D('M4 7h12v13H4zM8 4h12v13'),
+  caso: new Path2D('M8 3h8v3H8zM6 5H5v16h14V5h-1M9 14l2 2 4-4'), build: new Path2D('M14 4l6 6-3 3-6-6zM11 9 3 17l3 3 8-8'),
+  bug: new Path2D('M8 10h8v6a4 4 0 0 1-8 0zM9 10a3 3 0 0 1 6 0M3 14h5M16 14h5M5 8l3 2M19 8l-3 2M5 20l3-2M19 20l-3-2'),
+  alerta: new Path2D('M12 3 22 20H2zM12 9v5M12 17v.5'), revisao: new Path2D('M12 3 20 6v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 12l3 3 5-5'),
+  fim: new Path2D('M5 21V4M5 4h11l-2 4 2 4H5'), pedido: new Path2D('M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5'),
+  aviso: new Path2D('M3 10v4h4l5 4V6L7 10zM15 9c1.5 1.5 1.5 4.5 0 6M18 6c3 3 3 9 0 12'), monitor: new Path2D('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 .01 0'),
+};
+// tempo da etapa em curso da story do balão ("2/5 · 3,4 s"), enquanto ela roda
+function tempoDaEtapa(story) {
+  const f = (story && fluxos[story]) || fluxo; // sem story no evento: a story em foco
+  const tt = f && !f.fim && f.etapa ? f.tempos?.[f.etapa] : null;
+  if (!tt || tt.fim != null) return null;
+  const s = Math.max(0, (agora() - tt.inicio) / 1000);
+  return `${f.etapa}/5 · ${s < 60 ? `${s.toFixed(1).replace('.', ',')} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`}`;
+}
 function bolha(a, t) {
   const b = a.bolha;
   if (!b || t > b.ate || a.topoTela == null) return false;
   const cores = { fala: ['#FFFFFF', '#CFC7E3', '#2A2433'], ok: ['#E7F6EE', '#2F9E6B', '#1E5C40'], erro: ['#FDECEC', '#E5484D', '#8A1F22'], alerta: ['#FFF6DD', '#E9B52F', '#6B4E00'] }[b.tipo] || ['#FFFFFF', '#CFC7E3', '#2A2433'];
-  const w = Math.ceil(larguraTexto(b.texto, 9.5)) + 18, h = 20;
+  const ic = ASSUNTOS[b.assunto], tempo = tempoDaEtapa(b.story);
+  const wt = Math.ceil(larguraTexto(b.texto, 9.5)), wTempo = tempo ? Math.ceil(larguraTexto(tempo, 7, 700)) + 10 : 0;
+  const w = wt + 18 + (ic ? 15 : 0) + (tempo ? wTempo + 6 : 0), h = 20;
   const x = Math.max(4, Math.min(LW - w - 4, a.xTela - w / 2)), y = Math.max(4, a.topoTela - h - 8);
   g.save(); g.shadowColor = 'rgba(30,20,50,.12)'; g.shadowBlur = 6; g.shadowOffsetY = 2;
   rr(x, y, w, h, 10, cores[0], cores[1], 1.4); g.restore();
@@ -371,7 +390,10 @@ function bolha(a, t) {
   g.fillStyle = cores[0]; g.strokeStyle = cores[1]; g.lineWidth = 1.4;
   g.beginPath(); g.moveTo(cx - 5, y + h - 0.5); g.lineTo(cx, y + h + 6); g.lineTo(cx + 5, y + h - 0.5); g.fill(); g.stroke();
   g.fillStyle = cores[0]; g.fillRect(cx - 4, y + h - 2, 8, 2.2);
-  escrever(b.texto, x + w / 2, y + h / 2 + 0.5, cores[2], 9.5, 600);
+  let tx = x + 9;
+  if (ic) { g.save(); g.translate(tx, y + 4.5); g.scale(0.46, 0.46); g.strokeStyle = cores[1]; g.lineWidth = 2.6; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(ic); g.restore(); tx += 15; }
+  escrever(b.texto, tx, y + h / 2 + 0.5, cores[2], 9.5, 600, 'left');
+  if (tempo) { const px = tx + wt + 6; rr(px, y + 4, wTempo, 12, 6, cores[1] + '22'); escrever(tempo, px + wTempo / 2, y + 10.4, cores[2], 7, 700); }
   return true;
 }
 function icone(a, t) {
