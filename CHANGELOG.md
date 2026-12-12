@@ -2,6 +2,14 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.29.0] - 2026-12-12
+
+### Adicionado
+- **Painel no dia a dia.** Clicar num agente abre o cartão dele: o que ele faz (uma frase sobre o papel), o que fez nas últimas 4 horas, a última falha (ou o incidente aberto) e o comando útil para copiar; quem roda é você. Com mais de uma story, o filtro "Ver só a story" deixa placar, linha do tempo, atividade, fila e histórico só com ela e apaga os balões das outras. Botão **Dia/Noite** para o projetor da reunião (também `?tema=dia`; a escolha fica lembrada no navegador). No celular, uma coluna só: incidente e fila em cima, o escritório rolando de lado e o cartão subindo da parte de baixo.
+
+### Corrigido
+- As emendas das tábuas do piso não vazam mais para fora do prédio (apareciam no tema dia).
+
 ## [0.28.3] - 2026-12-12
 
 ### Adicionado

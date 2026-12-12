@@ -68,6 +68,8 @@ Sem o Hermes (um conjunto de agentes sem ele), os papéis voam de mesa em mesa c
 
 Cada um pisca no seu ritmo, respira, acena para a tela ao digitar e, depois de um build longo (2 min ou mais), estica os braços. À noite, as janelas mostram a cidade com as janelas acesas; as mesas têm caneca (com fumaça enquanto o agente trabalha) e algumas, uma plantinha.
 
+No dia a dia: **clique num agente** para ver o que ele faz, o que fez nas últimas 4 horas, a última falha e o comando útil (o painel só mostra o comando; quem roda é você). Com várias stories, use **Ver só a story** no placar. O botão **Dia** troca para o tema claro, bom para o projetor (ou abra com `?tema=dia`). No celular o painel vira uma coluna, com o incidente e a fila em cima.
+
 Para ler de longe: o balão de fala traz o ícone do assunto e o tempo da etapa; o Hermes deixa um rastro tracejado do caminho que vai fazer; a sala de quem trabalha fica acesa na cor dele e a de quem está ocioso, na penumbra; e a linha do tempo embaixo do escritório mostra as 5 etapas da story em foco, com o tempo de cada uma, a etapa atual e o gargalo.
 
 As expressões seguem o que acontece: atento no dia a dia, feliz (olhos sorrindo, boca aberta) quando a etapa termina bem e preocupado (sobrancelhas erguidas) no erro. O nome da sala de incidente fica numa placa em cima da mesa de reunião: verde quando livre, vermelha quando em uso. Os caminhos nunca atravessam mesas, divisórias ou móveis; um teste cobre escritórios de 4 a 24 agentes.

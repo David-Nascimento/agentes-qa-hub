@@ -253,6 +253,42 @@ test('leitura do que acontece: balão com ícone e tempo da etapa, sala acesa ou
   assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|WebSocket/);
 });
 
+test('uso no dia a dia: cartão do agente, filtro por story, tema dia e celular (só leitura)', async () => {
+  const { html, css, script, arquivos } = await lerPainel();
+  // o estado roda fora do navegador: cada linha do feed vai para o caderno do agente, com a story
+  const ctx = vm.createContext({ Date, Math, JSON, performance: { now: () => 0 } });
+  vm.runInContext(`${arquivos['js/base.js']}\nfunction distribuirMesas() { for (const n of ORDEM) MESAS[n] ||= { piso: 0 }; }\nfunction teleportar() {}\n${arquivos['js/estado.js']}\nthis.R = { aplicar, resumoDoAgente, storiesConhecidas, fluxoVisivel, cadernos, set filtro(v) { filtroStory = v; }, get daStory() { return daStory; } };`, ctx);
+  const R = ctx.R, ts = new Date().toISOString();
+  R.aplicar({ tipo: 'fluxo_inicio', story: 'PROJ-1', ts }, false);
+  R.aplicar({ tipo: 'fluxo_inicio', story: 'PROJ-2', ts }, false);
+  R.aplicar({ tipo: 'log', agente: 'Atena', story: 'PROJ-1', msg: 'Critérios: 88/100', ts }, false);
+  R.aplicar({ tipo: 'erro', agente: 'Hefesto', story: 'PROJ-2', etapa: 4, msg: 'Build FAILURE no job', ts }, false);
+  const atena = R.resumoDoAgente('Atena');
+  assert.equal(atena.total, 1);
+  assert.equal(atena.feitos[0].story, 'PROJ-1');
+  assert.equal(atena.comando, 'npm run atena -- avaliar PROJ-1');
+  assert.equal(atena.ultimaFalha, null);
+  assert.match(atena.descricao, /critérios de aceite/);
+  assert.match(R.resumoDoAgente('Hefesto').descricao, /Jenkins/);
+  const hef = R.resumoDoAgente('Hefesto');
+  assert.match(hef.ultimaFalha.msg, /FAILURE/);
+  assert.equal(R.resumoDoAgente('Hefesto', Date.now() + 5 * 3600000).total, 0, 'fora da janela de horas');
+  assert.deepEqual([...R.storiesConhecidas()], ['PROJ-1', 'PROJ-2']);
+  R.filtro = 'PROJ-1';
+  assert.equal(R.fluxoVisivel().story, 'PROJ-1');
+  assert.equal(R.daStory('PROJ-2'), false);
+  // a tela: cartão, filtro, botão de tema e o modo celular
+  assert.match(html, /<aside id="cartao-agente" hidden/);
+  assert.match(html, /<select id="filtro-story"/);
+  assert.match(html, /<button type="button" id="tema"/);
+  assert.match(script, /function agenteNoPonto\(px, py\)/);
+  assert.match(script, /function aplicarTema\(claro\)/);
+  assert.match(css, /@media \(max-width: 760px\)/);
+  assert.match(css, /#caixa-fila \{ order: -2; \}/);
+  // só mostra: o comando é texto para copiar, nada é enviado
+  assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon/);
+});
+
 test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, luz e obstáculos', async () => {
   const { tudo: html } = await lerPainel();
   // cada agente tem uma sala com divisórias e porta na frente; as divisórias são obstáculos do A*

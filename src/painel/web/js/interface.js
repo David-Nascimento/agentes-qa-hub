@@ -6,7 +6,9 @@ const formatarS = s => !Number.isFinite(s) ? '—' : s < 90 ? `${s.toFixed(1).re
 function texto(el, v) { if (el.textContent !== String(v)) el.textContent = v; }
 let assinaturaListas = '';
 function atualizarPainel() {
-  const f = fluxo || {};
+  const f = fluxoVisivel();
+  atualizarFiltro();
+  atualizarCartao();
   texto($('p-story'), f.story || '—');
   texto($('p-etapa'), f.etapa ? `${f.etapa}/5` : '—');
   texto($('p-criterios'), f.pontos != null ? `${f.pontos}/100` : '—');
@@ -22,12 +24,14 @@ function atualizarPainel() {
   atualizarLegendaTV();
   atualizarLinhaDoTempo(f);
 
-  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}:${historico.map(h => h.aprovadoPor ?? '').join()}|${monitor?.ts}|${todos.length > 0}|${[...pedidos.values()].map(p => p.id + p.estado).join()}`;
+  const assinatura = `${feed.length}:${feed[0]?.ts}:${feed[0]?.msg}|${historico.length}:${historico[0]?.ts}:${historico.map(h => h.aprovadoPor ?? '').join()}|${monitor?.ts}|${todos.length > 0}|${[...pedidos.values()].map(p => p.id + p.estado).join()}|${filtroStory}`;
   if (assinatura === assinaturaListas) return;
   assinaturaListas = assinatura;
   const ulFeed = $('feed');
   ulFeed.innerHTML = feed.length ? '' : '<li class="vazio">Esperando os agentes…</li>';
-  for (const i of feed.slice(0, 60)) {
+  const doFeed = feed.filter(i => daStory(i.story));
+  if (feed.length && !doFeed.length) ulFeed.innerHTML = `<li class="vazio">Nada da ${filtroStory} ainda.</li>`;
+  for (const i of doFeed.slice(0, 60)) {
     const li = document.createElement('li');
     if (i.erro) li.className = 'erro';
     const tm = document.createElement('time'); tm.textContent = hora(i.ts);
@@ -63,7 +67,7 @@ function atualizarPainel() {
   }
   // fila do escritório: o que está rodando, o que espera e o que acabou de terminar
   const ulFila = $('fila');
-  const lista = [...pedidos.values()].sort((a, b) => (ORDEM_PEDIDO[a.estado] - ORDEM_PEDIDO[b.estado]) || b.id - a.id).slice(0, 12);
+  const lista = [...pedidos.values()].filter(p => daStory(p.story)).sort((a, b) => (ORDEM_PEDIDO[a.estado] - ORDEM_PEDIDO[b.estado]) || b.id - a.id).slice(0, 12);
   if (lista.length) {
     ulFila.innerHTML = '';
     for (const p of lista) {
@@ -76,7 +80,7 @@ function atualizarPainel() {
   }
   const ulHist = $('historico');
   ulHist.innerHTML = historico.length ? '' : '<li class="vazio">Nenhuma story rodada ainda.</li>';
-  for (const h of historico) {
+  for (const h of historico.filter(x => daStory(x.story))) {
     const li = document.createElement('li');
     const l1 = document.createElement('div'); l1.className = 'linha1';
     const nome = document.createElement('span'); nome.textContent = h.story;
@@ -168,4 +172,78 @@ function atualizarLegendaTV() {
   if (replay) frase = `Replay · ${frase}`;
   texto(el, frase);
   el.className = incidente ? 'erro' : '';
+}
+
+// ================================================================== uso no dia a dia
+// filtro por story: aparece quando há mais de uma story; só muda o que se vê
+const seletorStory = $('filtro-story');
+let assinaturaFiltro = '';
+function atualizarFiltro() {
+  const lista = storiesConhecidas();
+  if (filtroStory && !lista.includes(filtroStory)) lista.push(filtroStory);
+  const assinatura = `${lista.join()}|${filtroStory}`;
+  if (assinatura === assinaturaFiltro) return;
+  assinaturaFiltro = assinatura;
+  $('filtro-caixa').hidden = lista.length < 2 && !filtroStory;
+  seletorStory.replaceChildren(new Option('Todas', ''), ...lista.map(s => new Option(s, s)));
+  seletorStory.value = filtroStory || '';
+}
+seletorStory.addEventListener('change', () => { filtroStory = seletorStory.value || null; assinaturaListas = ''; atualizarPainel(); });
+
+// cartão do agente (clique no escritório): o que ele fez nas últimas horas, a última falha e o comando útil
+let agenteAberto = null, assinaturaCartao = '';
+const NOME_SITUACAO = { trabalhando: 'trabalhando', ocioso: 'ocioso', ok: 'terminou bem', erro: 'com erro', dormindo: 'cochilando' };
+function abrirCartao(nome) { agenteAberto = nome; assinaturaCartao = ''; atualizarCartao(); }
+function fecharCartao() { agenteAberto = null; $('cartao-agente').hidden = true; }
+function atualizarCartao() {
+  const card = $('cartao-agente');
+  if (!agenteAberto || !AGENTES[agenteAberto]) { card.hidden = true; return; }
+  const r = resumoDoAgente(agenteAberto);
+  const assinatura = JSON.stringify([r.situacao, r.total, r.feitos[0]?.ts, r.ultimaFalha?.ts, r.comando, Math.floor(agora() / 30000)]);
+  card.hidden = false;
+  if (assinatura === assinaturaCartao) return;
+  assinaturaCartao = assinatura;
+  card.style.borderColor = r.cor;
+  $('ca-cor').style.background = r.cor;
+  texto($('ca-nome'), r.nome);
+  texto($('ca-papel'), r.papel);
+  texto($('ca-desc'), r.descricao);
+  const sit = $('ca-sit'); texto(sit, NOME_SITUACAO[r.situacao] || r.situacao); sit.className = `ca-sit ${r.situacao}`;
+  texto($('ca-tit-feitos'), `Últimas ${r.horas} h · ${r.total} ${r.total === 1 ? 'ação' : 'ações'}${r.stories.length ? ` · ${r.stories.join(', ')}` : ''}`);
+  const ul = $('ca-feitos'); ul.replaceChildren();
+  if (!r.feitos.length) { const li = document.createElement('li'); li.className = 'vazio'; li.textContent = 'Nada registrado nas últimas horas.'; ul.append(li); }
+  for (const i of r.feitos) {
+    const li = document.createElement('li'); if (i.erro) li.className = 'erro';
+    const tm = document.createElement('time'); tm.textContent = hora(i.ts);
+    const msg = document.createElement('span'); msg.textContent = curto(i.msg, 90); msg.title = i.msg || '';
+    li.append(tm, msg); ul.append(li);
+  }
+  const falha = $('ca-falha');
+  if (r.incidente) texto(falha, `Incidente aberto ${aberto(r.incidente.ts)}${r.incidente.story ? ` na ${r.incidente.story}` : ''}: ${curto(r.incidente.msg, 110)}`);
+  else if (r.ultimaFalha) texto(falha, `${hora(r.ultimaFalha.ts)}${r.ultimaFalha.story ? ` · ${r.ultimaFalha.story}` : ''} · ${curto(r.ultimaFalha.msg, 110)}`);
+  else texto(falha, 'Nenhuma falha registrada.');
+  falha.className = r.incidente || r.ultimaFalha ? 'tem' : '';
+  texto($('ca-cmd'), r.comando);
+}
+$('ca-fechar').addEventListener('click', fecharCartao);
+$('ca-copiar').addEventListener('click', () => {
+  const b = $('ca-copiar');
+  navigator.clipboard?.writeText($('ca-cmd').textContent).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {});
+});
+
+// tema: noite (padrão) ou dia, para o projetor da reunião; ?tema=dia na URL ou o botão (lembrado neste navegador)
+function aplicarTema(claro) {
+  temaClaro = claro;
+  document.body.classList.toggle('claro', claro);
+  const b = $('tema'); b.textContent = claro ? '☾ Noite' : '☀ Dia'; b.setAttribute('aria-pressed', String(claro));
+}
+{
+  const pedido = new URLSearchParams(location.search).get('tema');
+  let salvo = null;
+  try { salvo = localStorage.getItem('painel.tema'); } catch { /* navegador sem armazenamento: fica a noite */ }
+  aplicarTema(pedido ? pedido === 'dia' || pedido === 'claro' : salvo === 'dia');
+  $('tema').addEventListener('click', () => {
+    aplicarTema(!temaClaro);
+    try { localStorage.setItem('painel.tema', temaClaro ? 'dia' : 'noite'); } catch { /* sem armazenamento */ }
+  });
 }

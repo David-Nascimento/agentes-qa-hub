@@ -107,3 +107,87 @@
 #linha-tempo .lt-seg.gargalo { box-shadow: inset 0 -3px 0 #E8A33D; }
 #linha-tempo .lt-total { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @keyframes lt-pulso { 50% { border-color: #F5C76B; } }
+
+/* uso no dia a dia: cartão do agente, filtro por story, tema dia e celular */
+#tema { font: inherit; font-size: 13px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); border-radius: 99px; padding: 4px 12px; cursor: pointer; }
+.chip.filtro { display: flex; flex-direction: column; justify-content: center; }
+.chip.filtro[hidden] { display: none; }
+.chip.filtro select { font: inherit; font-size: 14px; font-weight: 700; background: transparent; color: var(--texto); border: 0; padding: 0; cursor: pointer; }
+.chip.filtro select option { background: #18181E; color: var(--texto); }
+#cartao-agente { position: absolute; top: 14px; left: 14px; width: min(340px, 44%); max-height: calc(100% - 28px); overflow-y: auto; background: #17171C; color: var(--texto); border: 2px solid var(--folha); border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 13px; }
+#cartao-agente[hidden] { display: none; }
+#cartao-agente .ca-topo { display: flex; align-items: center; gap: 10px; }
+#cartao-agente .ca-cor { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+#cartao-agente .ca-topo b { display: block; font-size: 16px; }
+#cartao-agente .ca-topo small { color: var(--suave); }
+#cartao-agente .ca-sit { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #24222B; color: var(--suave); white-space: nowrap; }
+#cartao-agente .ca-sit.trabalhando { background: #3A3218; color: #F5C76B; }
+#cartao-agente .ca-sit.ok { background: #16301F; color: var(--ok); }
+#cartao-agente .ca-sit.erro { background: #3A1C1E; color: var(--erro); }
+#cartao-agente #ca-fechar { font: inherit; font-size: 16px; line-height: 1; border: 1px solid var(--borda); background: transparent; color: var(--texto); border-radius: 6px; padding: 2px 7px; cursor: pointer; }
+#cartao-agente h3 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--suave); }
+#cartao-agente ul { list-style: none; margin: 0; padding: 0; }
+#cartao-agente li { display: grid; grid-template-columns: 62px 1fr; gap: 6px; padding: 3px 0; border-bottom: 1px solid #222128; }
+#cartao-agente li time { color: var(--suave); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+#cartao-agente li.erro span { color: #F0787B; }
+#cartao-agente li.vazio { display: block; padding: 3px 0; }
+#ca-falha { color: var(--suave); }
+#ca-falha.tem { color: #F0A0A2; }
+#cartao-agente .ca-cmd { display: flex; gap: 6px; align-items: center; }
+#cartao-agente code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 5px 8px; border-radius: 6px; background: #0F0F13; border: 1px solid var(--borda); font-size: 12px; }
+#cartao-agente .ca-cmd button { font: inherit; font-size: 12px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+#cartao-agente .ca-nota { margin: 8px 0 0; font-size: 11px; color: var(--suave); }
+
+/* tema dia (projetor): mesmas cores de estado, fundo claro */
+body.claro { --folha: #C46A1E; --folha-escuro: #9A4F12; --folha-claro: #F6E6D3; --texto: #2A2420; --suave: #6B6257; --borda: #DDD5C8; --erro: #C0392B; --ok: #1F7A4D; background: #F5F1EA; }
+body.claro header, body.claro #placar, body.claro section.caixa h2, body.claro #monitor li.titulo { background: #FBF8F3; }
+body.claro .chip, body.claro #andares button, body.claro #tema, body.claro #incidente button, body.claro #historico .rever, body.claro #tela-cheia, body.claro .chip.filtro select option { background: #FFFFFF; }
+body.claro #coworking { background: #E9E4DC; box-shadow: 0 10px 30px rgba(60,50,40,.15); }
+body.claro #feed li, body.claro #monitor li, body.claro #fila li, body.claro #historico li, body.claro #cartao-agente li { border-bottom-color: #ECE5DA; }
+body.claro #feed li.erro { background: #FCEBEB; }
+body.claro #incidente, body.claro #cartao-agente { background: #FFFFFF; box-shadow: 0 10px 30px rgba(60,50,40,.18); }
+body.claro #incidente .msg { color: #5A2A26; }
+body.claro #incidente .acao { background: #E3F6F2; color: #0F5E54; }
+body.claro #cartao-agente code { background: #F5F1EA; }
+body.claro #cartao-agente .ca-cmd button { background: #FFFFFF; }
+body.claro #cartao-agente .ca-sit { background: #EFEAE2; }
+body.claro #cartao-agente .ca-sit.trabalhando, body.claro .pill.bloq { background: #FBEFD0; color: #7A5500; }
+body.claro #cartao-agente .ca-sit.ok, body.claro .pill.ok { background: #DDF2E5; color: #1F7A4D; }
+body.claro #cartao-agente .ca-sit.erro, body.claro .pill.falha, body.claro #status.off { background: #FBE2E2; color: #B3261E; }
+body.claro #ca-falha.tem, body.claro #cartao-agente li.erro span { color: #B3261E; }
+body.claro #status.demo { background: #FBEFD0; color: #7A5500; }
+body.claro #replay { background: #2A2420; }
+body.claro #linha-tempo { color: #4A4036; }
+body.claro #linha-tempo .lt-story { background: #FFFFFF; }
+body.claro #linha-tempo .lt-seg { background: #FFFFFF; border-color: #DDD5C8; }
+body.claro #linha-tempo .lt-seg span { color: #6B6257; }
+body.claro #linha-tempo .lt-seg.feita { background: #E2F3E8; border-color: #2F9E6B; }
+body.claro #linha-tempo .lt-seg.agora { background: #FBF0D2; border-color: #E9B52F; }
+body.claro #linha-tempo .lt-seg.erro { background: #FBE2E2; border-color: #E5484D; }
+
+/* celular: uma coluna, com a fila e os incidentes em cima e o escritório rolando de lado */
+@media (max-width: 760px) {
+  header { padding: 10px 12px; gap: 8px 12px; }
+  header h1 { font-size: 16px; }
+  .somente-leitura { display: none; }
+  #placar { padding: 8px 12px; gap: 6px; }
+  .chip { min-width: 0; flex: 1 1 28%; padding: 5px 8px; }
+  .chip b { font-size: 14px; }
+  .chip.filtro { flex-basis: 100%; }
+  main { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 18px; }
+  .palco, .paineis { display: contents; }
+  #incidente { order: -3; position: static; width: auto; }
+  #caixa-fila { order: -2; }
+  .rolagem { overflow-x: auto; border-radius: 12px; -webkit-overflow-scrolling: touch; }
+  #coworking { width: 640px; max-width: none; border-radius: 12px; }
+  #linha-tempo { flex-wrap: wrap; margin: 0; }
+  #linha-tempo .lt-barra { flex-basis: 100%; order: 3; }
+  #linha-tempo .lt-seg { min-width: 0; padding: 3px 5px; }
+  #feed li { grid-template-columns: 58px 1fr; }
+  #feed li .ag { grid-column: 2; }
+  #feed li span:last-child { grid-column: 1 / -1; }
+  #andares { margin-bottom: 0; }
+  #cartao-agente { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62vh; border-radius: 16px 16px 0 0; border-width: 2px 0 0; z-index: 10; }
+  footer { padding: 0 12px 16px; }
+}
+#ca-desc { margin: 0; line-height: 1.4; }

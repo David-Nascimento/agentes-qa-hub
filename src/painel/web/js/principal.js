@@ -121,14 +121,42 @@ function quadro(t) {
     const u = Math.min(1, (t - v.t0) / v.dur), p = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     const arco = Math.min(26, 8 + Math.hypot(v.x1 - v.x0, v.y1 - v.y0) * 0.25);
     const [x, y] = P(v.x0 + (v.x1 - v.x0) * p, v.y0 + (v.y1 - v.y0) * p, 28 + Math.sin(Math.PI * p) * arco);
+    g.globalAlpha = daStory(v.story) || !v.story ? 1 : 0.22;
     item(v.item, x, y, v.story);
+    g.globalAlpha = 1;
   }
   vinheta();
-  for (const a of visiveis.sort((a, b) => (a.x + a.y) - (b.x + b.y))) if (!bolha(a, t)) icone(a, t);
+  for (const a of visiveis.sort((a, b) => (a.x + a.y) - (b.x + b.y))) {
+    // com filtro por story, o balão das outras stories fica apagado
+    g.globalAlpha = !a.bolha?.story || daStory(a.bolha.story) ? 1 : 0.22;
+    if (!bolha(a, t)) icone(a, t);
+    g.globalAlpha = 1;
+  }
+  if (agenteAberto && atores[agenteAberto]?.piso === piso) destaque(atores[agenteAberto], t);
   if (t - ultimoPainel > 250) { atualizarPainel(); atualizarAndares(); ultimoPainel = t; }
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
+
+// ---------- clicar num agente abre o cartão dele (só leitura: vem dos eventos já recebidos)
+function agenteNoPonto(px, py) {
+  let melhor = null, dist = 24;
+  for (const a of Object.values(atores)) {
+    if (a.piso !== pisoVisivel || a.oculto || a.xTela == null) continue;
+    const d = Math.hypot(px - a.xTela, (py - (a.topoTela + 28)) * 0.7);
+    if (d < dist) { dist = d; melhor = a.nome; }
+  }
+  return melhor;
+}
+function pontoDoCanvas(ev) {
+  const r = cv.getBoundingClientRect();
+  return [(ev.clientX - r.left) * LW / r.width, (ev.clientY - r.top) * LH / r.height];
+}
+// no celular o escritório rola de lado: começa no meio
+{ const r = cv.parentElement; if (r.scrollWidth > r.clientWidth) r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2.4; }
+cv.addEventListener('click', ev => { const n = agenteNoPonto(...pontoDoCanvas(ev)); if (n) abrirCartao(n); else fecharCartao(); });
+cv.addEventListener('mousemove', ev => { cv.style.cursor = agenteNoPonto(...pontoDoCanvas(ev)) ? 'pointer' : ''; });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') fecharCartao(); });
 
 // ================================================================== dados: ao vivo ou demonstração
 const statusEl = $('status');
@@ -165,7 +193,7 @@ const dormirReal = ms => new Promise(r => setTimeout(r, ms));
 
 function limparVisao() {
   geracao++; fila.length = 0; casaTodos();
-  fluxo = null; incidente = null; incidentes.length = 0; for (const k of Object.keys(fluxos)) delete fluxos[k]; feed.length = 0;
+  fluxo = null; incidente = null; incidentes.length = 0; for (const k of Object.keys(fluxos)) delete fluxos[k]; feed.length = 0; for (const k of Object.keys(cadernos)) delete cadernos[k];
   for (const n of ORDEM) { estado[n].situacao = 'ocioso'; estado[n].badgeAte = 0; estado[n].ultimo = agora(); }
   assinaturaListas = '';
 }

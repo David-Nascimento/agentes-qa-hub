@@ -297,6 +297,69 @@ function aplicar(e, recente) {
     feed.unshift({ ts, agente: e.agente, msg: e.msg, erro: e.tipo === 'erro' || e.nivel === 'erro' || (e.tipo !== 'alerta' && /falh|erro|FAILURE/i.test(e.msg || '')) });
     feed.splice(80);
   }
+  // cada linha nova do feed ganha a story do evento e vai para o caderno do agente
+  for (const i of feed) { if (i.visto) break; i.visto = true; if (i.story === undefined) i.story = e.story || null; anotarNoCaderno(i); }
+}
+
+// ================================================================== uso no dia a dia
+// Caderno de cada agente (cartão ao clicar): as linhas do feed que são dele, com a story do evento.
+const cadernos = {};   // nome → últimas 40 linhas { ts, msg, erro, story }
+function anotarNoCaderno(i) {
+  if (!i.agente) return;
+  const c = (cadernos[i.agente] ||= []);
+  c.unshift(i); c.splice(40);
+}
+// o comando útil de cada agente: só texto para copiar, o painel não roda nada
+const COMANDOS = {
+  Zeus: 'npm run zeus -- {story}', Atena: 'npm run atena -- avaliar {story}', Hermes: 'npm run hermes -- story {story}',
+  Hefesto: 'npm run hefesto -- jobs', Argos: 'npm run argos -- uma', 'Têmis': 'npm run temis -- incidentes',
+  'Mnemósine': 'npm run mnemosine -- erros', 'Íris': 'npm run iris -- plano {story}', 'Héstia': 'npm run pedir -- fila',
+  Jano: 'npm run jano', 'Cairós': 'npm run cairos -- agora', Eco: 'npm run eco -- testar',
+};
+// o que cada agente faz, em uma frase (mesmo texto da tabela do README)
+const DESCRICOES = {
+  Zeus: 'Orquestra o fluxo da story: chama cada agente na ordem, casa cada resultado com o caso certo e gera .feature, resumo e relatório.',
+  Atena: 'Avalia a qualidade dos critérios de aceite (nota de 0 a 100) e gera os cenários BDD em Gherkin, por regras ou com IA.',
+  Hermes: 'O mensageiro: lê a story no Jira, cria os casos no Zephyr ligados a ela e grava o resultado de cada caso no ciclo.',
+  Hefesto: 'Roda os testes no Jenkins, no GitHub Actions ou na máquina (ou lê um JUnit) e explica o motivo de cada falha.',
+  Argos: 'Vigia sozinho, só lendo, os jobs do Jenkins, as pipelines do GitHub e o tempo dos cenários; avisa falha, lentidão e instabilidade.',
+  'Têmis': 'Supervisora: cronometra as etapas, tenta de novo só quando é seguro, escala o erro com o que fazer e revisa os cenários antes de gravar.',
+  'Mnemósine': 'Memória dos testes: classifica cada falha (nova, recorrente, conhecida, instável), reconhece o mesmo erro e propõe ou abre o bug sem duplicar.',
+  'Íris': 'Escolhe em quais camadas a story roda (API, web, app) e mostra o que cada camada cobriu e o que faltou.',
+  'Héstia': 'Guardiã do escritório: pega os pedidos da fila, entrega ao Zeus com ponto de controle e, se cair, retoma sem duplicar.',
+  Jano: 'Porteiro dos agentes de fora: põe no fluxo agentes de qualquer linguagem registrados em registro/<nome>.json.',
+  'Cairós': 'Olha o quadro do Jira e, quando uma story cai em "Pronto para teste" ou "Em teste", põe na fila do escritório.',
+  Eco: 'Repete no Teams, num webhook ou por e-mail o que precisa de você: escalada, aprovação, bug aberto, incidente resolvido.',
+};
+function resumoDoAgente(nome, agoraMs = agora(), horas = 4) {
+  const linhas = cadernos[nome] || [];
+  const recentes = linhas.filter(i => agoraMs - i.ts <= horas * 3600000);
+  const ultimaFalha = linhas.find(i => i.erro) || null;
+  const story = recentes.find(i => i.story)?.story || fluxo?.story || 'PROJ-101';
+  const comando = (COMANDOS[nome] || 'npm run jano').replace('{story}', story);
+  const aberto = incidentes.find(i => i.agente === nome) || null;
+  const s = estado[nome] || {};
+  return {
+    nome, papel: AGENTES[nome]?.papel || 'agente', descricao: DESCRICOES[nome] || 'Agente registrado no Jano: entra no fluxo das stories que combinam com o registro dele.', cor: AGENTES[nome]?.cor || '#888',
+    situacao: atores[nome] && dormindo(nome) ? 'dormindo' : s.situacao || 'ocioso',
+    horas, total: recentes.length, feitos: recentes.slice(0, 6),
+    stories: [...new Set(recentes.map(i => i.story).filter(Boolean))],
+    ultimaFalha, incidente: aberto, comando: aberto ? 'npm run temis -- incidentes' : comando,
+  };
+}
+// filtro por story (quando várias rodam): só muda o que se vê
+let filtroStory = null;
+const daStory = story => !filtroStory || story === filtroStory;
+function storiesConhecidas() {
+  const vistas = new Set();
+  for (const o of Object.values(fluxos)) if (o.story) vistas.add(o.story);
+  for (const p of pedidos.values()) if (p.story) vistas.add(p.story);
+  for (const h of historico) if (h.story) vistas.add(h.story);
+  return [...vistas].sort();
+}
+function fluxoVisivel() {
+  if (!filtroStory) return fluxo || {};
+  return fluxos[filtroStory] || { story: filtroStory };
 }
 
 function envelhecer() {
