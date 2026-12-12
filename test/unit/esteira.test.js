@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { situacaoDoFluxo } from '../../src/agentes/zeus.js';
+import { situacaoDoFluxo, cenariosAprovados } from '../../src/agentes/zeus.js';
 import { aprovar } from '../../src/agentes/temis.js';
 import { PROVEDORES } from '../../src/integracoes/ia.js';
 import { hostDoPainel, criarPainel } from '../../src/painel/servidor.js';
@@ -141,4 +141,24 @@ test('Dockerfile e compose: sem root, sem .env, saida em volume, painel só para
   assert.match(dc, /init: true/);
   assert.match(dc, /env_file: \.env/);
   assert.doesNotMatch(dc, /^\s*[A-Z_]*TOKEN: (?!token-do-mock)/m, 'só o token fictício do mock aparece no compose');
+});
+
+test('cenariosAprovados: com IA, a rodada depois da aprovação usa os cenários aprovados, e só eles', () => {
+  const gerado = { origem: 'ia:x', cenarios: [{ id: 'c1', nome: 'Login' }] };
+  assert.equal(cenariosAprovados({ hash: 'h1', gerado }, { hash: 'h1', por: 'maria' }), gerado);
+  assert.equal(cenariosAprovados({ hash: 'h1', gerado }, { hash: 'h2' }), null, 'aprovação de outros cenários');
+  assert.equal(cenariosAprovados({ hash: 'h1', gerado }, null), null, 'sem aprovação');
+  assert.equal(cenariosAprovados(null, { hash: 'h1' }), null);
+  assert.equal(cenariosAprovados({ hash: 'h1', gerado: { cenarios: [] } }, { hash: 'h1' }), null);
+});
+
+test('Jenkinsfile: APROVAR_CENARIOS desligado por padrão e só aprova quem clicou em Build', () => {
+  const jf = ler('Jenkinsfile');
+  assert.match(jf, /booleanParam\(name: 'APROVAR_CENARIOS', defaultValue: false/);
+  // a causa do build tem de ser uma pessoa: agendamento e webhook voltam a pedir o clique
+  assert.match(jf, /getBuildCauses\('hudson\.model\.Cause\$UserIdCause'\)/);
+  assert.match(jf, /if \(!quem\) \{[\s\S]*?return null/);
+  assert.match(jf, /if \(lista && !\(quem in lista\)\) \{[\s\S]*?return null/);
+  // story com bloqueio não é aprovada: o retorno do aprovar decide quem segue
+  assert.match(jf, /returnStatus: true, script: "node src\/cli\/index\.js temis aprovar/);
 });

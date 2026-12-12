@@ -32,7 +32,7 @@ Nenhum segredo vira parâmetro: todos entram por `withCredentials`, só durante 
 | Jira e Zephyr | `JIRA_URL`, `JIRA_AUTH` (`bearer` ou `basic`), `JIRA_USER`, `JIRA_PROJECT`, `JIRA_CAMPO_CRITERIOS`, `ZEPHYR_CYCLE` |
 | Onde os testes rodam | `EXECUTOR` (`jenkins`, `github`, `junit`), `JENKINS_API_URL`, `JENKINS_JOB`, `JENKINS_PARAMS`, `EXECUTOR_GITHUB_REPO`, `EXECUTOR_GITHUB_WORKFLOW`, `EXECUTOR_GITHUB_REF`, `EXECUTOR_JUNIT` |
 | IA da Atena | `IA_PROVIDER` (vazio ou um dos 12 provedores do [guia de IA](ia.md)), `IA_MODELO`, `IA_URL` |
-| Depois da execução | `MNEMOSINE_BUGS` (`off`, `propor`, `abrir`), `AVISAR_TEAMS`, `APROVADORES`, `HORAS_PARA_APROVAR` |
+| Depois da execução | `MNEMOSINE_BUGS` (`off`, `propor`, `abrir`), `AVISAR_TEAMS`, `APROVAR_CENARIOS`, `APROVADORES`, `HORAS_PARA_APROVAR` |
 
 Confira a política da empresa antes de ligar a IA com dados do Jira. Mesmo ligada, nada sai sem passar por `mascararDados`.
 
@@ -44,10 +44,26 @@ Confira a política da empresa antes de ligar a IA com dados do Jira. Mesmo liga
    - `temis conexoes` primeiro. Token vencido, certificado, proxy ou SSO aparecem aqui, antes de qualquer leitura ou escrita, e o build para com a causa de cada conexão.
    - `zeus <STORIES> --tarefas <TAREFAS>`. Cada story grava `saida/<STORY>/situacao.json`.
    - `scripts/situacao-esteira.mjs` lê as situações e diz como o build termina.
-4. **Aprovação da Têmis**: com Jira fora da máquina local, a Têmis pede uma pessoa antes de gravar no Zephyr. A esteira arquiva o `revisao-temis.md` e para no botão **Aprovar e gravar**. Quem clica fica registrado no `aprovacao-temis.json` (`TEMIS_APROVADO_POR` = usuário do Jenkins), e o Zeus roda de novo só para as stories aprovadas. Ninguém aprova pela pessoa: sem clique no prazo, o build é abortado.
+4. **Aprovação da Têmis**: com Jira fora da máquina local, a Têmis pede uma pessoa antes de gravar no Zephyr. Há dois jeitos:
+   - **Rodar direto (`APROVAR_CENARIOS` marcado):** você aprova ao clicar em **Build**. A esteira não para: aprova com o seu usuário e segue até o resultado no Zephyr. Veja a seção 5.
+   - **Parar no botão (padrão):** a esteira arquiva o `revisao-temis.md` e para em **Aprovar e gravar**. Sem clique no prazo, o build é abortado.
+
+   Nos dois casos, o nome de quem aprovou vai para o `aprovacao-temis.json` (`TEMIS_APROVADO_POR`), e o Zeus roda de novo só para as stories aprovadas. Story com bloqueio da Têmis (cenário repetido, sem passos, critério vago no rigor `bloquear`) nunca é aprovada: fica parada e o build termina amarelo.
 5. **Artefatos**: toda a `saida/` (relatórios, `.feature`, revisão, situação), menos o banco.
 
-## 5. Como o build termina
+## 5. Rodar direto com `APROVAR_CENARIOS`
+
+Marque **APROVAR_CENARIOS** em **Build with Parameters** e clique em **Build**: a esteira vai da story ao resultado sem parar.
+
+- **Quem aprova é quem clicou.** O usuário do Jenkins que disparou o build fica no `aprovacao-temis.json` (`maria.silva (APROVAR_CENARIOS no build #42)`) e na descrição do build.
+- **Só vale para uma pessoa.** Build disparado por agendamento, webhook ou outro job não aprova: a esteira volta a pedir o clique.
+- **`APROVADORES` continua valendo.** Preenchido, só os usuários da lista aprovam no disparo; os outros caem no botão.
+- **A Têmis continua revisando.** O check aprova o que passou nas regras; o que tem bloqueio fica parado.
+- **Com IA,** a rodada depois da aprovação usa os mesmos cenários que a Têmis revisou (não gera de novo), então a aprovação não se perde.
+
+Quando marcar: com o `.feature` revisado (`FEATURE`), ou quando o time confia nos cenários gerados para aquele tipo de story. Marcando sem ter visto os cenários, você aprova o que a Têmis liberou nas regras; o `revisao-temis.md` fica nos artefatos para conferir depois.
+
+## 6. Como o build termina
 
 | Resultado | Quando |
 | --- | --- |
@@ -60,13 +76,12 @@ A descrição do build traz uma linha por story (`✓ PROJ-101: 4 ok · 0 falha`
 
 O `situacao.json` também serve para outras ferramentas: `situacao` é `ok`, `parcial`, `falhas`, `aguardando_aprovacao`, `bloqueada` ou `erro`, com `totais`, `etapa` e uma `linha` pronta para mostrar.
 
-## 6. Primeira rodada
+## 7. Primeira rodada
 
 1. `STORIES=PROJ-101`, `TAREFAS=cenarios`, `DRY_RUN` ligado: confira o `.feature` nos artefatos.
 2. Revise o `.feature`, suba no repositório e rode com `FEATURE=features/PROJ-101.feature` e `TAREFAS=casos`.
 3. Desligue o `DRY_RUN` só depois de conferir uma rodada.
-
-**IA e aprovação:** com a IA ligada, a segunda rodada (depois do clique) gera os cenários de novo e eles podem mudar. Nesse caso, a Têmis pede outra aprovação e o build termina UNSTABLE. Com IA, prefira o caminho dos passos 1 e 2: o `.feature` revisado não muda entre as rodadas.
+4. Com a esteira conferida, o dia a dia vira: `STORIES`, `TAREFAS=tudo`, `APROVAR_CENARIOS` marcado, **Build**.
 
 ## Problemas comuns
 

@@ -83,6 +83,7 @@ Tudo fica em `saida/<STORY>/` (fora do Git):
 | `saida/eventos.jsonl` | Todos os passos de todos os agentes, para o painel (sem segredos) |
 | `revisao-temis.md` / `.json` | Revisão da Têmis: o que bloqueia, avisos e impressão digital dos cenários |
 | `aprovacao-temis.json` | Quem aprovou, quando e a impressão digital aprovada |
+| `cenarios-em-revisao.json` | Cenários que esperam a aprovação; com IA, aprovados, são usados na rodada seguinte em vez de gerar de novo |
 | `saida/historico/cenarios.json` | Histórico de cada cenário (por camada) para a triagem da Mnemósine |
 | `saida/historico/erros.json` | Memória de erros da Mnemósine: assinatura, vezes, casos e bugs |
 | `saida/temis/` | `tempos.jsonl` (tempo de cada etapa), `incidentes.md` (erros escalados) e `relatorio-<dia>.md` |

@@ -8,7 +8,8 @@ Esteira no Jenkins e escritório em container. Decisões em [ADR 0034](docs/adr/
 
 ### Adicionado
 - **Jenkinsfile novo:** várias stories por build (`STORIES`), `TAREFAS`, executor (`jenkins`, `github`, `junit`), os 12 provedores de IA com `IA_MODELO` e `IA_URL`, `JIRA_AUTH`/`JIRA_USER`, `MNEMOSINE_BUGS` e aviso no Teams. Testa as conexões antes de qualquer escrita e pede cada credencial só quando o parâmetro usa aquele sistema. [Guia da esteira](docs/guias/esteira-jenkins.md).
-- **Aprovação da Têmis no Jenkins:** a esteira arquiva a revisão e para no botão "Aprovar e gravar"; quem clica fica registrado (`TEMIS_APROVADO_POR`) e o Zeus segue só com as stories aprovadas. `APROVADORES` limita quem pode aprovar; sem clique no prazo, o build é abortado.
+- **Aprovação da Têmis no Jenkins:** com o check `APROVAR_CENARIOS`, quem clica em Build aprova e a esteira roda direto até o resultado; sem o check, ela para no botão "Aprovar e gravar". Quem aprovou fica registrado (`TEMIS_APROVADO_POR`) e o Zeus segue só com as stories aprovadas. Agendamento e webhook nunca aprovam; `APROVADORES` limita quem pode; story com bloqueio não é aprovada.
+- **Aprovação com IA não se perde:** os cenários que esperam aprovação ficam em `cenarios-em-revisao.json`; aprovados, a rodada seguinte usa esses mesmos em vez de gerar de novo.
 - **`saida/<STORY>/situacao.json`:** como cada story terminou (`ok`, `parcial`, `falhas`, `aguardando_aprovacao`, `bloqueada`, `erro`), lido por `scripts/situacao-esteira.mjs`. Teste reprovado deixa o build UNSTABLE; esteira quebrada, FAILURE.
 - **`docker-compose.yml`:** escritório de pé (`docker compose up -d`), painel só em `127.0.0.1:4848`, memória em volume, `init`, reinício automático e perfil `demo` com o mock. [Guia do Docker](docs/guias/docker.md).
 - **`PAINEL_HOST`:** o painel pode escutar em `0.0.0.0` dentro do container; só valores locais ou `0.0.0.0` são aceitos e a checagem do Host continua.

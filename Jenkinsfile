@@ -65,6 +65,7 @@ pipeline {
     // ---- depois da execução
     choice(name: 'MNEMOSINE_BUGS', choices: ['off', 'propor', 'abrir'], description: 'Falha nova: off · propor (rascunho em saida/) · abrir (cria o bug no Jira, sem duplicar)')
     booleanParam(name: 'AVISAR_TEAMS', defaultValue: false, description: 'O Eco avisa no Teams (credencial agentes-teams-webhook)')
+    booleanParam(name: 'APROVAR_CENARIOS', defaultValue: false, description: 'Aprovo os cenários da Têmis ao disparar: a esteira roda direto, sem parar no botão. Seu usuário fica registrado como aprovador. Só vale para build iniciado por uma pessoa e listada em APROVADORES (se preenchido). Cenários com bloqueio continuam parados.')
     string(name: 'APROVADORES', defaultValue: '', description: 'Quem pode aprovar os cenários (usuários ou grupos do Jenkins, separados por vírgula). Vazio = quem tiver permissão no job.')
     string(name: 'HORAS_PARA_APROVAR', defaultValue: '1', description: 'Por quanto tempo o build espera a aprovação da Têmis')
   }
@@ -132,23 +133,29 @@ pipeline {
             // aprovação da Têmis na tela do Jenkins: quem clica fica registrado no aprovacao-temis.json
             if (s.AGUARDANDO) {
               archiveArtifacts artifacts: 'saida/**/revisao-temis.md', allowEmptyArchive: true
-              def aprovador
-              timeout(time: params.HORAS_PARA_APROVAR.toInteger(), unit: 'HOURS') {
-                def pedido = [
-                  message: "A Têmis revisou os cenários de ${s.AGUARDANDO}. Confira revisao-temis.md nos artefatos deste build. Gravar no Zephyr?",
-                  ok: 'Aprovar e gravar',
-                  submitterParameter: 'APROVADOR',
-                ]
-                if (params.APROVADORES?.trim()) pedido.submitter = params.APROVADORES.trim()
-                aprovador = input(pedido)
-              }
-              withEnv(["TEMIS_APROVADO_POR=${aprovador}"]) {
-                for (st in s.AGUARDANDO.split(' ')) {
-                  sh "node src/cli/index.js temis aprovar ${st}"
+              // quem aprova é sempre uma pessoa: quem marcou APROVAR_CENARIOS ao clicar em Build, ou quem clicar no botão
+              def aprovador = aprovadoNoDisparo()
+              if (!aprovador) {
+                timeout(time: params.HORAS_PARA_APROVAR.toInteger(), unit: 'HOURS') {
+                  def pedido = [
+                    message: "A Têmis revisou os cenários de ${s.AGUARDANDO}. Confira revisao-temis.md nos artefatos deste build. Gravar no Zephyr?",
+                    ok: 'Aprovar e gravar',
+                    submitterParameter: 'APROVADOR',
+                  ]
+                  if (params.APROVADORES?.trim()) pedido.submitter = params.APROVADORES.trim()
+                  aprovador = input(pedido)
                 }
               }
-              rodarZeus(s.AGUARDANDO.split(' ') as List)
+              // story com bloqueio da Têmis não é aprovada (nem com o check): segue bloqueada e o build fica amarelo
+              def aprovadas = []
+              withEnv(["TEMIS_APROVADO_POR=${aprovador}"]) {
+                for (st in s.AGUARDANDO.split(' ')) {
+                  if (sh(returnStatus: true, script: "node src/cli/index.js temis aprovar ${st}") == 0) aprovadas << st
+                }
+              }
+              if (aprovadas) rodarZeus(aprovadas)
               s = lerSituacao(stories())
+              if (params.APROVAR_CENARIOS && aprovador?.contains('APROVAR_CENARIOS')) s.RESUMO = "aprovado no disparo por ${aprovador.tokenize(' ')[0]} · ${s.RESUMO}"
             }
 
             currentBuild.description = s.RESUMO.take(250)
@@ -190,6 +197,25 @@ def comCredenciais(Closure corpo) {
     extras << 'AVISOS_CANAIS=teams'
   }
   withEnv(extras) { withCredentials(creds) { corpo() } }
+}
+
+// APROVAR_CENARIOS: a aprovação é de quem clicou em Build. Agendamento, webhook ou outro job não aprovam:
+// nesses casos (e se a pessoa não estiver em APROVADORES) a esteira volta a pedir o clique.
+def aprovadoNoDisparo() {
+  if (!params.APROVAR_CENARIOS) return null
+  def causa = currentBuild.getBuildCauses('hudson.model.Cause$UserIdCause')
+  def quem = causa ? (causa[0].userId ?: causa[0].userName) : null
+  if (!quem) {
+    echo 'APROVAR_CENARIOS vale só para build iniciado por uma pessoa (não por agendamento ou webhook): a esteira vai pedir a aprovação.'
+    return null
+  }
+  def lista = params.APROVADORES?.trim() ? params.APROVADORES.split(/\s*,\s*/) as List : []
+  if (lista && !(quem in lista)) {
+    echo "${quem} não está em APROVADORES: a esteira vai pedir a aprovação a quem está."
+    return null
+  }
+  echo "Cenários aprovados no disparo por ${quem} (APROVAR_CENARIOS)."
+  return "${quem} (APROVAR_CENARIOS no build #${env.BUILD_NUMBER})"
 }
 
 // o código de saída não decide o build: quem decide é a situação de cada story (situacao.json)

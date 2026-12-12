@@ -26,6 +26,7 @@ import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
 import { conferirConfiguracao, criarTemis, faltasDaCamada } from './temis.js';
 import { agentesDoPonto, agentesMarkdown, chamarAgente, erroDoAgente, lerRegistro, montarEntrada, PONTOS } from './jano.js';
 import { existsSync } from 'node:fs';
+import { lerJsonOu } from '../core/arquivos.js';
 
 // Casa cada caso do relatório do Jenkins com a chave do Zephyr: pela chave no nome (PROJ-T12) ou pelo nome do cenário.
 const normalizar = s =>
@@ -264,7 +265,10 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     const ia = criarIA(cfg);
     gerado = ponto.ler('cenarios');
     if (gerado) atena(`retomando: ${gerado.cenarios.length} cenário(s) do pedido anterior (não gera de novo)`);
-    else {
+    // com IA, gerar de novo pode mudar os cenários e invalidar a aprovação: usa os que a pessoa aprovou (ADR 0034)
+    else if (ia && (gerado = cenariosAprovados(await lerJsonOu(join(pasta, CENARIOS_EM_REVISAO), null), await lerJsonOu(join(pasta, 'aprovacao-temis.json'), null)))) {
+      atena(`${gerado.cenarios.length} cenário(s) aprovados antes (não gera de novo)`);
+    } else {
       gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
       if (gerado.cenarios.length) ponto.gravar('cenarios', gerado);
     }
@@ -286,6 +290,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   // portão da Têmis: nada vai para o Zephyr sem passar pelas regras (e, fora da máquina local, por uma pessoa)
   const portao = await temis.portao({ pastaStory: pasta, cenarios: gerado.cenarios, novos, avaliacao, revisado: textoRevisado !== null });
   if (!portao.liberado) {
+    if (portao.aguardando) await writeFile(join(pasta, CENARIOS_EM_REVISAO), JSON.stringify({ hash: portao.revisao.hash, gerado }));
     temis.encerrar();
     emitir(cfg, { agente: 'Zeus', tipo: 'fluxo_fim', story: storyKey, titulo: story.titulo, bloqueado: true, motivo: portao.aguardando ? 'aprovacao' : 'revisao', pontos: avaliacao.pontos, totais: { pass: 0, fail: 0, skip: 0 } });
     return {
@@ -562,6 +567,14 @@ export function linhaDoResultado(story, r, erro = null) {
 // Puro: como a story terminou, numa palavra que uma esteira (Jenkins, GitHub Actions) entende sem ler o log.
 // ok · falhas (teste reprovado: a esteira funcionou e achou defeito) · aguardando_aprovacao · bloqueada ·
 // parcial (parou na tarefa pedida) · erro (a esteira não conseguiu terminar)
+// cenários que esperam a aprovação da Têmis, guardados com a impressão digital revisada
+export const CENARIOS_EM_REVISAO = 'cenarios-em-revisao.json';
+// devolve os cenários guardados só se a aprovação é exatamente desses cenários (mesma impressão digital)
+export function cenariosAprovados(salvo, aprovacao) {
+  if (!salvo?.hash || !Array.isArray(salvo.gerado?.cenarios) || !salvo.gerado.cenarios.length) return null;
+  return aprovacao?.hash === salvo.hash ? salvo.gerado : null;
+}
+
 export function situacaoDoFluxo(story, r, erro = null) {
   const base = { story, ts: new Date().toISOString(), linha: linhaDoResultado(story, r, erro) };
   if (erro) return { ...base, situacao: 'erro', etapa: erro.etapa || null, msg: String(erro.message || erro).slice(0, 300) };

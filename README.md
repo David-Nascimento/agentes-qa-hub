@@ -8,7 +8,7 @@
 
 Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
 
-**Versão 1.0:** a esteira completa roda de ponta a ponta. A story que cai em "Em teste" no Jira entra sozinha na fila, passa pelas cinco etapas e termina com os resultados no Zephyr; quando um caso falha, vira bug no Jira, sem duplicar, e o time é avisado no Teams. Tudo testado no mock (272 testes); a validação no Jira, no Zephyr e no Teams da empresa é o próximo passo.
+**Versão 1.0:** a esteira completa roda de ponta a ponta. A story que cai em "Em teste" no Jira entra sozinha na fila, passa pelas cinco etapas e termina com os resultados no Zephyr; quando um caso falha, vira bug no Jira, sem duplicar, e o time é avisado no Teams. Tudo testado no mock (274 testes); a validação no Jira, no Zephyr e no Teams da empresa é o próximo passo.
 
 ![Fluxo: o Cairós traz as stories do quadro do Jira e a Héstia cuida da fila; story → Atena → Hermes → Hefesto → resultado no Zephyr; o Zeus orquestra uma ou várias stories, a Têmis supervisiona e revisa antes de gravar, a Íris e a Mnemósine analisam e cuidam dos bugs, o Jano abre a porta para agentes de fora, o Argos vigia as pipelines e o Eco avisa no Teams ou por e-mail](docs/img/fluxo.png)
 
@@ -37,7 +37,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 272 testes
+npm test                      # 274 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -191,7 +191,7 @@ As skills chamam os comandos `npm run …`: o Antigravity raciocina e conversa, 
 
 ## Na esteira
 
-- **Jenkinsfile:** uma ou mais stories por build, com tarefas, executor (Jenkins, GitHub Actions ou JUnit), os 12 provedores de IA, `JIRA_AUTH` e avisos no Teams. Testa as conexões antes de tudo e **aprova os cenários da Têmis no próprio Jenkins** (quem clica fica registrado). Teste reprovado deixa o build amarelo (UNSTABLE); esteira quebrada, vermelho. Começa com `DRY_RUN` ligado e pega os segredos só das credenciais do Jenkins. [Guia da esteira](docs/guias/esteira-jenkins.md).
+- **Jenkinsfile:** uma ou mais stories por build, com tarefas, executor (Jenkins, GitHub Actions ou JUnit), os 12 provedores de IA, `JIRA_AUTH` e avisos no Teams. Testa as conexões antes de tudo e **aprova os cenários da Têmis no próprio Jenkins**: marque `APROVAR_CENARIOS` ao clicar em Build e a esteira roda direto até o fim (quem disparou fica registrado como aprovador). Teste reprovado deixa o build amarelo (UNSTABLE); esteira quebrada, vermelho. Começa com `DRY_RUN` ligado e pega os segredos só das credenciais do Jenkins. [Guia da esteira](docs/guias/esteira-jenkins.md).
 - **Docker:** `docker compose up -d` deixa o escritório de pé, com o painel em `http://localhost:4848` (só nesta máquina), a memória num volume e verificação de saúde; `docker compose --profile demo up demo mock` mostra tudo com o mock. Comandos avulsos: `docker run --rm --init --env-file .env -v "$(pwd)/saida:/app/saida" agentes-qa-hub zeus PROJ-101`. A imagem roda sem root e nunca leva o `.env`. [Guia do Docker](docs/guias/docker.md).
 - **CI:** em todo push e PR, testes em Linux e Windows (Node 22 e 24), varredura de segredos, Gitleaks, build da imagem e a demonstração do compose rodando uma story de ponta a ponta.
 
@@ -225,7 +225,7 @@ agentes-qa-hub/
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (272 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (274 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
