@@ -2,6 +2,22 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.1] - 2026-12-12
+
+Segurança e CI, a partir de uma revisão estática da 1.1.0. Decisões em [ADR 0036](docs/adr/0036-ambiente-minimo-e-tetos.md).
+
+### Segurança
+- **Tokens não descem para processos filhos.** O comando de um agente do Jano e o comando local do Hefesto rodam com o ambiente mínimo do sistema, não com o `.env` inteiro. O Jano passa só o `tokenEnv` do agente (agora também para `comando`); o Hefesto, só o que estiver em `EXECUTOR_LOCAL_VARIAVEIS` (nomes ou prefixos com `*`). Credenciais do projeto nunca passam, e declarar uma é erro.
+- **Chave de story validada** no `zeus`, no `executarFluxo`, no `temis aprovar` e antes de gravar `situacao.json`: `../algo` não vira caminho fora de `saida/`.
+- **Tetos de leitura:** ZIP do artefato (entradas, por arquivo e total, com o zlib parando no teto mesmo se o cabeçalho mentir; só os `.xml` são abertos; artefato grande nem é baixado) e JUnit em disco (quantidade, por arquivo e total). Estourou, erro claro de `dados` sem derrubar o processo.
+
+### Corrigido
+- **Demo do compose sem `JENKINS_JOB`:** a story parava na conferência do `.env`. O serviço `demo` ganhou `JENKINS_JOB`, `JIRA_PROJECT` e `POLL_MS`, e o `pedir` da demo vai até o fim.
+- **CI:** o job Docker não mascara mais a falha (`|| true`): espera código 1 e `PIOR=falhas`, o que o mock produz.
+
+### Alterado
+- **CI endurecido:** `timeout-minutes` em cada job, `concurrency` cancelando a execução velha do mesmo branch e actions pinadas pelo commit.
+
 ## [1.1.0] - 2026-12-12
 
 Painel em pixel art e quadro da esteira fora da parede. Decisão em [ADR 0035](docs/adr/0035-painel-em-pixel-art.md).

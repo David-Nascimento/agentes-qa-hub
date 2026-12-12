@@ -30,11 +30,14 @@ services:
     image: agentes-qa-hub:local
     command: ["escritorio", "--sem-argos"]
     init: true
-    environment:
+    environment:            # valores do mock, fictícios (os mesmos do .env.example)
       JIRA_TOKEN: token-do-mock
+      JIRA_PROJECT: PROJ
       JENKINS_USER: admin
       JENKINS_TOKEN: token-do-mock
+      JENKINS_JOB: karate-api-tests
       ZEPHYR_CYCLE: PROJ-C1
+      POLL_MS: "500"
     ports:
       - "127.0.0.1:4849:4848"
     volumes:

@@ -12,7 +12,7 @@ import { userInfo } from 'node:os';
 import { emitir } from '../core/eventos.js';
 import { logger } from '../core/log.js';
 import { erroCom, orientar, resumirErro } from '../core/erros.js';
-import { ehLocal } from '../core/config.js';
+import { ehChaveDeStory, ehLocal } from '../core/config.js';
 import { PROVEDORES, nomeDoProvedor, precisaDeChave } from '../integracoes/ia.js';
 
 export const NOMES_ETAPA = { 1: 'ler a story', 2: 'critérios e cenários', 3: 'casos no Zephyr', 4: 'build no Jenkins', 5: 'gravar resultados' };
@@ -305,6 +305,7 @@ async function lerJson(arquivo) {
 
 // ------------------------------------------------------------------ aprovação pela pessoa (CLI)
 export async function aprovar(story, { saida = 'saida', por = quemSou(), agora = () => Date.now() } = {}) {
+  if (!ehChaveDeStory(story)) throw erroCom(`Têmis: "${String(story).slice(0, 60)}" não é uma chave de story`, 'configuracao', 'Ex.: npm run temis -- aprovar PROJ-101');
   const pastaStory = join(saida, story);
   const revisao = await lerJson(join(pastaStory, 'revisao-temis.json'));
   if (!revisao) throw erroCom(`Têmis: não há revisão da ${story}`, 'fluxo', `Rode antes: npm run zeus -- ${story}`);

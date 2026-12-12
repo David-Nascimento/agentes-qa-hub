@@ -1,7 +1,13 @@
 // Configuração lida do ambiente (.env). Nenhum segredo fica no código.
+import { ehCredencialDoProjeto, lerNomesDeVariaveis } from './ambiente-filho.js';
+
 const env = process.env;
 
 const url = v => (v || '').replace(/\/$/, '');
+
+// chave de story do Jira (PROJ-101). Vira nome de pasta em saida/: nada de "../" nem separador de caminho.
+export const CHAVE_DE_STORY = /^[A-Z][A-Z0-9_]*-\d+$/;
+export const ehChaveDeStory = k => typeof k === 'string' && CHAVE_DE_STORY.test(k);
 const lista = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
 
@@ -85,7 +91,7 @@ export function carregarConfig(e = env) {
         ref: (e.EXECUTOR_GITHUB_REF || 'main').trim(),
         artefato: (e.EXECUTOR_GITHUB_ARTEFATO || '').trim(), // vazio = o que tiver "junit", "test" ou "result" no nome
       },
-      local: { comando: (e.EXECUTOR_LOCAL_COMANDO || '').trim(), pasta: e.EXECUTOR_LOCAL_PASTA || '.' },
+      local: { comando: (e.EXECUTOR_LOCAL_COMANDO || '').trim(), pasta: e.EXECUTOR_LOCAL_PASTA || '.', variaveis: variaveisDoFilho(e.EXECUTOR_LOCAL_VARIAVEIS, 'EXECUTOR_LOCAL_VARIAVEIS') },
       junit: (e.EXECUTOR_JUNIT || '').trim(), // arquivo .xml, pasta (lê todos os .xml) ou pasta/*.xml
     },
     // Camadas (ADR 0016): a mesma story testada em API, web e app, cada uma no seu executor.
@@ -191,6 +197,18 @@ export function carregarConfig(e = env) {
   return cfg;
 }
 
+// EXECUTOR_LOCAL_VARIAVEIS=BASE_URL,CYPRESS_*: o que o comando local recebe além do mínimo do sistema (ADR 0036).
+// As credenciais do projeto nunca passam, nem declaradas: declarar uma é erro, para ninguém achar que passou.
+function variaveisDoFilho(texto, nome) {
+  const { nomes, invalidos } = lerNomesDeVariaveis(texto);
+  const proibidos = nomes.filter(ehCredencialDoProjeto);
+  if (invalidos.length || proibidos.length) {
+    const motivo = invalidos.length ? `nome inválido: ${invalidos.join(', ')}` : `${proibidos.join(', ')} é credencial do projeto e não vai para o comando local`;
+    throw Object.assign(new Error(`${nome}: ${motivo}`), { categoria: 'configuracao', acao: `Liste no ${nome} só nomes de variáveis (ou prefixos com *) que os seus testes usam, sem os tokens do Jira, Jenkins, GitHub e IA.` });
+  }
+  return nomes;
+}
+
 // Uma camada: EXECUTOR_WEB=github, EXECUTOR_WEB_GITHUB_REPO=…, EXECUTOR_APP_LOCAL_COMANDO=…, EXECUTOR_API_JENKINS_JOB=…
 export function lerCamada(e, nomeBruto) {
   const nome = nomeBruto.toLowerCase();
@@ -201,7 +219,7 @@ export function lerCamada(e, nomeBruto) {
     tipo: (e[P] || 'jenkins').trim().toLowerCase(),
     jenkinsJob: v('JENKINS_JOB') || (e.JENKINS_JOB || '').trim(),
     github: { repo: v('GITHUB_REPO'), workflow: v('GITHUB_WORKFLOW'), ref: v('GITHUB_REF') || 'main', artefato: v('GITHUB_ARTEFATO') },
-    local: { comando: v('LOCAL_COMANDO'), pasta: v('LOCAL_PASTA') || '.' },
+    local: { comando: v('LOCAL_COMANDO'), pasta: v('LOCAL_PASTA') || '.', variaveis: variaveisDoFilho(v('LOCAL_VARIAVEIS') || e.EXECUTOR_LOCAL_VARIAVEIS, `${P}_LOCAL_VARIAVEIS`) },
     junit: v('JUNIT'),
     quando: lerRegras(v('QUANDO')), // vazio = o nome da camada em qualquer sinal da story
   };

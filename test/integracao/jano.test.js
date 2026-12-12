@@ -117,3 +117,16 @@ test('agente que bloqueia e falha para o fluxo na etapa dele, antes do Zephyr; s
   const r = await executarFluxo(cfg, 'PROJ-102', { saida: pasta });
   assert.equal(r.agentes, undefined);
 });
+
+test('comando: o agente de fora não vê as credenciais do projeto, só o tokenEnv dele (ADR 0036)', async () => {
+  const antes = { ...process.env };
+  Object.assign(process.env, { JIRA_TOKEN: 't-jira-fict', JENKINS_TOKEN: 't-jk-fict', IA_API_KEY: 't-ia-fict', TEAMS_WEBHOOK_URL: 'https://fict', ARES_TOKEN: 't-ares-fict', OUTRA_COISA: 'x' });
+  try {
+    const d = def({ comando: node("const n=['JIRA_TOKEN','JENKINS_TOKEN','IA_API_KEY','TEAMS_WEBHOOK_URL','ARES_TOKEN','OUTRA_COISA'].filter(k=>process.env[k]);console.log(JSON.stringify({status:'ok',resumo:n.join(' ')||'nada'}))"), tokenEnv: 'ARES_TOKEN' });
+    const r = await chamarAgente(d, {});
+    assert.equal(r.status, 'ok');
+    assert.equal(r.resumo, 'ARES_TOKEN');
+  } finally {
+    for (const k of ['JIRA_TOKEN', 'JENKINS_TOKEN', 'IA_API_KEY', 'TEAMS_WEBHOOK_URL', 'ARES_TOKEN', 'OUTRA_COISA']) if (k in antes) process.env[k] = antes[k]; else delete process.env[k];
+  }
+});

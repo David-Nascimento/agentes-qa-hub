@@ -7,7 +7,15 @@ const FIM_DIRETORIO = 0x06054b50;
 const ENTRADA_CENTRAL = 0x02014b50;
 const CABECALHO_LOCAL = 0x04034b50;
 
-export function lerZip(dados) {
+// Tetos (ADR 0036): um artefato de JUnit tem poucos arquivos pequenos. Um ZIP fora disso (bomba de
+// descompressão, artefato errado) vira erro claro em vez de encher a memória e derrubar o processo.
+export const LIMITES_ZIP = { entradas: 10000, porArquivo: 50 * 1024 * 1024, total: 200 * 1024 * 1024 };
+const erroDeTeto = msg => Object.assign(new Error(`ZIP: ${msg}`), { categoria: 'dados', acao: 'Publique no artefato só os .xml do JUnit (actions/upload-artifact) e confira o EXECUTOR_GITHUB_ARTEFATO.' });
+const mb = n => (n >= 1024 * 1024 ? `${Math.round(n / 1024 / 1024)} MB` : `${Math.ceil(n / 1024)} KB`);
+
+// filtro: só descompacta (e só conta no teto) os arquivos que interessam, ex.: nome => nome.endsWith('.xml')
+export function lerZip(dados, { filtro = () => true, ...limites } = {}) {
+  const teto = { ...LIMITES_ZIP, ...limites };
   const buf = Buffer.from(dados);
   let fim = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) {
@@ -15,6 +23,8 @@ export function lerZip(dados) {
   }
   if (fim < 0) throw Object.assign(new Error('O artefato não é um ZIP válido'), { categoria: 'dados', acao: 'Confira o nome do artefato em EXECUTOR_GITHUB_ARTEFATO.' });
   const total = buf.readUInt16LE(fim + 10);
+  if (total > teto.entradas) throw erroDeTeto(`o artefato tem ${total} arquivos (o teto é ${teto.entradas})`);
+  let soma = 0;
   let p = buf.readUInt32LE(fim + 16);
   const arquivos = [];
   for (let n = 0; n < total; n++) {
@@ -22,21 +32,33 @@ export function lerZip(dados) {
     const flags = buf.readUInt16LE(p + 8);
     const metodo = buf.readUInt16LE(p + 10);
     const tamanho = buf.readUInt32LE(p + 20);
+    const descomprimido = buf.readUInt32LE(p + 24);
     const tamNome = buf.readUInt16LE(p + 28);
     const tamExtra = buf.readUInt16LE(p + 30);
     const tamComentario = buf.readUInt16LE(p + 32);
     const local = buf.readUInt32LE(p + 42);
     const nome = buf.toString(flags & 0x800 ? 'utf8' : 'latin1', p + 46, p + 46 + tamNome);
     p += 46 + tamNome + tamExtra + tamComentario;
-    if (nome.endsWith('/')) continue; // pasta
+    if (nome.endsWith('/') || !filtro(nome)) continue; // pasta, ou arquivo que não interessa
     if (tamanho === 0xffffffff || local === 0xffffffff) throw new Error(`ZIP: ${nome} usa ZIP64, que não é suportado`);
     if (flags & 0x1) throw new Error(`ZIP: ${nome} está criptografado`);
+    if (descomprimido > teto.porArquivo) throw erroDeTeto(`${nome} tem ${mb(descomprimido)} descompactado (o teto por arquivo é ${mb(teto.porArquivo)})`);
     if (buf.readUInt32LE(local) !== CABECALHO_LOCAL) throw new Error(`ZIP: cabeçalho de ${nome} corrompido`);
     const inicio = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const bruto = buf.subarray(inicio, inicio + tamanho);
-    if (metodo === 0) arquivos.push({ nome, dados: Buffer.from(bruto) });
-    else if (metodo === 8) arquivos.push({ nome, dados: inflateRawSync(bruto) });
-    else throw new Error(`ZIP: ${nome} usa compressão ${metodo}, que não é suportada`);
+    let conteudo;
+    if (metodo === 0) conteudo = Buffer.from(bruto);
+    else if (metodo === 8) {
+      // o tamanho declarado pode mentir: o próprio zlib para no teto
+      try { conteudo = inflateRawSync(bruto, { maxOutputLength: teto.porArquivo }); } catch (e) {
+        if (e.code === 'ERR_BUFFER_TOO_LARGE' || e instanceof RangeError) throw erroDeTeto(`${nome} passa de ${mb(teto.porArquivo)} descompactado`);
+        throw new Error(`ZIP: ${nome} não descompacta (${e.code || e.message})`);
+      }
+    } else throw new Error(`ZIP: ${nome} usa compressão ${metodo}, que não é suportada`);
+    if (conteudo.length > teto.porArquivo) throw erroDeTeto(`${nome} passa de ${mb(teto.porArquivo)}`);
+    soma += conteudo.length;
+    if (soma > teto.total) throw erroDeTeto(`o artefato passa de ${mb(teto.total)} descompactado`);
+    arquivos.push({ nome, dados: conteudo });
   }
   return arquivos;
 }

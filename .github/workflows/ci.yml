@@ -8,18 +8,27 @@ on:
 permissions:
   contents: read
 
+# um push novo no mesmo branch (ou PR) cancela a execução anterior, que já ficou velha
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# actions pinadas pelo commit (a tag pode ser movida); o comentário diz a versão. Para atualizar:
+#   git ls-remote --tags https://github.com/actions/checkout.git | grep v4
+
 jobs:
   testes:
     name: Testes (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
       - name: Testes (unidade, integração com mock e pacote do Antigravity)
@@ -30,19 +39,21 @@ jobs:
   gitleaks:
     name: Gitleaks (histórico completo)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker:
     name: Imagem Docker
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Build
         run: docker build -t agentes-qa-hub:ci .
       - name: Roda, sem root e sem .env
@@ -65,10 +76,17 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4849/)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: exemplo.com' http://127.0.0.1:4849/)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:4849/)" = 405
-          # uma story de ponta a ponta contra o mock, e a esteira lendo a situação
-          docker compose exec -T demo node src/cli/index.js zeus PROJ-101 || true
+          # uma story de ponta a ponta contra o mock, e a esteira lendo a situação.
+          # O mock reprova 1 teste de propósito: o esperado é sair com 1 e PIOR=falhas. Outro código
+          # (2 = argumento, travou, caiu) ou outra situação é defeito e derruba o job.
+          set +e
+          docker compose exec -T demo node src/cli/index.js zeus PROJ-101
+          codigo=$?
+          set -e
+          echo "zeus saiu com $codigo"
           docker compose exec -T demo node scripts/situacao-esteira.mjs PROJ-101 | tee situacao.txt
-          ! grep -q '^PIOR=erro' situacao.txt
+          test "$codigo" = 1
+          grep -qx 'PIOR=falhas' situacao.txt
       - name: Logs do escritório
         if: failure()
         run: docker compose --profile demo logs

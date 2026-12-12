@@ -24,6 +24,7 @@ import { logger } from '../core/log.js';
 import { comStory, emitir, storyAtual } from '../core/eventos.js';
 import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
 import { conferirConfiguracao, criarTemis, faltasDaCamada } from './temis.js';
+import { ehChaveDeStory } from '../core/config.js';
 import { agentesDoPonto, agentesMarkdown, chamarAgente, erroDoAgente, lerRegistro, montarEntrada, PONTOS } from './jano.js';
 import { existsSync } from 'node:fs';
 import { lerJsonOu } from '../core/arquivos.js';
@@ -144,6 +145,8 @@ export function resumoMarkdown(r) {
 
 // Fluxo completo. Se algo falhar, o erro sai resumido e diz qual etapa e qual agente falharam (ErroEtapa).
 export async function executarFluxo(cfg, storyKey, opcoes = {}) {
+  // a chave vira pasta em saida/: fora do formato do Jira, para antes de qualquer arquivo ou chamada
+  if (!ehChaveDeStory(storyKey)) throw erroCom(`Zeus: "${String(storyKey).slice(0, 60)}" não é uma chave de story (ex.: PROJ-101)`, 'configuracao', 'Use a chave do Jira: letras maiúsculas, hífen e número.');
   // cada story roda no seu contexto: eventos e logs saem com a story certa (ADR 0024)
   if (storyAtual() !== storyKey) return comStory(storyKey, () => executarFluxo(cfg, storyKey, opcoes), { varias: !!opcoes.varias });
   const atual = { n: 0, agente: 'Zeus', acao: `preparar o fluxo da ${storyKey}` };

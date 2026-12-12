@@ -10,10 +10,11 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { criarClienteJenkins, caminhoJob, motivo } from '../integracoes/jenkins.js';
 import { criarExecucaoGitHub } from '../integracoes/github-execucao.js';
-import { lerVariosJUnit } from '../core/junit.js';
+import { lerVariosJUnit, passouDoTeto } from '../core/junit.js';
 import { lerZip } from '../core/zip.js';
 import { logger } from '../core/log.js';
 import { erroCom } from '../core/erros.js';
+import { ambienteDoFilho } from '../core/ambiente-filho.js';
 
 export { caminhoJob, motivo };
 
@@ -82,6 +83,9 @@ export function criarHefesto(cfg) {
   async function lerArquivos(caminho, base) {
     const arquivos = await arquivosJUnit(caminho, base);
     if (!arquivos.length) throw erroCom(`Hefesto: nenhum .xml em ${caminho}`, 'configuracao', 'Ligue o reporter JUnit do executor e confira o EXECUTOR_JUNIT.');
+    const tamanhos = await Promise.all(arquivos.map(async f => ({ nome: f, bytes: (await stat(f)).size })));
+    const teto = passouDoTeto(tamanhos);
+    if (teto) throw erroCom(`Hefesto: JUnit grande demais: ${teto}`, 'dados', 'Confira o EXECUTOR_JUNIT: ele deve apontar só para os .xml do relatório de testes.');
     const textos = await Promise.all(arquivos.map(async f => ({ nome: f, texto: await readFile(f, 'utf8') })));
     log(`JUnit: ${arquivos.length} arquivo(s) em ${caminho}`);
     return lerVariosJUnit(textos);
@@ -135,7 +139,7 @@ export function criarHefesto(cfg) {
     if (!escolhido) {
       log(`${workflow} #${run.run_number} não publicou artefato${artefato ? ` "${artefato}"` : ''} com o JUnit (actions/upload-artifact)`);
     } else {
-      const xmls = lerZip(await gh.baixar(escolhido)).filter(a => /\.xml$/i.test(a.nome));
+      const xmls = lerZip(await gh.baixar(escolhido), { filtro: nome => /\.xml$/i.test(nome) }); // fotos e vídeos do artefato nem são abertos
       casos = lerVariosJUnit(xmls.map(a => ({ nome: a.nome, texto: a.dados.toString('utf8') })));
       log(`JUnit: ${xmls.length} arquivo(s) no artefato "${escolhido.name}"`);
     }
@@ -148,10 +152,10 @@ export function criarHefesto(cfg) {
     };
   }
 
-  function rodarComando(comando, pasta) {
+  function rodarComando(comando, pasta, variaveis = []) {
     return new Promise((ok, falha) => {
       const inicio = Date.now();
-      const filho = spawn(comando, { cwd: pasta, shell: true, env: process.env, windowsHide: true });
+      const filho = spawn(comando, { cwd: pasta, shell: true, env: ambienteDoFilho({ extras: variaveis }), windowsHide: true });
       const fim = [];
       const guardar = d => { fim.push(String(d)); if (fim.length > 40) fim.shift(); };
       filho.stdout.on('data', guardar);
@@ -163,14 +167,14 @@ export function criarHefesto(cfg) {
   }
 
   async function viaLocal() {
-    const { comando, pasta } = cfg.executor.local;
+    const { comando, pasta, variaveis = [] } = cfg.executor.local;
     const job = `local · ${comando}`;
     if (cfg.dryRun) {
       log(`[dry-run] rodaria "${comando}" em ${pasta}`);
       return { simulado: true, job, casos: [] };
     }
     log(`Rodando "${comando}" em ${resolve(pasta)}`);
-    const r = await rodarComando(comando, pasta);
+    const r = await rodarComando(comando, pasta, variaveis);
     let casos;
     try {
       casos = await lerArquivos(cfg.executor.junit, pasta);

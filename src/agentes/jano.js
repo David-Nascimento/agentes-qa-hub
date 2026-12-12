@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ambienteDoFilho, ehCredencialDoProjeto } from '../core/ambiente-filho.js';
 import { erroCom } from '../core/erros.js';
 import { mascararDados } from '../integracoes/ia.js';
 
@@ -35,6 +36,7 @@ export function validarDefinicao(d, arquivo = '') {
     else if (!ehLocal(d.url) && !d.url.startsWith('https://')) erros.push(`${onde}"url" fora da máquina local precisa ser https://`);
   }
   if (d.tokenEnv != null && !/^[A-Z][A-Z0-9_]*$/.test(d.tokenEnv)) erros.push(`${onde}"tokenEnv" é o NOME de uma variável do .env (ex.: ARES_TOKEN), nunca o token`);
+  else if (d.tokenEnv != null && ehCredencialDoProjeto(d.tokenEnv)) erros.push(`${onde}"tokenEnv" não pode ser ${d.tokenEnv}: as credenciais do projeto nunca vão para um agente de fora (crie um token só para ele, ex.: ${String(d.nome || 'ARES').toUpperCase().replace(/[^A-Z0-9]/g, '_')}_TOKEN)`);
   if (d.quando != null && (typeof d.quando !== 'object' || Array.isArray(d.quando))) erros.push(`${onde}"quando" precisa ser um objeto { labels, componentes, palavras }`);
   if (erros.length) return { erros };
   const lista = v => (Array.isArray(v) ? v : v ? [v] : []).map(x => String(x).trim()).filter(Boolean);
@@ -147,7 +149,7 @@ export function lerJSONDaSaida(texto) {
 
 function rodarComando(def, entrada) {
   return new Promise(res => {
-    const filho = spawn(def.comando, { shell: true, stdio: ['pipe', 'pipe', 'pipe'], env: process.env });
+    const filho = spawn(def.comando, { shell: true, stdio: ['pipe', 'pipe', 'pipe'], env: ambienteDoAgente(def) });
     let out = '', err = '', acabou = false;
     const fim = r => { if (!acabou) { acabou = true; clearTimeout(relogio); res(r); } };
     const relogio = setTimeout(() => { filho.kill('SIGKILL'); fim({ status: 'falha', resumo: `passou do tempo-limite de ${def.tempoLimiteS}s` }); }, def.tempoLimiteS * 1000);
@@ -182,6 +184,9 @@ async function chamarURL(def, entrada) {
     return { status: 'falha', resumo: e.name === 'TimeoutError' ? `passou do tempo-limite de ${def.tempoLimiteS}s` : `não consegui falar com a URL (${e.cause?.code || e.name})` };
   }
 }
+
+// o comando recebe só o ambiente mínimo do sistema e o token declarado em tokenEnv (ADR 0036)
+export const ambienteDoAgente = (def, origem = process.env) => ambienteDoFilho({ origem, extras: def.tokenEnv ? [def.tokenEnv] : [] });
 
 // chama o agente e devolve o parecer normalizado (nunca lança: falha vira status "falha")
 export async function chamarAgente(def, entrada) {

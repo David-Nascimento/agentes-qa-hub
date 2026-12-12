@@ -2,7 +2,7 @@
 // Ponto de entrada: npm run <agente> -- <argumentos>
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { aplicarAmbiente, carregarConfig } from '../core/config.js';
+import { aplicarAmbiente, carregarConfig, ehChaveDeStory } from '../core/config.js';
 import { readFileSync } from 'node:fs';
 import { adicionarDestino, emitir } from '../core/eventos.js';
 import { abrirBanco } from '../dados/banco.js';
@@ -117,6 +117,7 @@ function separar(args) {
 // saida/<STORY>/situacao.json: como a story terminou, para a esteira (Jenkinsfile) decidir sem ler o log.
 // Gravar é acessório: uma falha aqui nunca troca o resultado do fluxo.
 async function gravarSituacao(story, r, erro = null) {
+  if (!ehChaveDeStory(story)) return; // chave fora do formato não vira pasta
   try {
     const pasta = join('saida', story);
     await mkdir(pasta, { recursive: true });
@@ -215,6 +216,8 @@ async function main() {
     }
     case 'zeus': {
       if (!resto[0]) throw erroCom('Faltou a story', 'configuracao', 'Ex.: npm run zeus -- PROJ-101');
+      const invalidas = resto.filter(s => !ehChaveDeStory(s));
+      if (invalidas.length) throw erroCom(`${invalidas.map(s => `"${s.slice(0, 60)}"`).join(', ')} não parece story (ex.: PROJ-101)`, 'configuracao', 'Use a chave do Jira: letras maiúsculas, hífen e número. Nada foi lido nem criado.');
       const tarefas = flags.tarefas ? lerTarefas(flags.tarefas, await lerRegistro(cfg.registro.pasta || 'registro')) : { ate: 'gravar', agentes: null };
       if (resto.length > 1) {
         // várias stories (ADR 0024): até ZEUS_PARALELO ao mesmo tempo; uma que falha não para as outras
@@ -346,7 +349,7 @@ async function main() {
         const reg = await lerRegistro(cfg.registro.pasta || 'registro');
         const t = lerTarefas(flags.tarefas, reg);
         for (const story of resto) {
-          if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(story)) throw erroCom(`"${story}" não parece uma story (ex.: PROJ-101)`, 'configuracao', 'Use: npm run pedir -- PROJ-101 PROJ-102 --tarefas cenarios');
+          if (!ehChaveDeStory(story)) throw erroCom(`"${story}" não parece uma story (ex.: PROJ-101)`, 'configuracao', 'Use: npm run pedir -- PROJ-101 PROJ-102 --tarefas cenarios');
           const { pedido, novo } = banco.fila.enfileirar({ story, tarefas: t.tarefas, opcoes: { ate: t.ate, agentes: t.agentes, params, camadas, feature }, prioridade: flags.prioridade, por: process.env.USERNAME || process.env.USER || null, repetir: flags.repetir });
           if (novo) emitir(cfg, { agente: 'Héstia', tipo: 'pedido', story, pedido: pedido.id, estado: 'aguardando', tarefas: pedido.tarefas });
           console.log(novo ? `⏳ pedido #${pedido.id}: ${story} · ${pedido.tarefas.join(',')}` : `= ${story} já está na fila como #${pedido.id} (${pedido.estado}); use --repetir para pedir de novo`);

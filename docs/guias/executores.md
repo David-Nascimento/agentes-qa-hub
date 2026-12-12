@@ -75,6 +75,14 @@ EXECUTOR_LOCAL_PASTA=E:\Projetos\qa\playwright-ts-framework
 EXECUTOR_JUNIT=results\junit.xml          # relativo à pasta acima
 ```
 
+O comando recebe só o ambiente mínimo do sistema (`PATH`, pastas do usuário e temporárias, idioma, proxy, certificados, `JAVA_HOME`). Os tokens do projeto (Jira, Jenkins, GitHub, IA, e-mail, webhooks) **nunca** chegam aos testes. Se a suíte precisa de variáveis suas, liste-as por nome ou prefixo:
+
+```ini
+EXECUTOR_LOCAL_VARIAVEIS=BASE_URL,CYPRESS_*
+```
+
+Por camada: `EXECUTOR_WEB_LOCAL_VARIAVEIS=…` (sem ela, vale a geral). Listar uma credencial do projeto é erro de configuração ([ADR 0036](../adr/0036-ambiente-minimo-e-tetos.md)).
+
 Um código de saída diferente de zero é normal quando algum teste falha: o que vale é o JUnit. Se o comando quebrar **antes** de gerar o JUnit, o erro mostra a última linha da saída.
 
 ## Só ler um JUnit

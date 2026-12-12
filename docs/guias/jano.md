@@ -44,10 +44,12 @@ Depois disso, todo `npm run zeus` (com uma ou várias stories) já chama o Ares 
 | `quando` | não | Só para stories com uma destas labels, componentes ou palavras no título/descrição (basta uma; sem acento e sem caixa). Vazio = todas |
 | `tempoLimiteS` | não | Padrão 120, até 3600. Passou, vira falha |
 | `bloqueia` | não | `true`: se o agente der `falha`, o fluxo para na etapa dele (ex.: antes do Zephyr). Padrão `false`: o parecer só vai para o relatório |
-| `tokenEnv` | não | Para URL: o **nome** de uma variável do `.env` com o token (vai como `Authorization: Bearer`). Nunca o token |
+| `tokenEnv` | não | O **nome** de uma variável do `.env` com o token, nunca o token. URL: vai como `Authorization: Bearer`. Comando: é a única variável do `.env` que ele recebe. Não pode ser uma credencial do projeto (`JIRA_TOKEN`, `JENKINS_TOKEN`, `GITHUB_TOKEN`, `IA_API_KEY`…) |
 | `ligado` | não | `false` deixa o arquivo sem efeito |
 | `cor` | não | Cor do personagem no painel (`#RRGGBB`) |
 | `acaoNaFalha` | não | O que fazer quando ele bloquear o fluxo (aparece na terceira linha do erro) |
+
+O comando roda com o ambiente mínimo do sistema (`PATH`, pastas, idioma, proxy) mais o `tokenEnv` dele: os tokens do Jira, Jenkins, GitHub e IA nunca chegam a um agente de fora ([ADR 0036](../adr/0036-ambiente-minimo-e-tetos.md)).
 
 Arquivos de `registro/exemplos/` não entram. Arquivo inválido é ignorado com um aviso no terminal (o fluxo segue). Outra pasta: `REGISTRO_PASTA` no `.env`.
 

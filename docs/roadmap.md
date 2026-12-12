@@ -65,7 +65,9 @@ O degrau 1 (ADR 0026) é um escritório por banco, numa máquina. O degrau 2 é 
 ## 6. Qualidade do próprio projeto
 
 - 📋 Resolver a cobrança do GitHub para o CI voltar a rodar a cada push (hoje os testes rodam localmente e no Jenkinsfile).
-- 📋 Publicar a release `v1.0.0` no GitHub (o texto está no CHANGELOG).
+- ✅ Revisão de segurança da 1.1.0: processos filhos sem tokens, chave de story validada, tetos de ZIP e JUnit, CI com timeout, concurrency e actions pinadas ([ADR 0036](adr/0036-ambiente-minimo-e-tetos.md)).
+- 📋 Depois do billing: dar re-run no CI e conferir a matriz Linux/Windows × Node 22/24, o Gitleaks e o job Docker (agora sem `|| true`).
+- 💡 Cobertura de testes com `--experimental-test-coverage` (primeiro só relatório) e lint no `npm run check`.
 - 💡 Teste de longa duração: o escritório de pé por horas contra o mock, medindo memória e tamanho dos arquivos.
 
 ## Limites conhecidos

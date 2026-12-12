@@ -6,6 +6,7 @@
 //   GET  /repos/{repo}/actions/runs/{id}/artifacts                    lista os artefatos
 //   GET  {archive_download_url}                                       baixa o ZIP (o GitHub redireciona para o storage)
 // Token: fine-grained com "Actions: Read and write" no repositório dos testes.
+import { LIMITES_ZIP } from '../core/zip.js';
 import { criarCliente, sleep } from '../core/http.js';
 import { erroCom } from '../core/erros.js';
 
@@ -57,6 +58,8 @@ export function criarExecucaoGitHub(cfg, log = () => {}) {
   }
 
   async function baixar(artefato) {
+    // o GitHub diz o tamanho do ZIP antes: artefato acima do teto nem é baixado (ADR 0036)
+    if (artefato.size_in_bytes > LIMITES_ZIP.total) throw Object.assign(new Error(`O artefato "${artefato.name}" tem ${Math.round(artefato.size_in_bytes / 1024 / 1024)} MB (o teto é ${Math.round(LIMITES_ZIP.total / 1024 / 1024)} MB)`), { categoria: 'dados', acao: 'Publique o JUnit num artefato só dele (actions/upload-artifact) e aponte o EXECUTOR_GITHUB_ARTEFATO para ele.' });
     const res = await http(artefato.archive_download_url, { headers: CABECALHOS, raw: true });
     return Buffer.from(await res.arrayBuffer());
   }

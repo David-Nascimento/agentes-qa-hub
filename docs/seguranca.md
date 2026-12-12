@@ -6,6 +6,8 @@
 - `npm run check` e o CI rodam uma varredura de segredos (`scripts/verificar-segredos.mjs`) em todos os arquivos versionados. O CI também roda o Gitleaks.
 - Tokens nunca aparecem em log, erro ou relatório: o `core/` troca o valor por `***` antes de imprimir. Testes garantem isso.
 - Na esteira (Jenkinsfile), os segredos vêm das **credenciais do Jenkins**, nunca de arquivo.
+- **Processos filhos não herdam os tokens** ([ADR 0036](adr/0036-ambiente-minimo-e-tetos.md)). O comando de um agente do Jano recebe só o ambiente mínimo do sistema e o `tokenEnv` dele; o comando local do Hefesto, só o mínimo e o que estiver em `EXECUTOR_LOCAL_VARIAVEIS`. `JIRA_*`, `JENKINS_*`, `GITHUB_TOKEN`, `IA_API_KEY`, `SMTP_SENHA` e os webhooks nunca passam, nem declarados.
+- **Entradas com teto:** a chave da story precisa ter o formato do Jira (vira pasta em `saida/`); o ZIP do artefato e o JUnit têm limite de quantidade e de tamanho, e estourar vira erro claro em vez de encher a memória.
 
 ## Transporte
 

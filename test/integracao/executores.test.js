@@ -2,11 +2,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarMock } from '../../mock/servidor.js';
 import { carregarConfig } from '../../src/core/config.js';
 import { executarFluxo } from '../../src/agentes/zeus.js';
+import { criarHefesto } from '../../src/agentes/hefesto.js';
 
 let mock;
 let base;
@@ -103,4 +105,44 @@ test('--junit: usa um JUnit pronto de qualquer pipeline, sem Jenkins', async () 
   assert.equal(r.build.job, 'JUnit · karate.xml');
   assert.deepEqual([r.totais.pass, r.totais.fail, r.totais.skip], [1, 1, 2]);
   assert.equal(mock.estado().builds.length, 0, 'não falou com o Jenkins');
+});
+
+test('comando local: os testes não veem os tokens do projeto, só as variáveis declaradas (ADR 0036)', async () => {
+  mock.reset();
+  const trabalho = await mkdtemp(join(tmpdir(), 'agentes-env-'));
+  const antes = { ...process.env };
+  Object.assign(process.env, { JIRA_TOKEN: 't-jira-fict', GITHUB_TOKEN: 't-gh-fict', SMTP_SENHA: 's-fict', BASE_URL: 'https://app.fict', CYPRESS_USUARIO: 'qa', OUTRA_COISA: 'x' });
+  try {
+    // "executor de testes" que conta, no nome do caso, quais variáveis enxergou
+    await writeFile(join(trabalho, 'roda.mjs'), `import { writeFileSync } from 'node:fs';
+const vistas = ['JIRA_TOKEN', 'JENKINS_TOKEN', 'GITHUB_TOKEN', 'SMTP_SENHA', 'BASE_URL', 'CYPRESS_USUARIO', 'OUTRA_COISA'].filter(k => process.env[k]);
+writeFileSync('saida.xml', '<testsuite name="env"><testcase name="viu ' + (vistas.join(' ') || 'nada') + '"/></testsuite>');`);
+    const c = cfg({ EXECUTOR: 'local', EXECUTOR_LOCAL_COMANDO: `"${process.execPath}" roda.mjs`, EXECUTOR_LOCAL_PASTA: trabalho, EXECUTOR_JUNIT: 'saida.xml', EXECUTOR_LOCAL_VARIAVEIS: 'BASE_URL,CYPRESS_*' });
+    const r = await criarHefesto(c).executar();
+    assert.equal(r.casos[0].nome, 'viu BASE_URL CYPRESS_USUARIO');
+  } finally {
+    for (const k of ['JIRA_TOKEN', 'GITHUB_TOKEN', 'SMTP_SENHA', 'BASE_URL', 'CYPRESS_USUARIO', 'OUTRA_COISA']) if (k in antes) process.env[k] = antes[k]; else delete process.env[k];
+    await rm(trabalho, { recursive: true, force: true });
+  }
+});
+
+test('JUnit acima do teto: erro claro, sem ler o arquivo para a memória', async () => {
+  const trabalho = await mkdtemp(join(tmpdir(), 'agentes-teto-'));
+  try {
+    for (let i = 0; i < 3; i++) await writeFile(join(trabalho, `r${i}.xml`), '<testsuite/>');
+    const { LIMITES_JUNIT } = await import('../../src/core/junit.js');
+    const antes = LIMITES_JUNIT.arquivos;
+    LIMITES_JUNIT.arquivos = 2;
+    try {
+      await assert.rejects(criarHefesto(cfg({ EXECUTOR: 'junit', EXECUTOR_JUNIT: trabalho })).executar(), e => /JUnit grande demais: 3 arquivos/.test(e.message) && e.categoria === 'dados');
+    } finally { LIMITES_JUNIT.arquivos = antes; }
+  } finally {
+    await rm(trabalho, { recursive: true, force: true });
+  }
+});
+
+test('Zeus: chave fora do formato do Jira é recusada antes de criar pasta ou chamar alguém', async () => {
+  mock.reset();
+  await assert.rejects(executarFluxo(cfg({}), '../PROJ-101', { saida: pasta }), e => /não é uma chave de story/.test(e.message) && e.categoria === 'configuracao');
+  assert.equal(existsSync(join(pasta, '..', 'PROJ-101')), false);
 });

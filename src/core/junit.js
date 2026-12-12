@@ -8,6 +8,21 @@
 //     <testcase name="PROJ-T14 Bloqueio"><skipped/></testcase>
 //   </testsuite></testsuites>
 
+// Tetos para ler JUnit em memória (ADR 0036): um relatório real tem de KB a poucos MB.
+// Acima disso é arquivo errado (log, vídeo, dump) e vira erro claro, sem encher a memória.
+export const LIMITES_JUNIT = { arquivos: 500, porArquivo: 50 * 1024 * 1024, total: 200 * 1024 * 1024 };
+const mb = n => `${Math.round(n / 1024 / 1024)} MB`;
+// lista [{ nome, bytes }] → mensagem do primeiro teto estourado, ou null
+export function passouDoTeto(lista, limites = {}) {
+  const t = { ...LIMITES_JUNIT, ...limites };
+  if (lista.length > t.arquivos) return `${lista.length} arquivos .xml (o teto é ${t.arquivos}): aponte o EXECUTOR_JUNIT para a pasta do relatório, não para a pasta do projeto`;
+  const grande = lista.find(a => a.bytes > t.porArquivo);
+  if (grande) return `${grande.nome} tem ${mb(grande.bytes)} (o teto por arquivo é ${mb(t.porArquivo)})`;
+  const soma = lista.reduce((n, a) => n + a.bytes, 0);
+  if (soma > t.total) return `os .xml somam ${mb(soma)} (o teto é ${mb(t.total)})`;
+  return null;
+}
+
 const ENTIDADES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 export function decodificar(texto = '') {
   return String(texto).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (inteiro, e) => {

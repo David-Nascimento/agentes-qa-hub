@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lerJUnit, decodificar } from '../../src/core/junit.js';
+import { lerJUnit, decodificar, passouDoTeto } from '../../src/core/junit.js';
 import { criarZip, lerZip } from '../../src/core/zip.js';
 import { arquivosJUnit, descreverExecutor, resultadoGeral } from '../../src/agentes/hefesto.js';
 import { casarResultados } from '../../src/agentes/zeus.js';
@@ -104,4 +104,24 @@ test('Têmis confere o .env de cada executor', () => {
   assert.match(faltas({ EXECUTOR: 'junit', EXECUTOR_JUNIT: 'nao/existe.xml' }).join(), /nao\/existe\.xml não existe/);
   assert.match(faltas({ EXECUTOR: 'gitlab' }).join(), /EXECUTOR="gitlab" não existe/);
   assert.deepEqual(faltas({ EXECUTOR: 'junit', EXECUTOR_JUNIT: 'test/fixtures/junit' }), []); // sem Jenkins: nada de JENKINS_JOB
+});
+
+test('ZIP: tetos de entradas, de tamanho por arquivo (mesmo mentindo no cabeçalho) e total; filtro não abre o resto', () => {
+  const zip = criarZip([{ nome: 'a.xml', dados: Buffer.alloc(3000, 'a') }, { nome: 'video.mp4', dados: Buffer.alloc(5000, 'v') }]);
+  assert.throws(() => lerZip(zip, { entradas: 1 }), e => /2 arquivos \(o teto é 1\)/.test(e.message) && e.categoria === 'dados');
+  assert.throws(() => lerZip(zip, { porArquivo: 4000 }), /video\.mp4 tem 5 KB/);
+  assert.throws(() => lerZip(zip, { total: 6000 }), /passa de 6 KB descompactado/);
+  assert.deepEqual(lerZip(zip, { porArquivo: 4000, filtro: n => n.endsWith('.xml') }).map(a => a.nome), ['a.xml']);
+  // o diretório central diz 10 bytes, mas o deflate solta 3000: o zlib para no teto
+  const mentiroso = Buffer.from(criarZip([{ nome: 'a.xml', dados: Buffer.alloc(3000, 'a') }]));
+  mentiroso.writeUInt32LE(10, mentiroso.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 24);
+  assert.throws(() => lerZip(mentiroso, { porArquivo: 1000 }), /a\.xml passa de 1 KB descompactado/);
+});
+
+test('JUnit: tetos de quantidade, de tamanho por arquivo e total', () => {
+  const M = 1024 * 1024;
+  assert.equal(passouDoTeto([{ nome: 'a.xml', bytes: 10 }]), null);
+  assert.match(passouDoTeto(Array.from({ length: 3 }, (_, i) => ({ nome: `${i}.xml`, bytes: 1 })), { arquivos: 2 }), /3 arquivos .xml \(o teto é 2\)/);
+  assert.match(passouDoTeto([{ nome: 'grande.xml', bytes: 60 * M }]), /grande\.xml tem 60 MB/);
+  assert.match(passouDoTeto([{ nome: 'a.xml', bytes: 40 * M }, { nome: 'b.xml', bytes: 40 * M }], { total: 70 * M }), /somam 80 MB/);
 });
