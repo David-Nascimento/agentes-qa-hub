@@ -1,6 +1,6 @@
 {
   "name": "agentes-qa-hub",
-  "version": "0.28.1",
+  "version": "0.28.2",
   "description": "Laboratório local de agentes de QA: Atena (cenários), Hermes (Jira/Zephyr), Hefesto (Jenkins), Zeus (orquestrador), Argos (monitor contínuo) e Têmis (supervisora), Mnemósine (memória e triagem) e Íris (cobertura por camada).",
   "type": "module",
   "private": true,

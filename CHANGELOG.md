@@ -2,6 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.28.2] - 2026-12-12
+
+### Adicionado
+- **Painel com mais vida:** cada agente pisca no seu ritmo (às vezes piscada dupla), respira, acena para a tela ao digitar, alterna café e celular em pé na pausa e estica os braços depois de um build de 2 minutos ou mais (o evento `build` passou a levar `duracaoMs`).
+- **Luz e profundidade:** sombra suave de quem está sentado, a tela do notebook iluminando o rosto de quem digita e reflexo em parte dos vidros das salas.
+- **Cenário:** cidade à noite nas janelas (lua, estrelas, prédios com janelas acesas), quadros nas paredes, caneca na cor de cada agente (fumaça enquanto trabalha) e plantinhas em algumas mesas.
+
 ## [0.28.1] - 2026-12-12
 
 ### Corrigido

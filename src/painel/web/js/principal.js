@@ -285,7 +285,7 @@ async function demo() {
     [1500, { agente: 'Hefesto', tipo: 'log', msg: 'Acompanhando karate-api-tests #12' }],
     [1200, { agente: 'Têmis', tipo: 'prazo', story: 'PROJ-101', etapa: 4, alvo: 'Hefesto', prazo: 1200, msg: 'Etapa 4/5 (build no Jenkins) passou do prazo de 20,0 min: Hefesto ainda trabalhando' }],
     [4500, { agente: 'Hefesto', tipo: 'log', msg: 'karate-api-tests #12 terminou: UNSTABLE' }],
-    [0, { agente: 'Hefesto', tipo: 'build', job: 'karate-api-tests', numero: 12, resultado: 'UNSTABLE', pass: 3, fail: 1 }],
+    [0, { agente: 'Hefesto', tipo: 'build', job: 'karate-api-tests', numero: 12, resultado: 'UNSTABLE', pass: 3, fail: 1, duracaoMs: 184000 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '5/5 Hermes gravando os resultados no ciclo' }],
     [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T1 → Pass no ciclo PROJ-C1' }],

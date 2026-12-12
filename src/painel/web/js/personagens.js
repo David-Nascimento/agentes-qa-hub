@@ -143,10 +143,16 @@ function cabeca(a, costas, t, piscando, olhar, humor = 0) {
     g.beginPath(); g.arc(0, 0, 11, Math.PI * 1.05, Math.PI * 1.95, false); g.lineTo(11, 6); g.lineTo(-11, 6); g.closePath(); g.fill();
   }
 }
+// piscar: cada um no seu intervalo (3 a 6 s), 120 ms de olho fechado e, de vez em quando, piscada dupla
+function piscando(nome, t) {
+  const h = hash(nome), periodo = 3000 + (h % 3000), fase = (t + h * 37) % periodo;
+  return fase < 120 || ((Math.floor((t + h * 37) / periodo) + h) % 4 === 0 && fase > 260 && fase < 380);
+}
 // estado de um personagem para o desenho: o que ele está fazendo agora
 function postura(a, s, t) {
   if (t < a.pulaAte) return 'comemorando';
   if (a.pose === 'andando') return 'andando';
+  if (t < (a.alongarAte || 0)) return 'alongando'; // depois de um build longo: estica os braços
   if (dormindo(a.nome)) return 'dormindo';
   if (a.pose === 'sentado') {
     if (s.situacao === 'trabalhando') return 'digitando';
@@ -157,6 +163,8 @@ function postura(a, s, t) {
     if (ciclo > 13 && ciclo < 15.2) return 'celular';
     return 'sentado';
   }
+  // no café, em pé: um gole, depois uma olhada no celular (cada um no seu ritmo)
+  if (String(a.local || '').startsWith('pausa')) return ((t / 1000) + (hash(a.nome) % 11)) % 11 < 5.5 ? 'cafezinho' : 'celular';
   return 'em_pe';
 }
 // alvo de cada parte do corpo na pose (ombro: 0 = braço para baixo, + para fora; cotovelo: dobra para dentro)
@@ -166,7 +174,7 @@ function alvoDaPose(pose, a, t) {
   switch (pose) {
     case 'digitando': {
       const n1 = Math.sin(t / 90 + h) * 0.08 + Math.sin(t / 37) * 0.04, n2 = Math.cos(t / 83 + h) * 0.08 + Math.sin(t / 41 + 1) * 0.04;
-      Object.assign(alvo, { oE: -0.32 + n1, oD: -0.32 + n2, cE: 1.25, cD: 1.25, inc: 0.04, cab: Math.sin(t / 1400 + h) * 0.04 }); break;
+      Object.assign(alvo, { oE: -0.32 + n1, oD: -0.32 + n2, cE: 1.25, cD: 1.25, inc: 0.04, cab: 0.05 + Math.sin(t / 1400 + h) * 0.05 + Math.max(0, Math.sin(t / 2300 + h)) * 0.04 }); break;
     }
     case 'cafezinho': Object.assign(alvo, { oE: 0.1, oD: -0.15, cE: 0.3, cD: 2.45, cab: -0.06 }); break;
     case 'alongando': Object.assign(alvo, { oE: 2.75, oD: 2.75, cE: 0.15 + Math.sin(t / 260) * 0.08, cD: 0.15 + Math.cos(t / 260) * 0.08, inc: Math.sin(t / 500) * 0.06 }); break;
@@ -226,7 +234,7 @@ const base0 = sentado => (sentado ? 2 : -12);
 function desenharAtor(a, t) {
   const s = estado[a.nome], dados = AGENTES[a.nome];
   const pose = postura(a, s, t);
-  const sentado = ['sentado', 'digitando', 'cafezinho', 'alongando', 'celular', 'dormindo'].includes(pose) || (pose === 'comemorando' && a.pose === 'sentado');
+  const sentado = a.pose === 'sentado';
   const an = animar(a, alvoDaPose(pose, a, t));
   // comemoração: de pé dá pulinhos; sentado, quica na cadeira
   const pulo = pose === 'comemorando' ? Math.abs(Math.sin(t / 150)) * (sentado ? 2.5 : 10) : 0;
@@ -236,7 +244,7 @@ function desenharAtor(a, t) {
   const fase = a.fase || 0;
   // andando: sobe e desce a cada passo; parado: respira
   const balanco = pose === 'andando' ? Math.abs(Math.sin(fase)) * 2 : 0;
-  const respira = 1 + Math.sin(t / 900 + hash(a.nome)) * 0.012;
+  const respira = 1 + Math.sin(t / 560 + hash(a.nome)) * 0.018;
   const erro = s.situacao === 'erro';
   const camisa = erro && Math.floor(t / 300) % 2 ? '#E5484D' : dados.cor;
   const pele = dados.pele || PELE_PADRAO, calca = dados.calca || '#3A3F55';
@@ -249,6 +257,11 @@ function desenharAtor(a, t) {
     const sg = g.createRadialGradient(0, 1, 1, 0, 1, 16);
     sg.addColorStop(0, 'rgba(10,6,20,.38)'); sg.addColorStop(1, 'rgba(10,6,20,0)');
     g.fillStyle = sg; g.beginPath(); g.ellipse(0, 1, 16 - balanco, 6, 0, 0, Math.PI * 2); g.fill();
+  }
+  if (sentado) { // sombra suave do corpo no assento
+    const sg = g.createRadialGradient(0, 0, 1, 0, 0, 15);
+    sg.addColorStop(0, 'rgba(10,6,20,.32)'); sg.addColorStop(1, 'rgba(10,6,20,0)');
+    g.fillStyle = sg; g.beginPath(); g.ellipse(0, 0, 15, 6, 0, 0, Math.PI * 2); g.fill();
   }
   const base = base0(sentado); // de pé, as pernas aparecem
   if (!sentado) {
@@ -304,13 +317,20 @@ function desenharAtor(a, t) {
   if (pose === 'cafezinho' && maoD) { rr(maoD[0] - 1, maoD[1] - 7, 6.5, 7.5, 2, '#FFFFFF', 'rgba(25,15,45,.3)', 0.7); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(maoD[0] + 2, maoD[1] - 9); g.quadraticCurveTo(maoD[0] + 4, maoD[1] - 12 - Math.sin(t / 300), maoD[0] + 2, maoD[1] - 14); g.stroke(); }
   if (pose === 'celular' && maoE && maoD) { const cx = (maoE[0] + maoD[0]) / 2, cy = (maoE[1] + maoD[1]) / 2 - 2; rr(cx - 4, cy - 5.5, 8, 11, 2, '#2A2433'); rr(cx - 3, cy - 4.5, 6, 8, 1.2, '#9FD1F2'); }
   // cabeça (inclina na pose, acompanha o olhar)
-  const pisca = Math.floor(t / 90 + hash(a.nome)) % 48 === 0;
+  const pisca = piscando(a.nome, t);
   const olhar = pose === 'celular' || pose === 'digitando' ? 0 : olharPara(a, x, t);
   const humor = erro ? -1 : pose === 'comemorando' || s.situacao === 'ok' ? 1 : 0.4;
   g.save();
   g.translate(olhar * 0.5, topo - 9.5 + an.cab * 6);
   g.rotate(an.cab * 0.9 + olhar * 0.02);
   cabeca(dados, costas, t, pisca || pose === 'dormindo', olhar, humor);
+  if (pose === 'digitando' && !costas) { // a tela do notebook (à esquerda) ilumina o rosto, com um leve tremor
+    g.save(); g.beginPath(); g.arc(0, 0, 11.2, 0, Math.PI * 2); g.clip();
+    const lt = g.createRadialGradient(-12, 6, 1, -12, 6, 16);
+    const forca = 0.32 + Math.sin(t / 130) * 0.05 + Math.sin(t / 47) * 0.03;
+    lt.addColorStop(0, `rgba(170,215,255,${forca.toFixed(2)})`); lt.addColorStop(1, 'rgba(170,215,255,0)');
+    g.fillStyle = lt; g.fillRect(-12, -12, 24, 24); g.restore();
+  }
   if (erro && !costas) { g.fillStyle = '#7CC4F5'; g.beginPath(); g.moveTo(12, -6); g.quadraticCurveTo(16, -1, 12, 1); g.quadraticCurveTo(9, -1, 12, -6); g.fill(); }
   g.restore();
   g.restore();

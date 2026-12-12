@@ -79,9 +79,37 @@ function janela(y0, y1, t) {
     rr(0, 20, w, 52, 4, '#FFFFFF');
     const gr = g.createLinearGradient(0, 24, 0, 68); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
     rr(4, 24, w - 8, 44, 3, gr);
-    if (noite) for (let k = 0; k < 6; k++) circ(10 + ((k * 37) % (w - 20)), 30 + ((k * 13) % 20), 1, '#FFFFFF');
-    else { const nx = 6 + ((t / 120 + y0) % (w - 30)); rr(nx, 34, 18, 6, 3, 'rgba(255,255,255,.85)'); }
+    if (noite) { for (let k = 0; k < 6; k++) circ(10 + ((k * 37) % (w - 20)), 29 + ((k * 13) % 12), 0.9, '#FFFFFF'); circ(w - 16, 32, 4.5, '#F4EFE3'); circ(w - 14.5, 31, 4, c1); }
+    else { const nx = 6 + ((t / 120 + y0) % (w - 30)); rr(nx, 32, 18, 6, 3, 'rgba(255,255,255,.85)'); }
+    // a cidade lá fora: prédios recortados e, à noite, janelas acesas que mudam devagar
+    g.save(); g.beginPath(); g.rect(4, 24, w - 8, 44); g.clip();
+    let sem = y0 * 31 + 7;
+    const rnd = () => ((sem = (sem * 16807) % 2147483647) / 2147483647);
+    for (let x = 4; x < w - 4;) {
+      const bw = 8 + rnd() * 12, bh = 12 + rnd() * 24;
+      g.fillStyle = noite ? (rnd() < 0.5 ? '#141A2E' : '#1A2138') : (rnd() < 0.5 ? '#8FA6BC' : '#A3B6C9');
+      g.fillRect(x, 68 - bh, bw - 1.5, bh);
+      if (noite) for (let yy = 68 - bh + 3; yy < 66; yy += 4) for (let xx = x + 2; xx < x + bw - 3; xx += 3) {
+        const aceso = (Math.floor(xx * 3 + yy * 7 + Math.floor(t / 7000) * (xx % 5 === 0 ? 1 : 0)) % 5) === 0;
+        if (aceso) { g.fillStyle = (xx + yy) % 2 ? '#F6D27A' : '#FFE9B0'; g.fillRect(xx, yy, 1.4, 1.6); }
+      }
+      x += bw;
+    }
+    g.restore();
     g.fillStyle = '#FFFFFF'; g.fillRect(w / 2 - 1.5, 24, 3, 44);
+  });
+}
+// quadros decorativos: moldura e uma arte simples (montanhas, ondas ou blocos de cor)
+function quadroNaParede(lado, u, estilo) {
+  naParede(lado, u, () => {
+    const w = 34, h = 24;
+    rr(0, 34, w, h, 1.5, '#C9A66B'); rr(2.5, 36.5, w - 5, h - 5, 1, ['#E9E2D4', '#1E2A44', '#F2EEE6'][estilo]);
+    g.save(); g.beginPath(); g.rect(2.5, 36.5, w - 5, h - 5); g.clip();
+    if (estilo === 0) { g.fillStyle = '#7FA08A'; g.beginPath(); g.moveTo(2, 56); g.lineTo(12, 42); g.lineTo(19, 50); g.lineTo(25, 44); g.lineTo(33, 56); g.fill(); circ(25, 41, 2.4, '#E8A33D'); }
+    else if (estilo === 1) { for (const [k, c] of [[0, '#3FA7D6'], [1, '#5B4BB7'], [2, '#E5484D']]) { g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.moveTo(2, 44 + k * 4); g.bezierCurveTo(10, 40 + k * 4, 18, 48 + k * 4, 33, 43 + k * 4); g.stroke(); } }
+    else { rr(5, 39, 10, 8, 1, '#E5484D'); rr(17, 39, 12, 14, 1, '#2563A8'); rr(5, 49, 10, 6, 1, '#F2C14E'); }
+    g.restore();
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(1, 58, w - 1, 1.5);
   });
 }
 function telaoArgos(t) {
@@ -238,6 +266,7 @@ function chao(piso, t) {
     poli(retPiso(SALA.x0, SALA.y0, SALA.x1, SALA.y1), null, ativo ? '#FF6B6B' : 'rgba(150,190,220,.35)', 1.2);
   }
   janela(110, 210, t); janela(240, 340, t);
+  quadroNaParede('esq', 352, 0); quadroNaParede('fundo', 494, 1); if (piso > 0) quadroNaParede('esq', 66, 2);
   if (piso === 0 && tem('Argos')) telaoArgos(t);
   piso === 0 ? quadroZeus(t) : null;
   relogio(330);
@@ -402,6 +431,12 @@ function divisoria([ax, ay, bx, by], T) {
   const ex = ax === bx ? 1 : 0, ey = ay === by ? 1 : 0;
   caixa(Math.min(ax, bx) - ex, Math.min(ay, by) - ey, Math.max(ax, bx) + ex, Math.max(ay, by) + ey, h, T.divisoria);
   poli([P(ax, ay, h), P(bx, by, h), P(bx, by, h + v), P(ax, ay, h + v)], 'rgba(170,200,230,.10)');
+  // reflexo: uma faixa clara inclinada em parte dos vidros (não em todos, para não virar padrão)
+  if (Math.round(ax * 7 + ay * 13) % 3 === 0) {
+    const L = (u, z) => P(ax + (bx - ax) * u, ay + (by - ay) * u, z);
+    poli([L(0.18, h + 1), L(0.34, h + 1), L(0.58, h + v - 1), L(0.42, h + v - 1)], 'rgba(255,255,255,.09)');
+    poli([L(0.46, h + 1), L(0.52, h + 1), L(0.76, h + v - 1), L(0.70, h + v - 1)], 'rgba(255,255,255,.06)');
+  }
   g.strokeStyle = 'rgba(210,225,240,.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(...P(ax, ay, h + v)); g.lineTo(...P(bx, by, h + v)); g.stroke();
 }
 function ocupacao(m, piso) {
@@ -502,6 +537,26 @@ function mesaDe(nome, t) {
   circ(9, -7, 2.4, a.cor);
   g.restore();
   objetoDaMesa(a.extra, x1 - 10, y0 + 6, t);
+  // caneca na cor do agente (fumaça quando ele está na mesa e trabalhando) e, em algumas mesas, uma plantinha
+  caneca(m.cx + 9, y0 + 9, a.cor, trabalhando, t);
+  if (hash(nome) % 2 === 0) vasinho(m.cx - 5, y0 + 4, t);
+}
+function caneca(x, y, cor, quente, t) {
+  const [cx, cy] = P(x, y, 16);
+  rr(cx - 2.6, cy - 6, 5.2, 6, 1.4, cor, 'rgba(0,0,0,.3)', 0.5);
+  g.strokeStyle = cor; g.lineWidth = 1; g.beginPath(); g.arc(cx + 3.2, cy - 3, 1.6, -1.2, 1.2); g.stroke();
+  g.fillStyle = '#3B2618'; g.beginPath(); g.ellipse(cx, cy - 6, 2.4, 0.9, 0, 0, Math.PI * 2); g.fill();
+  if (quente) for (let k = 0; k < 2; k++) {
+    const f = ((t / 1100) + k / 2) % 1;
+    circ(cx + Math.sin(f * 7 + k) * 1.6, cy - 8 - f * 9, 1.3 * (1 - f) + 0.3, `rgba(255,255,255,${(0.45 * (1 - f)).toFixed(2)})`);
+  }
+}
+function vasinho(x, y, t) {
+  const [cx, cy] = P(x, y, 16);
+  rr(cx - 3, cy - 4.5, 6, 4.5, 1, '#C28B5C', 'rgba(0,0,0,.25)', 0.5);
+  const b = Math.sin(t / 1500 + x) * 0.4;
+  g.fillStyle = '#5E9E74';
+  for (const [dx, dy, r] of [[-1.6, -6.5, 2], [1.6, -6.8, 2], [0, -8.6, 2.2]]) { g.beginPath(); g.ellipse(cx + dx + b, cy + dy, r * 0.7, r, dx * 0.3, 0, Math.PI * 2); g.fill(); }
 }
 function objetoDaMesa(extra, x, y, t) {
   const [cx, cy] = P(x, y, 16);

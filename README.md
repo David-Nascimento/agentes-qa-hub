@@ -1,7 +1,7 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 0.28.1](https://img.shields.io/badge/vers%C3%A3o-0.28.1-4C9A2A)
+![Versão 0.28.2](https://img.shields.io/badge/vers%C3%A3o-0.28.2-4C9A2A)
 ![Node.js 22.13+](https://img.shields.io/badge/node-22.13%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)

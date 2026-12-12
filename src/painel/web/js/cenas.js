@@ -250,6 +250,8 @@ async function cena(e, r) {
       const falhou = e.fail > 0 || e.resultado === 'FAILURE';
       const simulado = e.resultado === 'SIMULADO';
       await r.falar(quem, simulado ? 'Build simulado (DRY_RUN)' : `${e.camada ? `${e.camada}: ` : ''}${e.job}${e.numero != null ? ` #${e.numero}` : ''}: ${e.resultado}`, simulado ? 'alerta' : falhou ? 'erro' : 'ok', 1800);
+      // build longo (2 min ou mais): quem esperou estica os braços
+      if (!simulado && (e.duracaoMs || 0) >= 120000) for (const n of [quem, 'Zeus']) if (atores[n] && atores[n].pose === 'sentado') atores[n].alongarAte = performance.now() + 2600 / vel;
       const para = M || 'Zeus';
       await r.levar(quem, para, 'relatorio', { pede: `${e.pass} ok · ${e.fail} falha`, tipoPede: falhou ? 'erro' : 'ok', resposta: 'Vou gravar no ciclo' });
       if (para === M) await r.falar(M, 'Vou gravar no ciclo', 'fala', 1000);

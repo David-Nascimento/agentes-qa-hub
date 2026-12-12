@@ -387,6 +387,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
         agente: 'Hefesto', tipo: 'build', story: storyKey, ...(nome ? { camada: nome } : {}),
         job: b.job, numero: b.numero ?? null, resultado: b.simulado ? 'SIMULADO' : b.resultado,
         pass: b.casos.filter(c => c.status === 'pass').length, fail: b.casos.filter(c => c.status === 'fail').length,
+        duracaoMs: b.duracaoMs ?? null,
       });
       return { camada: nome, rotulo: descricoes[i].rotulo, onde: descricoes[i].onde, origem, ref: b.numero != null ? `#${b.numero}` : '', build: b };
     } catch (e) {
