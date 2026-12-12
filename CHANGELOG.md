@@ -2,6 +2,15 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.28.1] - 2026-12-12
+
+### Corrigido
+- **Painel: ninguém atravessa mais móveis.** Com 10 agentes no térreo (desde a Héstia), as salas ficaram estreitas, o vão entre a mesa e a divisória fechou e o cálculo de rota desistia, mandando o agente em linha reta por mesas e divisórias (510 de 930 rotas). As mesas se ajustam à largura da sala, o assento é alcançado pelo meio do vão e, sem caminho, a rota tenta encostando nos móveis antes de ir reto. Um teste percorre as rotas de escritórios com 4 a 24 agentes e falha se alguma atravessar mesa, divisória, móvel ou o vidro.
+
+### Alterado
+- **Personagens refinados**, no mesmo estilo do painel: rosto oval com queixo, nariz e orelhas, sobrancelhas e boca que mostram a expressão (atento, feliz com olhos sorrindo e boca aberta, preocupado com sobrancelhas erguidas), cabelo com volume e brilho, ombros definidos, gola em V, punho e polegar, e a luz quente da luminária no rosto e no tronco.
+- **Placa da sala de incidente** em cima da mesa de reunião, acima de quem está reunido ("SALA DE INCIDENTE · LIVRE" ou "INCIDENTE · EM USO").
+
 ## [0.28.0] - 2026-12-11
 
 ### Adicionado

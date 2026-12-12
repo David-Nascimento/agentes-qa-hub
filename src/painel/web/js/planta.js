@@ -30,12 +30,13 @@ function distribuirMesas() {
     nomes.forEach((nome, i) => {
       const c = i % cols, l = Math.floor(i / cols);
       const cy = Math.round(y0 + ch * l);
-      const cx = Math.round(ZONA.x0 + cw * c + cw / 2), topo = cy + 44, larg = Math.round(Math.min(80, cw - 34));
+      const cx = Math.round(ZONA.x0 + cw * c + cw / 2), topo = cy + 44, larg = Math.round(Math.min(80, cw - 42));
       // sala do agente (ADR 0021): divisórias baixas em volta da mesa, porta na frente, corredor entre as salas
       const meia = Math.min(larg / 2 + 18, cw / 2 - 9);
       const sala = { x0: cx - meia, x1: cx + meia, y0: topo - 10, y1: topo + 46, porta: [cx - 15, cx + 15] };
-      const folgaLado = Math.max(4, Math.min(8, meia - larg / 2 - 4));
-      MESAS[nome] = { cx, topo, corredor: cy + 92, piso, larg, sala, lado: larg / 2 + folgaLado, visita: { x: cx + 20, y: topo + 40 } };
+      // o assento é alcançado pela lateral da mesa: o corredor entre a mesa e a divisória precisa caber
+      // uma pessoa com folga (com 4 colunas as salas ficam estreitas; antes a lateral fechava e o A* desistia)
+      MESAS[nome] = { cx, topo, corredor: cy + 92, piso, larg, sala, lado: (larg / 2 + meia) / 2, visita: { x: cx + 20, y: topo + 40 } };
     });
   }
 }
@@ -115,16 +116,16 @@ function obstaculos(piso) {
   return r;
 }
 const gradeCache = {};
-function grade(piso) {
-  const chave = `${piso}|${ORDEM.length}`;
-  if (gradeCache[piso]?.chave === chave) return gradeCache[piso].livre;
+function grade(piso, folga = FOLGA) {
+  const chave = `${piso}|${ORDEM.length}|${folga}`;
+  if (gradeCache[chave]) return gradeCache[chave];
   const livre = new Uint8Array(GX * GY).fill(1);
   for (const o of obstaculos(piso)) {
-    const i0 = Math.max(0, Math.floor((o.x0 - FOLGA) / CELULA)), i1 = Math.min(GX - 1, Math.ceil((o.x1 + FOLGA) / CELULA) - 1);
-    const j0 = Math.max(0, Math.floor((o.y0 - FOLGA) / CELULA)), j1 = Math.min(GY - 1, Math.ceil((o.y1 + FOLGA) / CELULA) - 1);
+    const i0 = Math.max(0, Math.floor((o.x0 - folga) / CELULA)), i1 = Math.min(GX - 1, Math.ceil((o.x1 + folga) / CELULA) - 1);
+    const j0 = Math.max(0, Math.floor((o.y0 - folga) / CELULA)), j1 = Math.min(GY - 1, Math.ceil((o.y1 + folga) / CELULA) - 1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) livre[j * GX + i] = 0;
   }
-  gradeCache[piso] = { chave, livre };
+  gradeCache[chave] = livre;
   return livre;
 }
 const celula = p => [Math.min(GX - 1, Math.max(0, Math.floor(p.x / CELULA))), Math.min(GY - 1, Math.max(0, Math.floor(p.y / CELULA)))];
@@ -146,8 +147,8 @@ function visivel(livre, a, b) { // linha reta entre dois pontos sem passar por o
   }
   return true;
 }
-function caminhoNaGrade(piso, de, para) {
-  const livre = grade(piso);
+function caminhoNaGrade(piso, de, para, folga = FOLGA) {
+  const livre = grade(piso, folga);
   const ini = maisPerto(livre, celula(de)), fim = maisPerto(livre, celula(para));
   const idx = ([i, j]) => j * GX + i;
   const custo = new Float32Array(GX * GY).fill(Infinity), veio = new Int32Array(GX * GY).fill(-1), fechado = new Uint8Array(GX * GY);
@@ -180,7 +181,8 @@ function caminhoNaGrade(piso, de, para) {
       if (novo < custo[k]) { custo[k] = novo; veio[k] = atual; aberto.push([novo + h(ni, nj), k]); subir(); }
     }
   }
-  if (!achou) return [para]; // sem caminho (não deveria acontecer): vai direto
+  // sem caminho com folga: tenta encostando nos móveis; só em último caso vai direto (e um teste cobre isso)
+  if (!achou) return folga > 0 ? caminhoNaGrade(piso, de, para, 0) : [para];
   const pontosGrade = [];
   for (let k = idx(fim); k !== -1; k = veio[k]) { const i = k % GX; pontosGrade.push({ x: i * CELULA + CELULA / 2, y: (k - i) / GX * CELULA + CELULA / 2 }); }
   pontosGrade.reverse();

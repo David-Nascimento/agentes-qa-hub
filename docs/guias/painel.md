@@ -66,6 +66,8 @@ Deixe o painel aberto e rode os agentes em outro terminal (`npm run zeus -- PROJ
 
 Sem o Hermes (um conjunto de agentes sem ele), os papéis voam de mesa em mesa como antes.
 
+As expressões seguem o que acontece: atento no dia a dia, feliz (olhos sorrindo, boca aberta) quando a etapa termina bem e preocupado (sobrancelhas erguidas) no erro. O nome da sala de incidente fica numa placa em cima da mesa de reunião: verde quando livre, vermelha quando em uso. Os caminhos nunca atravessam mesas, divisórias ou móveis; um teste cobre escritórios de 4 a 24 agentes.
+
 Os eventos chegam mais rápido que as cenas (o mock termina em segundos). Por isso as cenas ficam numa fila, que acelera quando acumula: o placar e o histórico mostram sempre o estado da cena em andamento.
 
 ## Mais agentes: andares

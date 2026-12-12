@@ -11,6 +11,7 @@ import { criarMock } from '../../mock/servidor.js';
 import { executarFluxo } from '../../src/agentes/zeus.js';
 import { criarPainel, lerNovos } from '../../src/painel/servidor.js';
 import { lerPainel } from '../apoio/painel.js';
+import vm from 'node:vm';
 
 let pasta;
 before(async () => (pasta = await mkdtemp(join(tmpdir(), 'agentes-painel-'))));
@@ -199,12 +200,45 @@ test('movimento suave (ADR 0023): curvas nas quinas, aceleração, partes do cor
 
 test('caminhos (ADR 0020): A* na grade do piso, desviando de mesas, móveis e do vidro da sala', async () => {
   const { tudo: html } = await lerPainel();
-  assert.match(html, /function caminhoNaGrade\(piso, de, para\)/);
+  assert.match(html, /function caminhoNaGrade\(piso, de, para, folga = FOLGA\)/);
   assert.match(html, /function obstaculos\(piso\)/);
   assert.match(html, /sem cortar quina/);
   // a rota sai e chega pela lateral da mesa mais perto do destino
   assert.match(html, /function ladosDe\(chave\)/);
   assert.doesNotMatch(html, /r\.push\(\{ x: CORREDOR_X, y: ea\.y \}/); // o corredor fixo saiu
+});
+
+// Ninguém atravessa móvel: toda rota entre mesas, salas e estações, já com as curvas, fica fora dos obstáculos.
+// O bug voltou quando o térreo passou de 9 para 10 agentes (4 colunas): a lateral da mesa fechou e o A*
+// desistia, indo em linha reta. Por isso o teste roda com vários tamanhos de escritório.
+test('caminhos: nenhuma rota atravessa mesa, divisória, móvel ou o vidro, com 4 a 24 agentes', async () => {
+  const { arquivos } = await lerPainel();
+  const est = arquivos['js/estado.js'], cen = arquivos['js/cenas.js'];
+  const conhecidos = est.slice(est.indexOf('const CONHECIDOS'), est.indexOf('};', est.indexOf('const CONHECIDOS')) + 2);
+  const sala = arquivos['js/desenho.js'].match(/const SALA = [^;]+;/)[0];
+  const suavizar = cen.slice(cen.indexOf('function suavizar'), cen.indexOf('// no meio de um trajeto'));
+  for (const total of [4, 9, 10, 12, 24]) {
+    const ctx = vm.createContext({});
+    vm.runInContext(`${conhecidos}\nconst POR_ANDAR = 10; const ORDEM = [...Object.keys(CONHECIDOS), ...Array.from({ length: 30 }, (_, i) => 'Extra' + i)].slice(0, ${total}); const MESAS = {};\n${sala}\n${arquivos['js/planta.js']}\n${suavizar}\ndistribuirMesas();\nthis.R = { rota, obstaculos, suavizar, ORDEM, MESAS, ESTACOES, pisoDe, pontos };`, ctx);
+    const { rota, obstaculos, suavizar: suave, ORDEM, MESAS, ESTACOES, pisoDe, pontos } = ctx.R;
+    for (let piso = 0; piso * 10 < total; piso++) {
+      const lugares = [...ORDEM.filter(n => MESAS[n].piso === piso).flatMap(n => [`mesa:${n}`, `visita:${n}`]), ...(piso === 0 ? Object.keys(ESTACOES) : [])];
+      const obs = obstaculos(piso);
+      // um terço dos pares (todos os lugares aparecem como origem e destino): o teste fica rápido
+      lugares.forEach((de, i) => lugares.forEach((para, j) => {
+        if (de === para || (i + j) % 3) return;
+        const pts = [pontos(de)[0], ...suave(pontos(de)[0], rota(de, para))];
+        for (let k = 1; k < pts.length; k++) {
+          const a = pts[k - 1], b = pts[k], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)));
+          for (let q = 0; q <= n; q++) {
+            const x = a.x + (b.x - a.x) * q / n, y = a.y + (b.y - a.y) * q / n;
+            const o = obs.find(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
+            assert.equal(o, undefined, `${total} agentes: ${de} → ${para} atravessa ${JSON.stringify(o)} em (${x.toFixed(0)}, ${y.toFixed(0)})`);
+          }
+        }
+      }));
+    }
+  }
 });
 
 test('noite no escritório (ADR 0021): sala por agente com porta e ocupação, luz e obstáculos', async () => {

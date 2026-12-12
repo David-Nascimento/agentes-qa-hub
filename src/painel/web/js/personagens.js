@@ -13,24 +13,66 @@ const ICONES = {
   cairos: new Path2D('M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9'),
   eco: new Path2D('M3 10v4h4l5 4V6L7 10zM15 9c1.5 1.5 1.5 4.5 0 6M18 6c3 3 3 9 0 12'),
 };
-function cabeloPadrao(cor) { g.fillStyle = cor; g.beginPath(); g.moveTo(-11, -2); g.bezierCurveTo(-11, -11, -5, -15, 0, -15); g.bezierCurveTo(5, -15, 11, -11, 11, -2); g.bezierCurveTo(7, -6, 3, -7, 0, -7); g.bezierCurveTo(-3, -7, -7, -6, -11, -2); g.fill(); }
+// clareia (f > 0) ou escurece (f < 0) uma cor #RRGGBB
+function tom(cor, f) {
+  const n = parseInt(String(cor).slice(1), 16);
+  if (Number.isNaN(n)) return cor;
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f)));
+  return `rgb(${c.join(',')})`;
+}
+// cabelo com volume: mecha caindo na testa e um brilho de cima
+function cabeloPadrao(cor) {
+  g.fillStyle = cor; g.beginPath(); g.moveTo(-11.4, 0); g.bezierCurveTo(-12, -11, -5.5, -15.6, 0.5, -15.4); g.bezierCurveTo(6.5, -15.2, 12, -11, 11.4, -1);
+  g.bezierCurveTo(9, -6.5, 6, -7.8, 2.5, -7.4); g.quadraticCurveTo(-1, -4, -5, -5.2); g.bezierCurveTo(-8, -5.6, -10, -3.4, -11.4, 0); g.fill();
+  g.strokeStyle = tom(cor, 0.32); g.lineWidth = 1.3; g.lineCap = 'round'; g.beginPath(); g.moveTo(-6, -11.5); g.quadraticCurveTo(-1, -14, 4, -12.6); g.stroke();
+}
 // a cabeça é desenhada com o centro em (0, 0) e raio 11
 function cabeca(a, costas, t, piscando, olhar, humor = 0) {
   const extra = a.extra, pele = a.pele || PELE_PADRAO;
   // orelhas atrás, cabeça com luz de cima à esquerda e contorno suave
-  circ(-10.6, 2, 2.8, pele); circ(10.6, 2, 2.8, pele);
-  circ(0, 0, 11, pele);
-  const luz = g.createRadialGradient(-4, -5, 1, 0, 0, 12);
-  luz.addColorStop(0, 'rgba(255,255,255,.28)'); luz.addColorStop(0.55, 'rgba(255,255,255,0)'); luz.addColorStop(1, 'rgba(60,30,40,.18)');
-  circ(0, 0, 11, luz, 'rgba(60,30,40,.22)', 0.8);
+  // orelhas com a parte de dentro mais escura
+  for (const d of [-1, 1]) { circ(10.4 * d, 2.2, 2.7, pele, 'rgba(60,30,40,.22)', 0.6); circ(10.6 * d, 2.4, 1.2, tom(pele, -0.14)); }
+  // rosto levemente oval, com queixo
+  const rosto = new Path2D();
+  rosto.moveTo(-10.8, -1); rosto.bezierCurveTo(-11, -9, -6, -11.4, 0, -11.4); rosto.bezierCurveTo(6, -11.4, 11, -9, 10.8, -1);
+  rosto.bezierCurveTo(10.6, 6, 6.5, 11.2, 0, 11.6); rosto.bezierCurveTo(-6.5, 11.2, -10.6, 6, -10.8, -1); rosto.closePath();
+  g.fillStyle = pele; g.fill(rosto);
+  const luz = g.createRadialGradient(-4, -5, 1, 0, 0, 13);
+  luz.addColorStop(0, 'rgba(255,255,255,.3)'); luz.addColorStop(0.55, 'rgba(255,255,255,0)'); luz.addColorStop(1, 'rgba(60,30,40,.2)');
+  g.fillStyle = luz; g.fill(rosto); g.strokeStyle = 'rgba(60,30,40,.24)'; g.lineWidth = 0.8; g.stroke(rosto);
+  // luz quente da luminária batendo no lado direito do rosto
+  g.save(); g.clip(rosto); g.strokeStyle = 'rgba(255,196,120,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(1.2, 0.4, 11, -0.9, 0.9); g.stroke(); g.restore();
+  const sob = tom(a.cabelo || '#2A2433', -0.15);
   const olhos = cor => {
     if (costas) return;
-    circ(-6.2 + olhar * 0.6, 5, 2.1, 'rgba(232,110,110,.22)'); circ(6.2 + olhar * 0.6, 5, 2.1, 'rgba(232,110,110,.22)'); // bochechas
-    if (piscando) { g.strokeStyle = cor; g.lineWidth = 1.1; g.lineCap = 'round'; g.beginPath(); g.moveTo(-5.6 + olhar, 1.6); g.quadraticCurveTo(-4 + olhar, 2.6, -2.4 + olhar, 1.6); g.moveTo(2.4 + olhar, 1.6); g.quadraticCurveTo(4 + olhar, 2.6, 5.6 + olhar, 1.6); g.stroke(); }
-    else { g.fillStyle = cor; g.beginPath(); g.ellipse(-4 + olhar, 1.5, 1.35, 1.75, 0, 0, Math.PI * 2); g.ellipse(4 + olhar, 1.5, 1.35, 1.75, 0, 0, Math.PI * 2); g.fill(); circ(-3.5 + olhar, 0.9, 0.5, '#FFFFFF'); circ(4.5 + olhar, 0.9, 0.5, '#FFFFFF'); }
-    // boca: sorriso (humor > 0), neutra ou preocupada (humor < 0)
-    g.strokeStyle = 'rgba(90,40,40,.75)'; g.lineWidth = 1; g.lineCap = 'round'; g.beginPath();
-    g.moveTo(-2.2 + olhar * 0.5, 6.2); g.quadraticCurveTo(olhar * 0.5, 6.2 + 1.6 * humor + 0.4, 2.2 + olhar * 0.5, 6.2); g.stroke();
+    const ox = olhar;
+    if (humor > 0) { circ(-6.4 + ox * 0.6, 5.2, 2.1, `rgba(232,110,110,${0.16 + humor * 0.12})`); circ(6.4 + ox * 0.6, 5.2, 2.1, `rgba(232,110,110,${0.16 + humor * 0.12})`); }
+    // sobrancelhas: preocupado sobe no meio; contente sobe por igual
+    g.strokeStyle = sob; g.lineWidth = 1.15; g.lineCap = 'round'; g.beginPath();
+    if (humor < 0) { g.moveTo(-6 + ox, -2.4); g.lineTo(-2.4 + ox, -3.6); g.moveTo(6 + ox, -2.4); g.lineTo(2.4 + ox, -3.6); }
+    else { const yb = humor >= 1 ? -3.4 : -2.8; g.moveTo(-5.8 + ox, yb + 0.3); g.quadraticCurveTo(-4 + ox, yb - 0.6, -2.3 + ox, yb + 0.2); g.moveTo(2.3 + ox, yb + 0.2); g.quadraticCurveTo(4 + ox, yb - 0.6, 5.8 + ox, yb + 0.3); }
+    g.stroke();
+    if (piscando || humor >= 1) {
+      // fechados (piscando) ou sorrindo com os olhos
+      g.strokeStyle = cor; g.lineWidth = 1.2; g.beginPath();
+      const k = humor >= 1 && !piscando ? -1.3 : 1;
+      g.moveTo(-5.6 + ox, 1.6); g.quadraticCurveTo(-4 + ox, 1.6 + k, -2.4 + ox, 1.6); g.moveTo(2.4 + ox, 1.6); g.quadraticCurveTo(4 + ox, 1.6 + k, 5.6 + ox, 1.6); g.stroke();
+    } else {
+      g.fillStyle = cor; g.beginPath(); g.ellipse(-4 + ox, 1.5, 1.45, 1.9, 0, 0, Math.PI * 2); g.ellipse(4 + ox, 1.5, 1.45, 1.9, 0, 0, Math.PI * 2); g.fill();
+      circ(-3.5 + ox, 0.8, 0.55, '#FFFFFF'); circ(4.5 + ox, 0.8, 0.55, '#FFFFFF');
+    }
+    // nariz: só uma sombra pequena
+    g.strokeStyle = 'rgba(120,60,50,.35)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(0.4 + ox * 0.6, 3); g.quadraticCurveTo(1.4 + ox * 0.6, 4.6, 0 + ox * 0.6, 4.9); g.stroke();
+    // boca: aberta e sorrindo, neutra ou preocupada
+    const mx = ox * 0.5;
+    if (humor >= 1) {
+      g.fillStyle = '#7A2E2E'; g.beginPath(); g.moveTo(-2.8 + mx, 6.2); g.quadraticCurveTo(mx, 10.2, 2.8 + mx, 6.2); g.closePath(); g.fill();
+      g.fillStyle = '#E58A8A'; g.beginPath(); g.ellipse(mx, 7.9, 1.4, 0.8, 0, 0, Math.PI * 2); g.fill();
+    } else if (humor < 0) {
+      g.strokeStyle = 'rgba(90,40,40,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-2.2 + mx, 7.4); g.quadraticCurveTo(-1 + mx, 6.4, 0 + mx, 7); g.quadraticCurveTo(1 + mx, 7.6, 2.2 + mx, 6.6); g.stroke();
+    } else {
+      g.strokeStyle = 'rgba(90,40,40,.75)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-2.2 + mx, 6.3); g.quadraticCurveTo(mx, 6.3 + 1.6 * humor + 0.4, 2.2 + mx, 6.3); g.stroke();
+    }
   };
   switch (extra) {
     case 'zeus':
@@ -172,10 +214,14 @@ function braco(d, ombroY, ang, dobra, manga, pele) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = 'rgba(25,15,45,.35)'; g.lineWidth = 6.6; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke();
   g.strokeStyle = manga; g.lineWidth = 5; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke();
+  // punho um pouco mais claro e a mão com o polegar
+  const px = ex + (hx - ex) * 0.82, py = ey + (hy - ey) * 0.82;
+  g.strokeStyle = tom(manga, 0.22); g.lineWidth = 5.2; g.beginPath(); g.moveTo(px, py); g.lineTo(ex + (hx - ex) * 0.92, ey + (hy - ey) * 0.92); g.stroke();
   circ(hx, hy, 2.9, pele, 'rgba(60,30,40,.3)', 0.7);
+  circ(hx - 1.9 * d, hy - 1.2, 1.1, pele, 'rgba(60,30,40,.25)', 0.5);
   return [hx, hy];
 }
-const FS = 0.95; // escala dos personagens
+const FS = 1.02; // escala dos personagens
 const base0 = sentado => (sentado ? 2 : -12);
 function desenharAtor(a, t) {
   const s = estado[a.nome], dados = AGENTES[a.nome];
@@ -225,20 +271,28 @@ function desenharAtor(a, t) {
   // tronco arredondado (ombros, cintura) com volume
   const topo = base - 30;
   const tronco = new Path2D();
-  tronco.moveTo(-11.5, base);
-  tronco.bezierCurveTo(-13, base - 10, -12.6, topo + 10, -8.6, topo + 3);
-  tronco.quadraticCurveTo(0, topo - 3, 8.6, topo + 3);
-  tronco.bezierCurveTo(12.6, topo + 10, 13, base - 10, 11.5, base);
-  tronco.quadraticCurveTo(0, base + 3.5, -11.5, base);
+  // ombros definidos, cintura levemente marcada
+  tronco.moveTo(-10.6, base);
+  tronco.bezierCurveTo(-11.6, base - 8, -11, base - 14, -12.4, topo + 8);
+  tronco.bezierCurveTo(-12.8, topo + 3.5, -10, topo + 1.4, -5, topo + 0.6);
+  tronco.quadraticCurveTo(0, topo - 0.4, 5, topo + 0.6);
+  tronco.bezierCurveTo(10, topo + 1.4, 12.8, topo + 3.5, 12.4, topo + 8);
+  tronco.bezierCurveTo(11, base - 14, 11.6, base - 8, 10.6, base);
+  tronco.quadraticCurveTo(0, base + 3, -10.6, base);
   tronco.closePath();
   // braço de trás (do lado oposto ao movimento) fica atrás do corpo quando anda
   const ombroY = topo + 7;
   let maoE, maoD;
   if (costas) { maoE = braco(-1, ombroY, an.oE, an.cE, camisa, pele); maoD = braco(1, ombroY, an.oD, an.cD, camisa, pele); }
   volume(tronco, camisa);
+  // luz quente da luminária na borda direita do tronco
+  g.save(); g.clip(tronco); g.strokeStyle = 'rgba(255,196,120,.32)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(12, topo + 6); g.bezierCurveTo(11, base - 14, 11.6, base - 6, 10.4, base); g.stroke(); g.restore();
   if (!costas) {
+    // gola em V com a camisa mais escura por dentro
+    g.fillStyle = tom(camisa, -0.25); g.beginPath(); g.moveTo(-5.2, topo + 0.8); g.lineTo(0, topo + 8.5); g.lineTo(5.2, topo + 0.8); g.closePath(); g.fill();
     // gola com pescoço
     g.fillStyle = pele; g.beginPath(); g.moveTo(-3.6, topo + 0.8); g.quadraticCurveTo(0, topo + 6.5, 3.6, topo + 0.8); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(60,30,40,.18)'; g.beginPath(); g.ellipse(0, topo + 1.4, 3.4, 1.4, 0, 0, Math.PI * 2); g.fill(); // sombra do queixo no pescoço
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.1; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4.4, topo + 0.6); g.quadraticCurveTo(0, topo + 7.2, 4.4, topo + 0.6); g.stroke();
     // emblema no peito
     const ic = ICONES[dados.extra];

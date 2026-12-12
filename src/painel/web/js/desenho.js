@@ -253,10 +253,6 @@ function salaFundo(t) { // paredes de trás da sala (antes de quem está dentro)
   vidro([P(x0, y0, 0), P(584, y0, 0), P(584, y0, h), P(x0, y0, h)]);
   vidro([P(584, y0, h - 12), P(x1, y0, h - 12), P(x1, y0, h), P(584, y0, h)]); // porta do lado do Jenkins
   const ativo = !!incidente; // em uso até a resolução, mesmo com o cartão fechado
-  // placa da sala
-  const [px0, py0] = P(x0 + 40, y0, h + 14);
-  rr(px0 - 2, py0 - 9, 92, 16, 8, ativo ? '#E5484D' : '#2F9E6B');
-  escrever(ativo ? 'INCIDENTE · EM USO' : 'SALA DE INCIDENTE · LIVRE', px0 + 44, py0 - 1, '#FFFFFF', 6.5, 700);
   // tela na parede de vidro
   const [tx, ty] = P(x0 + 80, y0, 44);
   g.save(); g.transform(1, 0.5, 0, 1, tx, ty);
@@ -276,11 +272,24 @@ function salaFundo(t) { // paredes de trás da sala (antes de quem está dentro)
     g.beginPath(); g.moveTo(bx, by); g.arc(bx, by, 95, ang, ang + 0.6); g.closePath(); g.fill(); g.restore();
   }
 }
+function placaDaSala() {
+  const ativo = !!incidente;
+  const txt = ativo ? 'INCIDENTE · EM USO' : 'SALA DE INCIDENTE · LIVRE';
+  const [cx, cy] = P(529, 275, 86); // acima da mesa de reunião e das cabeças de quem está reunido
+  const w = larguraTexto(txt, 8, 800) + 18;
+  // haste fininha até a mesa: deixa claro a que lugar a placa pertence
+  const [, my] = P(529, 275, 16);
+  g.strokeStyle = ativo ? 'rgba(229,72,77,.7)' : 'rgba(47,158,107,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, cy + 8); g.lineTo(cx, my); g.stroke();
+  rr(cx - w / 2, cy - 9, w, 18, 9, ativo ? '#E5484D' : '#2F9E6B', 'rgba(255,255,255,.35)', 0.8);
+  escrever(txt, cx, cy, '#FFFFFF', 8, 800);
+}
 function salaMoveis() {
   const objs = [];
   const { x0, y0, x1, y1 } = SALA;
   objs.push([ (x0 + x1) / 2 + 280, () => caixa(486, 262, 572, 288, 16, ['#F2EEE7', '#D9D1C3', '#C6BCAB']) ]);
   for (const [cx, cy] of [[500, 252], [540, 252], [500, 296], [540, 296]]) objs.push([cx + cy - 4, () => caixa(cx - 6, cy - 4, cx + 6, cy + 4, 9, ['#4B4660', '#3E3A52', '#34304A'])]);
+  // placa com o nome da sala flutuando em cima da mesa de reunião (por cima de tudo na sala, para ler fácil)
+  objs.push([x1 + y1 + 11, placaDaSala]);
   // vidro da frente e da direita: por cima de quem está dentro
   objs.push([x1 + y1 + 10, () => {
     vidro([P(x1, y0, 0), P(x1, y1, 0), P(x1, y1, 58), P(x1, y0, 58)]);
