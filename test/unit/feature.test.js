@@ -158,8 +158,9 @@ test('esquema do cenário: cada linha do relatório conta para o mesmo caso; pas
   assert.equal(s.teste, 'Logout');
   // Karate repete o nome com <coluna> e o índice; faltar linha não reprova, mas fica registrado
   const k = casarResultados(r.cenarios.slice(0, 1), {}, [{ nome: '[1.1:5] Login como <perfil> [1]', status: 'pass' }, { nome: 'Login como <perfil> [2]', status: 'pass' }]);
-  assert.equal(k[0].status, 'pass');
+  assert.equal(k[0].status, 'blocked');
   assert.equal(k[0].exemplos.faltam, 1);
+  assert.match(k[0].erro, /1 de 3 exemplo\(s\) esperados não apareceram/);
   // pela chave no nome, qualquer formato
   assert.equal(casarResultados(r.cenarios.slice(0, 1), chaves, [{ nome: 'PROJ-T9 [admin]', status: 'pass' }])[0].exemplos.total, 1);
 });
