@@ -2,7 +2,7 @@
 
 ## Segredos
 
-- Tokens e chaves ficam **só no `.env`**, que está no `.gitignore`. O `.env.example` traz apenas valores fictícios.
+- Tokens e chaves ficam **só no `infra/env/.env`** e nos perfis `infra/env/.env.<nome>`, que estão no `.gitignore`. Os exemplos (`.env.example` e `.env.completo.example`) trazem apenas valores fictícios.
 - `npm run check` e o CI rodam uma varredura de segredos (`scripts/verificar-segredos.mjs`) em todos os arquivos versionados. O CI também roda o Gitleaks.
 - Tokens nunca aparecem em log, erro ou relatório: o `core/` troca o valor por `***` antes de imprimir. Testes garantem isso.
 - Na esteira (Jenkinsfile), os segredos vêm das **credenciais do Jenkins**, nunca de arquivo.
@@ -56,7 +56,7 @@ Somente leitura: só `GET`, só `127.0.0.1`, verificação do `Host` e CSP sem s
 
 ## Docker
 
-- A imagem roda com usuário sem privilégios (`node`), sem o `.env` e sem a pasta `saida/` (veja `.dockerignore`).
+- A imagem roda com usuário sem privilégios (`node`), sem o `.env` e sem a pasta `saida/` (veja `infra/docker/Dockerfile.dockerignore`, que também deixa a pasta `infra/env/` fora do build).
 - No container o painel escuta em `0.0.0.0` só para o Docker publicar a porta; o compose publica em `127.0.0.1`, e a checagem do Host e o somente leitura continuam. `PAINEL_HOST` aceita só endereços locais ou `0.0.0.0`.
 - Na esteira, cada credencial só é pedida quando o parâmetro usa aquele sistema, e só dentro da etapa do fluxo. A aprovação da Têmis exige o clique de uma pessoa (limitável em `APROVADORES`); sem clique, o build é abortado.
 

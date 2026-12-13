@@ -1,6 +1,6 @@
 # Guia da esteira no Jenkins (Jenkinsfile)
 
-O `Jenkinsfile` do projeto põe os agentes numa pipeline: uma ou mais stories entram, os cenários passam pela Têmis, os casos vão para o Zephyr, a suíte roda e o resultado volta. Quem aprova os cenários clica no próprio Jenkins. Decisão: [ADR 0034](../adr/0034-esteira-jenkins-e-container.md).
+O `Jenkinsfile` do projeto (`infra/jenkins/Jenkinsfile`) põe os agentes numa pipeline: uma ou mais stories entram, os cenários passam pela Têmis, os casos vão para o Zephyr, a suíte roda e o resultado volta. Quem aprova os cenários clica no próprio Jenkins. Decisão: [ADR 0034](../adr/0034-esteira-jenkins-e-container.md).
 
 > Este guia é sobre a pipeline **dos agentes**. Para ligar os agentes ao Jenkins que **roda a sua suíte** (token, job, JUnit), veja o [guia do Jenkins](jenkins.md).
 
@@ -20,7 +20,7 @@ Nenhum segredo vira parâmetro: todos entram por `withCredentials`, só durante 
 
 ## 2. Criar o job
 
-1. **New Item > Pipeline**, com **Pipeline script from SCM** apontando para o repositório do projeto e `Jenkinsfile` como caminho.
+1. **New Item > Pipeline**, com **Pipeline script from SCM** apontando para o repositório do projeto e **Script Path** `infra/jenkins/Jenkinsfile` (ADR 0038).
 2. O agente precisa de Docker (a esteira roda em `node:22`). Sem Docker, ou com agente Windows, troque o bloco `agent` por `agent { label 'linux' }` num agente com Node 22.13+.
 3. Rode uma vez sem parâmetros: o Jenkins aprende a lista de parâmetros e roda só os testes do projeto.
 

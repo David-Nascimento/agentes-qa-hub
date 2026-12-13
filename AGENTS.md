@@ -31,9 +31,10 @@ Projeto: agentes de QA em Node.js 22.13+, sem dependências (ESM, `node:test`). 
 ## Regras
 
 - Processo filho nunca recebe `process.env` inteiro: use `ambienteDoFilho` (`core/ambiente-filho.js`). Chave de story vinda de fora passa por `ehChaveDeStory` antes de virar caminho.
-- Nunca escreva tokens em código, testes, skills, rules ou logs: só no `.env` e nos perfis `.env.<ambiente>` (fora do Git; ADR 0019). Valores de teste são fictícios.
+- Nunca escreva tokens em código, testes, skills, rules ou logs: só no `infra/env/.env` e nos perfis `infra/env/.env.<ambiente>` (fora do Git; ADR 0019 e 0038). Valores de teste são fictícios.
 - Contra Jira/Jenkins reais, rode primeiro com `DRY_RUN=true`.
 - Nada da story vai para a IA sem passar por `mascararDados`. A IA fica desligada por padrão (`IA_PROVIDER` vazio).
+- Configuração de ambiente e infraestrutura mora em `infra/` (ADR 0038): `infra/env/` (exemplos e os `.env` locais), `infra/docker/`, `infra/jenkins/`. Variável nova no código → entra no `infra/env/.env.completo.example` (há teste); o `.env.example` fica só com o mínimo para rodar.
 - Toda mudança passa em `npm test` e `npm run check` (sintaxe, segredos e direção das camadas: `scripts/verificar-camadas.mjs`).
 - Processo que fica de pé (laços do escritório, Argos, Cairós): uma volta com erro vira aviso e a próxima tenta de novo; nada de coleção ou arquivo que cresce sem limite (ADR 0033).
 - Rota nova do Jira, Jenkins ou IA → a mesma rota no mock (`mock/servidor.js`) e um teste em `test/integracao/`.

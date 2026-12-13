@@ -3,7 +3,7 @@
 ## Antes de começar
 
 - Node.js 22.9+ (veja `.nvmrc`).
-- `cp .env.example .env` e mantenha o `.env` fora do Git.
+- `cp infra/env/.env.example infra/env/.env` e mantenha o `.env` fora do Git. Variável nova no código vai para o `infra/env/.env.completo.example`.
 - `npm test` precisa passar antes de qualquer mudança.
 
 ## Fluxo de trabalho

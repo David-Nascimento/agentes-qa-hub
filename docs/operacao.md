@@ -26,7 +26,7 @@
 | `npm run temis -- incidentes` | Incidentes abertos e como cada um fecha | Não |
 | `npm run temis -- resolver [STORY] [nota]` | Encerra o incidente aberto no painel (sem STORY: todos) | Não (só registra em `saida/temis/resolvidos.jsonl`) |
 | `npm run temis -- conexoes` | Testa Jira, Zephyr, Jenkins, GitHub e IA (só lista os modelos, sem gastar tokens) e diz a causa de cada falha (só GET) | Não |
-| `<qualquer comando> --ambiente empresa` | Usa o `.env.empresa` por cima do `.env` | — |
+| `<qualquer comando> --ambiente empresa` | Usa o `infra/env/.env.empresa` por cima do `infra/env/.env` | — |
 | `npm run mnemosine -- erros` | Erros já vistos e seus bugs | Não |
 | `npm run mnemosine -- buscar "<erro>"` | O erro na memória e bugs abertos parecidos no Jira | Não |
 | `npm run mnemosine -- ligar <CASO> <BUG>` | Liga um bug aos erros de um caso (memória local) | Não (só `saida/`) |

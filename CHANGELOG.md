@@ -2,6 +2,21 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.3.0] - 2026-12-13
+
+Configuração de ambiente e infraestrutura numa pasta só, e um `.env` que não confunde. Decisão em [ADR 0038](docs/adr/0038-pasta-infra.md).
+
+### Alterado
+- **Pasta `infra/`:** `infra/env/` (exemplos, o seu `.env` e os perfis `.env.<nome>`), `infra/docker/` (`Dockerfile`, `Dockerfile.dockerignore`, `docker-compose.yml`) e `infra/jenkins/Jenkinsfile`. O CI continua em `.github/workflows/`.
+- **`.env` enxuto:** o `infra/env/.env.example` tem só o mínimo para o fluxo (Jira, Zephyr, Jenkins e `DRY_RUN`); os ajustes de cada agente estão em `infra/env/.env.completo.example`, em blocos comentados com o padrão. Um teste garante que toda variável lida pelo código está documentada num dos dois.
+- **Docker:** atalhos `npm run docker:up`, `docker:demo`, `docker:logs` e `docker:down`; o compose mantém o nome `agentes` (mesmos containers e volumes).
+- **Varredura de segredos** também olha os arquivos novos ainda não commitados.
+
+### Migração
+- `.env` e perfis: mova para `infra/env/` (`move .env infra\env\`). Até mover, continuam valendo, com aviso no terminal.
+- Job Pipeline no Jenkins: Script Path `infra/jenkins/Jenkinsfile`.
+- `docker compose` direto: use `npm run docker:*`, `-f infra/docker/docker-compose.yml` ou `$env:COMPOSE_FILE`.
+
 ## [1.2.2] - 2026-12-13
 
 Primeira validação num Jira real (Jira Cloud de testes): o que o mock não mostrava.

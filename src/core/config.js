@@ -18,6 +18,8 @@ const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
 // ---------------------------------------------------------------- ambientes (ADR 0019)
 // O .env é a base; .env.<ambiente> (ex.: .env.empresa, .env.local) sobrescreve só o que muda naquele ambiente.
 // Escolha com --ambiente empresa ou AMBIENTE=empresa. Puro: quem lê o arquivo é a CLI.
+// Os arquivos ficam em infra/env/ (ADR 0038). Na raiz ainda são lidos, com aviso, até alguém mover.
+export const PASTA_ENV = 'infra/env';
 export function lerArquivoEnv(texto = '') {
   const vars = {};
   for (const bruta of String(texto).replace(/^\uFEFF/, '').split(/\r?\n/)) {
@@ -37,17 +39,20 @@ export const nomeDoAmbiente = n => String(n || '').trim().toLowerCase().replace(
 export function aplicarAmbiente(nome, { env: alvo = env, ler }) {
   const amb = nomeDoAmbiente(nome);
   if (!amb) return { ambiente: '', arquivo: null, chaves: [] };
-  const arquivo = `.env.${amb}`;
-  const texto = ler(arquivo);
+  const novo = `${PASTA_ENV}/.env.${amb}`;
+  const antigo = `.env.${amb}`;
+  let arquivo = novo;
+  let texto = ler(novo);
+  if (texto == null && (texto = ler(antigo)) != null) arquivo = antigo; // ainda na raiz: vale, com aviso de mover
   if (texto == null) {
-    throw Object.assign(new Error(`o ambiente "${amb}" não tem arquivo ${arquivo}`), {
+    throw Object.assign(new Error(`o ambiente "${amb}" não tem arquivo ${novo}`), {
       categoria: 'configuracao',
-      acao: `Crie ${arquivo} na pasta do projeto só com as variáveis que mudam nesse ambiente (veja docs/guias/ambientes.md), ou rode sem --ambiente.`,
+      acao: `Crie ${novo} só com as variáveis que mudam nesse ambiente (veja docs/guias/ambientes.md), ou rode sem --ambiente.`,
     });
   }
   const vars = lerArquivoEnv(texto);
   Object.assign(alvo, vars, { AMBIENTE: amb });
-  return { ambiente: amb, arquivo, chaves: Object.keys(vars) };
+  return { ambiente: amb, arquivo, chaves: Object.keys(vars), ...(arquivo === antigo ? { mover: `${antigo} → ${novo}` } : {}) };
 }
 
 export function carregarConfig(e = env) {

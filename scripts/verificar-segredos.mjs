@@ -2,7 +2,7 @@
 // Varredura de segredos sem dependências. Roda em `npm run check` e no CI, antes de qualquer merge.
 // Procura chaves de API conhecidas, chaves privadas e .env versionado. Valores fictícios dos testes ficam de fora.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const PADROES = [
@@ -19,10 +19,13 @@ const PADROES = [
   ['Webhook com segredo no código', /https:\/\/[a-z0-9.-]*(?:webhook\.office\.com|logic\.azure\.com|hooks\.slack\.com)\/[^\s'"`)]{20,}/i],
 ];
 
-// Arquivos versionados; sem git (ex.: container da esteira), percorre a pasta ignorando o que nunca vai para o Git
+// Arquivos versionados e os novos que ainda vão ser (o que o .gitignore não barra): o segredo é pego antes do
+// commit. Arquivo movido ou apagado e ainda não commitado fica de fora. Sem git (ex.: container da esteira),
+// percorre a pasta ignorando o que nunca vai para o Git.
 function listar() {
   try {
-    return execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean);
+    return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .split('\0').filter(f => f && existsSync(f));
   } catch {
     const fora = /(^|\/)(\.git|node_modules|saida)(\/|$)|(^|\/)\.env$/;
     return readdirSync('.', { recursive: true, withFileTypes: true })

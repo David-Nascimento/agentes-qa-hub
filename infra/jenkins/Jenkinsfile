@@ -1,4 +1,5 @@
 // Esteira dos agentes de QA (guia: docs/guias/esteira-jenkins.md · decisão: docs/adr/0034-esteira-jenkins-e-container.md).
+// No job Pipeline: Definition = Pipeline script from SCM e Script Path = infra/jenkins/Jenkinsfile (ADR 0038).
 //
 // Credenciais (Manage Jenkins > Credentials). Os IDs abaixo são o padrão; troque nos parâmetros *_CRED se usar outros.
 //   agentes-jira-token     "Secret text": PAT do Jira (bearer) ou API token (basic, com JIRA_USER)

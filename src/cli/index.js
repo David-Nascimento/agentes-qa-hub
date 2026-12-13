@@ -2,7 +2,7 @@
 // Ponto de entrada: npm run <agente> -- <argumentos>
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { aplicarAmbiente, carregarConfig, ehChaveDeStory } from '../core/config.js';
+import { PASTA_ENV, aplicarAmbiente, carregarConfig, ehChaveDeStory, lerArquivoEnv } from '../core/config.js';
 import { readFileSync } from 'node:fs';
 import { adicionarDestino, emitir } from '../core/eventos.js';
 import { abrirBanco } from '../dados/banco.js';
@@ -79,7 +79,7 @@ Uso:
   npm run temis   -- relatorio [AAAA-MM-DD]  relatório do dia: stories, gargalo, novas tentativas, escaladas
   npm run temis   -- conexoes                testa Jira, Zephyr, Jenkins, GitHub e IA e diz a causa de cada falha
 
-Qualquer comando aceita --ambiente <nome>: o .env.<nome> (ex.: .env.empresa) vale por cima do .env.
+Qualquer comando aceita --ambiente <nome>: o infra/env/.env.<nome> (ex.: .env.empresa) vale por cima do infra/env/.env.
   npm run mnemosine -- erros                 erros já vistos: quantas vezes, em que casos e com que bug
   npm run mnemosine -- buscar "<ERRO>"       o mesmo erro na memória e bugs abertos parecidos no Jira
   npm run mnemosine -- ligar <CASO> <BUG>    liga um bug aos erros de um caso (só na memória local)
@@ -131,7 +131,22 @@ async function gravarSituacao(story, r, erro = null) {
   } catch { /* sem pasta de saída: a esteira usa o código de saída */ }
 }
 
+// O .env mora em infra/env/ (ADR 0038) e o npm run já o carrega. Quem ainda tem o .env na raiz continua
+// funcionando: ele é lido sem passar por cima do que já veio, e o aviso diz para mover.
+function envDaRaiz() {
+  const ler = arq => { try { return readFileSync(arq, 'utf8'); } catch { return null; } };
+  const raiz = ler('.env');
+  if (raiz == null) return;
+  if (ler(join(PASTA_ENV, '.env')) != null) {
+    console.error(`[Zeus] Há um .env na raiz e outro em ${PASTA_ENV}/.env: vale o de ${PASTA_ENV}/. Apague o da raiz para não confundir.`);
+    return;
+  }
+  for (const [k, v] of Object.entries(lerArquivoEnv(raiz))) if (process.env[k] === undefined) process.env[k] = v;
+  console.error(`[Zeus] .env na raiz: mova para ${PASTA_ENV}/.env (ADR 0038). Por enquanto ele vale.`);
+}
+
 async function main() {
+  envDaRaiz();
   // --ambiente empresa (ou AMBIENTE=empresa): o .env.empresa sobrescreve o .env só no que muda (ADR 0019)
   const brutos = process.argv.slice(2);
   const iAmb = brutos.indexOf('--ambiente');
@@ -140,6 +155,7 @@ async function main() {
   if (pedidoAmb) {
     const a = aplicarAmbiente(pedidoAmb, { ler: arq => { try { return readFileSync(arq, 'utf8'); } catch { return null; } } });
     console.error(`[Zeus] Ambiente ${a.ambiente}: ${a.arquivo} (${a.chaves.length} variável(is) por cima do .env)`);
+    if (a.mover) console.error(`[Zeus] Mova o perfil para a pasta da infra: ${a.mover} (ADR 0038). Por enquanto ele vale.`);
   }
   const [agente, ...args] = brutos;
   const { params, resto, feature, junit, camadas, flags } = separar(args);

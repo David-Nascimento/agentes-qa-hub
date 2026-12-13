@@ -20,7 +20,11 @@ Os comandos são do **PowerShell**, na pasta do projeto (ex.: `E:\Projetos\qa\ag
 
 ## 0. Docker pronto
 
+Os arquivos do Docker ficam em `infra/docker/` (ADR 0038). Rode tudo **da pasta do projeto** e, uma vez por terminal, diga ao compose onde está o arquivo; assim os comandos abaixo ficam curtos:
+
 ```powershell
+cd E:\Projetos\qa\agentes
+$env:COMPOSE_FILE = "infra/docker/docker-compose.yml"
 docker version
 docker compose version
 Get-NetTCPConnection -LocalPort 4848,4849 -State Listen -ErrorAction SilentlyContinue
@@ -33,7 +37,7 @@ Get-NetTCPConnection -LocalPort 4848,4849 -State Listen -ErrorAction SilentlyCon
 ## 1. Construir a imagem
 
 ```powershell
-docker build -t agentes-qa-hub .
+docker build -f infra/docker/Dockerfile -t agentes-qa-hub .
 ```
 
 **Esperado:** termina com `naming to docker.io/library/agentes-qa-hub` sem `ERROR`.
@@ -59,10 +63,10 @@ docker run --rm --entrypoint sh agentes-qa-hub -c "ls /app"
 
 ## 3. Compose válido
 
-O compose lê o seu `.env` (o serviço `escritorio`). Se ainda não tem um, crie a partir do exemplo; **se já tem, não sobrescreva**.
+O compose lê o seu `infra/env/.env` (o serviço `escritorio`). Se ainda não tem um, crie a partir do exemplo; **se já tem, não sobrescreva**.
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (-not (Test-Path infra/env/.env)) { Copy-Item infra/env/.env.example infra/env/.env }
 docker compose config -q; if ($?) { "compose ok" }
 ```
 
@@ -142,9 +146,9 @@ docker compose --profile demo exec demo ls saida/PROJ-101
 
 ## 9. (Opcional) Escritório com o seu `.env`
 
-Só depois dos passos 1 a 8. Use **`DRY_RUN=true`** no `.env` antes.
+Só depois dos passos 1 a 8. Use **`DRY_RUN=true`** no `infra/env/.env` antes.
 
-- Jira/Jenkins na própria máquina: no `.env`, troque `localhost` por `host.docker.internal` (ex.: `JENKINS_URL=http://host.docker.internal:8080`). Dentro do container, `localhost` é o próprio container.
+- Jira/Jenkins na própria máquina: no `infra/env/.env`, troque `localhost` por `host.docker.internal` (ex.: `JENKINS_URL=http://host.docker.internal:8080`). Dentro do container, `localhost` é o próprio container.
 - Jira da empresa com certificado interno: monte a CA e aponte `NODE_EXTRA_CA_CERTS` (guia de ambientes).
 
 ```powershell

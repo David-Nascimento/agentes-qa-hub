@@ -2,7 +2,7 @@
 
 O mesmo projeto roda na sua máquina, com o mock ou um Jenkins local, e no ambiente da empresa. Três peças fazem essa troca sem reescrever o `.env`:
 
-1. **Perfis de ambiente:** um `.env.<nome>` com só o que muda.
+1. **Perfis de ambiente:** um `infra/env/.env.<nome>` com só o que muda.
 2. **Job pelo componente da story:** o Jenkins da empresa costuma ter uma pasta por componente.
 3. **`npm run temis -- conexoes`:** diz, sistema por sistema (Jira, Zephyr, Jenkins, GitHub e IA), se a conexão funciona e o que fazer quando não funciona.
 
@@ -10,10 +10,10 @@ Decisão técnica: [ADR 0019](../adr/0019-adaptacao-a-outros-ambientes.md).
 
 ## 1. Perfis de ambiente
 
-O `.env` continua sendo a base. Crie um arquivo por ambiente, só com as variáveis diferentes:
+O `infra/env/.env` continua sendo a base. Crie um arquivo por ambiente, na mesma pasta, só com as variáveis diferentes:
 
 ```ini
-# .env.empresa
+# infra/env/.env.empresa
 JIRA_URL=https://jira.empresa.com.br
 JIRA_PROJECT=GACC
 ZEPHYR_CYCLE=GACC-C12
@@ -22,7 +22,7 @@ JENKINS_JOB=auto
 DRY_RUN=true
 ```
 
-Os tokens da empresa também podem ficar no `.env.empresa`. Ele não vai para o Git: o `.gitignore` ignora `.env*`, menos o `.env.example`.
+Os tokens da empresa também podem ficar no `.env.empresa`. Ele não vai para o Git: o `.gitignore` ignora todo `.env` e `.env.*`, menos os `*.example`. Um perfil antigo na raiz (`.env.empresa`) ainda vale, com aviso para mover para `infra/env/` (ADR 0038).
 
 Use com qualquer comando:
 
@@ -35,7 +35,7 @@ npm run argos -- --ambiente empresa
 Ou deixe fixo no `.env` com `AMBIENTE=empresa`. O terminal avisa qual perfil entrou e quantas variáveis ele trocou, sem mostrar valores:
 
 ```
-[Zeus] Ambiente empresa: .env.empresa (6 variável(is) por cima do .env)
+[Zeus] Ambiente empresa: infra/env/.env.empresa (6 variável(is) por cima do .env)
 ```
 
 ## 2. Job pelo componente da story
@@ -89,7 +89,7 @@ Só faz GETs, com uma tentativa, e nunca mostra token. As causas que ele separa:
 
 | Causa | Sinal | O que fazer |
 | --- | --- | --- |
-| Token recusado | HTTP 401 | Renovar o token no `.env.<ambiente>` |
+| Token recusado | HTTP 401 | Renovar o token no `infra/env/.env.<ambiente>` |
 | Sem permissão | HTTP 403 | Pedir o perfil (Zephyr) ou Job/Read e Job/Build (Jenkins) |
 | Certificado interno | `SELF_SIGNED_CERT_IN_CHAIN`, `UNABLE_TO_VERIFY…` | `NODE_EXTRA_CA_CERTS` com o `.pem` da empresa |
 | Proxy | tempo esgotado, `ECONNRESET` | `NODE_USE_ENV_PROXY=1` e `HTTPS_PROXY` (Node 24+) |

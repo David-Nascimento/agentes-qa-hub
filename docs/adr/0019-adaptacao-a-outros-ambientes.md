@@ -27,3 +27,5 @@ Na primeira rodada no ambiente da empresa apareceram quatro problemas que não e
 - Um Jenkins organizado por componente funciona sem lista fixa de jobs.
 - `JENKINS_JOB` fixo continua funcionando como antes.
 - `NODE_EXTRA_CA_CERTS` e o proxy seguem no terminal, porque o Node os lê ao iniciar; o diagnóstico aponta o que pôr.
+
+> Atualização (ADR 0038): os arquivos citados aqui mudaram para `infra/` (`infra/env/`, `infra/docker/`, `infra/jenkins/`). A decisão continua a mesma.

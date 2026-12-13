@@ -33,3 +33,5 @@ O `Jenkinsfile` e o `Dockerfile` ficaram para trás enquanto o projeto crescia:
 - O escritório roda num servidor com `docker compose up -d` e sobrevive a reinícios e a novas versões da imagem.
 - Com o check, a esteira roda sem parar e a aprovação continua com nome e build. O preço é a pessoa poder aprovar sem abrir a revisão: o guia diz quando marcar, e a revisão fica nos artefatos.
 - `situacao.json` é um contrato novo: mudar os nomes das situações exige mudar o script e o Jenkinsfile juntos (há teste para isso).
+
+> Atualização (ADR 0038): os arquivos citados aqui mudaram para `infra/` (`infra/env/`, `infra/docker/`, `infra/jenkins/`). A decisão continua a mesma.

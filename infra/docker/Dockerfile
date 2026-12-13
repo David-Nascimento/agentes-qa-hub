@@ -1,7 +1,8 @@
-# Imagem dos agentes de QA: sem dependências, só o Node.js (guia: docs/guias/docker.md · ADR 0034).
-#   docker build -t agentes-qa-hub .
-#   docker run --rm --init --env-file .env -v "$(pwd)/saida:/app/saida" agentes-qa-hub zeus PROJ-101
-#   docker compose up -d            escritório de pé, painel em http://localhost:4848
+# Imagem dos agentes de QA: sem dependências, só o Node.js (guia: docs/guias/docker.md · ADR 0034 e 0038).
+# O contexto do build é a raiz do projeto; este arquivo e o .dockerignore ficam em infra/docker/:
+#   docker build -f infra/docker/Dockerfile -t agentes-qa-hub .
+#   docker run --rm --init --env-file infra/env/.env -v "$(pwd)/saida:/app/saida" agentes-qa-hub zeus PROJ-101
+#   npm run docker:up               escritório de pé, painel em http://localhost:4848
 FROM node:22-alpine
 
 LABEL org.opencontainers.image.title="agentes-qa-hub" \

@@ -1,0 +1,14 @@
+# Docker com BuildKit lê este arquivo por estar ao lado do Dockerfile (o contexto é a raiz do projeto).
+infra/env/
+.env
+.env.*
+**/.env
+**/.env.*
+saida/
+node_modules/
+.git/
+.github/
+docs/
+test/
+*.md
+!README.md

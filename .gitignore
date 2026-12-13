@@ -1,6 +1,11 @@
+# Arquivos de ambiente têm tokens: nunca vão para o Git (ADR 0019 e 0038).
+# Ficam em infra/env/ (.env e os perfis .env.empresa, .env.cloud…); só os exemplos são versionados.
 .env
-# perfis de ambiente (.env.empresa, .env.local…) têm tokens: nunca vão para o Git
 .env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
 saida/
 node_modules/
+_to_delete/

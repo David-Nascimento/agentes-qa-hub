@@ -1,15 +1,17 @@
-# Escritório dos agentes em container (guia: docs/guias/docker.md · ADR 0034).
-#   docker compose up -d                          escritório de pé com o seu .env; painel em http://localhost:4848
-#   docker compose run --rm escritorio pedir PROJ-101    pede uma story à fila (mesmo banco, mesmo volume)
-#   docker compose --profile demo up demo mock    demonstração com o mock, sem tocar em nada real; painel em http://localhost:4849
-#   docker compose logs -f escritorio             acompanha
-#   docker compose down                           fecha (a Héstia termina o que pegou e solta a trava)
+# Escritório dos agentes em container (guia: docs/guias/docker.md · ADR 0034 e 0038).
+# Rode da pasta do projeto (os atalhos npm run docker:* já passam o -f):
+#   npm run docker:up        docker compose -f infra/docker/docker-compose.yml up -d          escritório com o infra/env/.env; painel em http://localhost:4848
+#   npm run docker:demo      … --profile demo up -d demo mock                                   demonstração com o mock; painel em http://localhost:4849
+#   npm run docker:logs      … logs -f escritorio
+#   npm run docker:down      … down (a Héstia termina o que pegou e solta a trava)
+#   docker compose -f infra/docker/docker-compose.yml run --rm escritorio pedir PROJ-101     pede uma story à fila
+name: agentes                      # mesmos nomes de container e volume de antes (agentes-demo-1, agentes_saida)
 services:
   escritorio:
-    build: .
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile }
     image: agentes-qa-hub:local
     command: ["escritorio"]
-    env_file: .env                 # nunca copie o .env para dentro da imagem
+    env_file: ../env/.env          # infra/env/.env; nunca copie o .env para dentro da imagem
     init: true                     # Ctrl+C e docker stop chegam ao Node; processos filhos não viram zumbis
     restart: unless-stopped
     stop_grace_period: 30s
@@ -18,15 +20,15 @@ services:
     volumes:
       - saida:/app/saida
       # .feature revisados e agentes de fora (Jano): descomente se usar
-      # - ./features:/app/features:ro
-      # - ./registro:/app/registro:ro
+      # - ../../features:/app/features:ro
+      # - ../../registro:/app/registro:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"   # Jenkins/Jira na própria máquina: use http://host.docker.internal:8080
 
   # ---- demonstração: o escritório falando com o mock, na mesma rede (localhost:8089 de dentro do container)
   demo:
     profiles: ["demo"]
-    build: .
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile }
     image: agentes-qa-hub:local
     command: ["escritorio", "--sem-argos"]
     init: true
@@ -45,7 +47,7 @@ services:
 
   mock:
     profiles: ["demo"]
-    build: .
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile }
     image: agentes-qa-hub:local
     entrypoint: ["node", "mock/servidor.js"]
     network_mode: "service:demo"   # o mock escuta em 127.0.0.1:8089 do demo

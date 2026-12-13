@@ -1,8 +1,14 @@
 # Configuração
 
-Toda configuração vem do arquivo `.env` na raiz (copie de `.env.example`). O `.env` nunca vai para o Git.
+Toda configuração vem do arquivo `infra/env/.env` (ADR 0038). Para começar, copie o mínimo:
 
-Para outro ambiente (ex.: a empresa), crie `.env.<nome>` só com o que muda e rode com `--ambiente <nome>` ou `AMBIENTE=<nome>`. Os `.env.*` também ficam fora do Git. Veja [Outros ambientes](guias/ambientes.md).
+```powershell
+copy infra\env\.env.example infra\env\.env
+```
+
+O `.env.example` tem só o que o fluxo precisa (Jira, Zephyr, Jenkins e `DRY_RUN`, cerca de 12 variáveis). Os ajustes de cada agente estão em `infra/env/.env.completo.example`, em blocos comentados com o padrão de cada um: copie para o seu `.env` só o bloco do agente que for usar. O `.env` nunca vai para o Git. Um `.env` antigo na raiz ainda vale, com aviso para mover.
+
+Para outro ambiente (ex.: a empresa), crie `infra/env/.env.<nome>` só com o que muda e rode com `--ambiente <nome>` ou `AMBIENTE=<nome>`. Os `.env.*` também ficam fora do Git. Veja [Outros ambientes](guias/ambientes.md).
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |

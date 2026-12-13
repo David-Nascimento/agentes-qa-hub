@@ -69,7 +69,7 @@ src/
 │   ├── trava.js      um escritório por banco, com sinal de vida
 │   └── transacao.js  transação curta (BEGIN IMMEDIATE)
 └── core/         Infraestrutura comum
-    ├── config.js     .env, HTTPS obrigatório, máscara de segredos
+    ├── config.js     .env (infra/env), HTTPS obrigatório, máscara de segredos
     ├── http.js       cliente HTTP, erros sem segredo
     ├── tentativas.js nova tentativa segura (escrita não repete 5xx)
     ├── erros.js      erro em três linhas: onde, o que aconteceu, o que fazer
@@ -79,6 +79,18 @@ src/
     ├── arquivos.js   gravação segura: atômica, em fila por arquivo e mesclada (memória da Mnemósine; ADR 0033)
     └── log.js
 ```
+
+Fora do código, o que é ambiente e infraestrutura fica em `infra/` (ADR 0038):
+
+```
+infra/
+├── env/       .env.example (o mínimo para rodar) · .env.completo.example (ajustes por agente)
+│              e, fora do Git, o seu .env e os perfis .env.<nome> (ADR 0019)
+├── docker/    Dockerfile · Dockerfile.dockerignore · docker-compose.yml (ADR 0034)
+└── jenkins/   Jenkinsfile da esteira (ADR 0034)
+```
+
+O CI continua em `.github/workflows/`, onde o GitHub exige.
 
 Dependências entre camadas: `cli, painel → agentes → integracoes, dados → core`. Nenhuma camada importa a de cima: o `core` não conhece o banco (o CLI registra o banco como destino dos eventos) e o Zeus não conhece o banco (recebe só uma interface `retomada` com `ler` e `gravar`). O `npm run check` confere essa direção em cada importação (`scripts/verificar-camadas.mjs`), no CI e no Jenkinsfile.
 

@@ -50,7 +50,7 @@ IA_PROVIDER=ollama
 IA_MODELO=llama3.3
 ```
 
-Perfis por ambiente (`.env.<nome>`, [guia](ambientes.md)) também valem para a IA: dá para usar Ollama num ambiente e Claude em outro.
+Perfis por ambiente (`infra/env/.env.<nome>`, [guia](ambientes.md)) também valem para a IA: dá para usar Ollama num ambiente e Claude em outro.
 
 ## Testar a conexão
 

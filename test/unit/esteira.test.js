@@ -101,7 +101,7 @@ test('hostDoPainel: só esta máquina por padrão; 0.0.0.0 para o container; o r
 });
 
 test('Jenkinsfile: lista todos os provedores de IA e só pega segredos por credencial', () => {
-  const jf = ler('Jenkinsfile');
+  const jf = ler('infra/jenkins/Jenkinsfile');
   const escolha = jf.match(/name: 'IA_PROVIDER', choices: \[([^\]]*)\]/);
   assert.ok(escolha, 'parâmetro IA_PROVIDER');
   const opcoes = [...escolha[1].matchAll(/'([^']*)'/g)].map(m => m[1]);
@@ -123,7 +123,7 @@ test('Jenkinsfile: lista todos os provedores de IA e só pega segredos por crede
 });
 
 test('Dockerfile e compose: sem root, sem .env, saida em volume, painel só para esta máquina', () => {
-  const df = ler('Dockerfile');
+  const df = ler('infra/docker/Dockerfile');
   assert.match(df, /^USER node$/m);
   assert.match(df, /VOLUME \["\/app\/saida"\]/);
   assert.match(df, /PAINEL_HOST=0\.0\.0\.0/);
@@ -131,15 +131,18 @@ test('Dockerfile e compose: sem root, sem .env, saida em volume, painel só para
   assert.match(df, /scripts\/situacao-esteira\.mjs/);
   assert.doesNotMatch(df, /COPY[^\n]*\.env/);
   assert.doesNotMatch(df, /COPY \. /, 'copiar tudo levaria .env e saida para a imagem');
-  const di = ler('.dockerignore');
+  const di = ler('infra/docker/Dockerfile.dockerignore');
   assert.match(di, /^\.env$/m);
   assert.match(di, /^\.env\.\*$/m);
-  const dc = ler('docker-compose.yml');
+  const dc = ler('infra/docker/docker-compose.yml');
   const portas = [...dc.matchAll(/^\s*- "([^"]+:\d+:\d+)"/gm)].map(m => m[1]);
   assert.ok(portas.length >= 2);
   for (const p of portas) assert.ok(p.startsWith('127.0.0.1:'), `porta publicada só no loopback: ${p}`);
   assert.match(dc, /init: true/);
-  assert.match(dc, /env_file: \.env/);
+  assert.match(dc, /env_file: \.\.\/env\/\.env/);
+  assert.match(dc, /^name: agentes\b/m, 'mesmos nomes de container e volume de antes da pasta infra');
+  assert.match(dc, /context: \.\.\/\.\./);
+  assert.match(di, /^infra\/env\/$/m, 'os .env da pasta infra nunca entram no contexto');
   assert.doesNotMatch(dc, /^\s*[A-Z_]*TOKEN: (?!token-do-mock)/m, 'só o token fictício do mock aparece no compose');
 });
 
@@ -153,7 +156,7 @@ test('cenariosAprovados: com IA, a rodada depois da aprovação usa os cenários
 });
 
 test('Jenkinsfile: APROVAR_CENARIOS desligado por padrão e só aprova quem clicou em Build', () => {
-  const jf = ler('Jenkinsfile');
+  const jf = ler('infra/jenkins/Jenkinsfile');
   assert.match(jf, /booleanParam\(name: 'APROVAR_CENARIOS', defaultValue: false/);
   // a causa do build tem de ser uma pessoa: agendamento e webhook voltam a pedir o clique
   assert.match(jf, /getBuildCauses\('hudson\.model\.Cause\$UserIdCause'\)/);

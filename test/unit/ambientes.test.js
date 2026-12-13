@@ -15,11 +15,14 @@ test('lerArquivoEnv: comentários, aspas, export e BOM', () => {
 
 test('aplicarAmbiente: .env.<nome> por cima do .env, só nas chaves dele; sem arquivo, erro com o que fazer', () => {
   const env = { JENKINS_URL: 'http://localhost:8080', JIRA_PROJECT: 'PROJ' };
-  const r = aplicarAmbiente('Empresa', { env, ler: arq => (arq === '.env.empresa' ? 'JENKINS_URL=https://jenkins.empresa\nJENKINS_JOB=auto\n' : null) });
-  assert.deepEqual(r, { ambiente: 'empresa', arquivo: '.env.empresa', chaves: ['JENKINS_URL', 'JENKINS_JOB'] });
+  const r = aplicarAmbiente('Empresa', { env, ler: arq => (arq === 'infra/env/.env.empresa' ? 'JENKINS_URL=https://jenkins.empresa\nJENKINS_JOB=auto\n' : null) });
+  assert.deepEqual(r, { ambiente: 'empresa', arquivo: 'infra/env/.env.empresa', chaves: ['JENKINS_URL', 'JENKINS_JOB'] });
   assert.deepEqual(env, { JENKINS_URL: 'https://jenkins.empresa', JIRA_PROJECT: 'PROJ', JENKINS_JOB: 'auto', AMBIENTE: 'empresa' });
   assert.equal(carregarConfig(env).ambiente, 'empresa');
-  assert.throws(() => aplicarAmbiente('hml', { env: {}, ler: () => null }), e => e.categoria === 'configuracao' && /\.env\.hml/.test(e.acao));
+  assert.throws(() => aplicarAmbiente('hml', { env: {}, ler: () => null }), e => e.categoria === 'configuracao' && /infra\/env\/\.env\.hml/.test(e.acao));
+  // perfil ainda na raiz (antes da pasta infra, ADR 0038): vale, e diz para mover
+  const antigo = aplicarAmbiente('cloud', { env: {}, ler: arq => (arq === '.env.cloud' ? 'JIRA_PROJECT=KAN\n' : null) });
+  assert.deepEqual([antigo.arquivo, antigo.mover], ['.env.cloud', '.env.cloud → infra/env/.env.cloud']);
   assert.deepEqual(aplicarAmbiente('', { env: {}, ler: () => '' }).chaves, []);
 });
 
