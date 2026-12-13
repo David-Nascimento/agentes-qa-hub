@@ -9,6 +9,7 @@ function atualizarPainel() {
   const f = fluxoVisivel();
   atualizarFiltro();
   atualizarCartao();
+  atualizarListaAgentes();
   texto($('p-story'), f.story || '—');
   texto($('p-etapa'), f.etapa ? `${f.etapa}/5` : '—');
   texto($('p-criterios'), f.pontos != null ? `${f.pontos}/100` : '—');
@@ -290,3 +291,34 @@ $('ca-copiar').addEventListener('click', () => {
   const b = $('ca-copiar');
   navigator.clipboard?.writeText($('ca-cmd').textContent).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); }).catch(() => {});
 });
+
+// lista lateral: todos os agentes, com papel e situação; clicar abre o cartão e leva ao andar dele
+let assinaturaLista = '';
+function atualizarListaAgentes() {
+  const andares = totalAndares();
+  const linhas = ORDEM.map(n => ({ nome: n, papel: AGENTES[n]?.papel || 'agente', cor: AGENTES[n]?.cor || '#888',
+    situacao: atores[n] && dormindo(n) ? 'dormindo' : estado[n]?.situacao || 'ocioso', piso: MESAS[n]?.piso ?? 0 }));
+  const assinatura = JSON.stringify([linhas, agenteAberto, andares]);
+  if (assinatura === assinaturaLista) return;
+  assinaturaLista = assinatura;
+  texto($('la-total'), `${linhas.length}`);
+  const ul = $('la-lista'); ul.replaceChildren();
+  for (const l of linhas) {
+    const li = document.createElement('li');
+    const b = document.createElement('button'); b.type = 'button';
+    b.style.setProperty('--cor', l.cor);
+    if (l.nome === agenteAberto) b.className = 'aberto';
+    const cor = document.createElement('span'); cor.className = 'la-cor';
+    const nome = document.createElement('span'); nome.className = 'la-nome'; nome.textContent = l.nome;
+    const sit = document.createElement('span'); sit.className = `la-sit ${l.situacao}`; sit.textContent = NOME_SITUACAO[l.situacao] || l.situacao;
+    const papel = document.createElement('span'); papel.className = 'la-papel';
+    papel.textContent = andares > 1 ? `${l.papel} · ${l.piso === 0 ? 'térreo' : `${l.piso}º andar`}` : l.papel;
+    b.title = `${l.nome}: ${l.papel}`;
+    b.append(cor, nome, sit, papel);
+    b.addEventListener('click', () => {
+      if (agenteAberto === l.nome) { fecharCartao(); assinaturaLista = ''; return; }
+      seguir = false; pisoVisivel = l.piso; abrirCartao(l.nome); assinaturaLista = '';
+    });
+    li.append(b); ul.append(li);
+  }
+}

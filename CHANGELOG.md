@@ -2,6 +2,11 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.3.1] - 2026-12-13
+
+### Adicionado
+- **Painel · lista lateral dos agentes:** à esquerda do escritório, todos os agentes com cor, papel, andar e situação na hora (trabalhando, ocioso, cochilando, terminou bem, com erro). Clicar abre o cartão do agente e leva ao andar dele; clicar de novo fecha. Em tela estreita vira uma grade acima do escritório; no modo TV fica escondida. Continua só leitura: nenhuma rota nova.
+
 ## [1.3.0] - 2026-12-13
 
 Configuração de ambiente e infraestrutura numa pasta só, e um `.env` que não confunde. Decisão em [ADR 0038](docs/adr/0038-pasta-infra.md).

@@ -24,7 +24,25 @@
   .chip b { font-size: 17px; font-family: ui-monospace, Consolas, monospace; }
   .chip.ok b { color: var(--ok); }
   .chip.falha b { color: var(--erro); }
-  main { padding: 16px 20px 24px; max-width: 1500px; margin: 0 auto; }
+  main { padding: 16px 20px 24px; max-width: 1760px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  main > * { grid-column: 2; }
+  /* lista lateral com todos os agentes: só leitura, clicar abre o cartão */
+  #lista-agentes { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 12px; border: 1px solid var(--borda); border-radius: 12px; background: #121217; overflow: hidden; }
+  #lista-agentes h2 { margin: 0; font-size: 14px; padding: 12px 14px; border-bottom: 1px solid var(--borda); display: flex; justify-content: space-between; align-items: center; }
+  #la-total { font-size: 12px; font-weight: 600; color: var(--suave); }
+  #la-lista { list-style: none; margin: 0; padding: 6px; max-height: calc(100vh - 150px); overflow-y: auto; }
+  #la-lista button { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; font: inherit; text-align: left; color: var(--texto); background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 8px; cursor: pointer; }
+  #la-lista button:hover { background: #1A1A21; }
+  #la-lista button.aberto { background: #1E1C24; border-color: var(--cor); }
+  #la-lista .la-cor { width: 10px; height: 10px; border-radius: 3px; background: var(--cor); }
+  #la-lista .la-nome { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #la-lista .la-papel { grid-column: 2 / span 2; font-size: 11.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #la-lista .la-sit { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: #24222A; color: var(--suave); white-space: nowrap; }
+  #la-lista .la-sit.trabalhando { background: #3A3218; color: #F2C45A; }
+  #la-lista .la-sit.ok { background: #16301F; color: var(--ok); }
+  #la-lista .la-sit.erro { background: #3A1C1E; color: var(--erro); }
+  #la-lista .la-sit.dormindo { color: #8C86A8; }
+  .la-nota { margin: 0; padding: 10px 14px 12px; font-size: 11.5px; color: var(--suave); border-top: 1px solid var(--borda); }
   /* pixel art (ADR 0035): o tamanho vem do script (ampliação inteira, sem suavizar) */
   #coworking { width: 100%; aspect-ratio: 1020 / 620; display: block; margin: 0 auto; border-radius: 16px; border: 1px solid var(--borda); background: #0A0A0E; box-shadow: 0 10px 40px rgba(0,0,0,.5); image-rendering: pixelated; }
   #andares { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
@@ -82,7 +100,8 @@
   #legenda-tv { display: none; }
   #tela-cheia { display: none; }
   body.tv header .somente-leitura, body.tv footer, body.tv .paineis { display: none; }
-  body.tv main { max-width: none; padding: 8px 12px; }
+  body.tv main { max-width: none; padding: 8px 12px; display: block; }
+  body.tv #lista-agentes { display: none; }
   body.tv .palco { width: min(100%, calc((100vh - 250px) * 1.6)); margin: 0 auto; }
   body.tv #coworking { width: 100%; }
   body.tv .chip b { font-size: 22px; }
@@ -90,9 +109,15 @@
   body.tv #legenda-tv.erro { background: #C0392B; }
   body.tv #tela-cheia { display: inline-block; font: inherit; font-size: 13px; border: 1px solid var(--borda); background: #18181E; color: var(--texto); border-radius: 99px; padding: 4px 12px; cursor: pointer; margin-left: auto; }
   body.tv #incidente { font-size: 16px; }
-  footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1500px; margin: 0 auto; }
+  footer { padding: 0 20px 20px; font-size: 12px; color: var(--suave); max-width: 1760px; margin: 0 auto; }
   @media (max-width: 1200px) { .paineis { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) { .paineis { grid-template-columns: 1fr; } .somente-leitura { margin-left: 0; } }
+  @media (max-width: 1000px) {
+    main { display: block; }
+    #lista-agentes { position: static; margin-bottom: 12px; }
+    #la-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); max-height: none; }
+    .la-nota { display: none; }
+  }
 
 /* linha do tempo da story em foco (embaixo do escritório) */
 #linha-tempo { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; font-size: 12px; color: #CFC8BD; min-height: 34px; }

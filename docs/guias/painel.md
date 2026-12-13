@@ -70,7 +70,7 @@ Sem o Hermes (um conjunto de agentes sem ele), os papéis voam de mesa em mesa c
 
 Cada um pisca no seu ritmo, digita batendo as mãos no teclado e, depois de um build longo (2 min ou mais), estica os braços. Enquanto alguma story espera aprovação, a Têmis fica com a mão levantada. À noite, as janelas mostram a cidade com as janelas acesas; as mesas têm caneca (com fumaça enquanto o agente trabalha) e algumas, uma plantinha.
 
-No dia a dia: **clique num agente** (o cartão abre no canto de cima à esquerda) para ver o que ele faz, o que fez nas últimas 4 horas, a última falha e o comando útil (o painel só mostra o comando; quem roda é você). Com várias stories, use **Ver só a story** no placar.
+No dia a dia, a **lista lateral** à esquerda mostra todos os agentes com papel, andar e situação na hora; clicar num nome abre o cartão dele e leva ao andar onde ele senta (no modo TV a lista some). Também dá para **clicar num agente** no escritório (o cartão abre no canto de cima à esquerda) para ver o que ele faz, o que fez nas últimas 4 horas, a última falha e o comando útil (o painel só mostra o comando; quem roda é você). Com várias stories, use **Ver só a story** no placar.
 
 Para ler de longe: o balão de fala traz o ícone do assunto e o tempo da etapa; o Hermes deixa um rastro tracejado do caminho que vai fazer; a sala de quem trabalha fica acesa na cor dele e a de quem está ocioso, na penumbra; e a linha do tempo embaixo do escritório mostra as 5 etapas da story em foco, com o tempo de cada uma, a etapa atual e o gargalo.
 
