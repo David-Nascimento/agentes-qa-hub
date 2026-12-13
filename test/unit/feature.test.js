@@ -156,7 +156,7 @@ test('esquema do cenário: cada linha do relatório conta para o mesmo caso; pas
   assert.deepEqual(e.testes, ['Login como admin', 'Login como leitor', 'Login como gestor']);
   assert.equal(s.status, 'pass');
   assert.equal(s.teste, 'Logout');
-  // Karate repete o nome com <coluna> e o índice; faltar linha não reprova, mas fica registrado
+  // Karate repete o nome com <coluna> e o índice; faltar linha bloqueia a aprovação e fica registrado
   const k = casarResultados(r.cenarios.slice(0, 1), {}, [{ nome: '[1.1:5] Login como <perfil> [1]', status: 'pass' }, { nome: 'Login como <perfil> [2]', status: 'pass' }]);
   assert.equal(k[0].status, 'blocked');
   assert.equal(k[0].exemplos.faltam, 1);
