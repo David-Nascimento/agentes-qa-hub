@@ -122,7 +122,13 @@ export function montarEntrada(def, ponto, { story, cenarios, casos, execucoes, r
     pasta: pasta || null,
     story: story ? { key: story.key, titulo: mascararDados(story.titulo || ''), descricao: mascararDados(story.descricao || '').slice(0, 8000), labels: story.labels || [], componentes: story.componentes || [] } : null,
   };
-  if (cenarios) e.cenarios = cenarios.map(c => ({ id: c.id, titulo: c.titulo, tipo: c.tipo || 'positivo', passos: c.passos || [], chave: c.chave || null }));
+  if (cenarios) e.cenarios = cenarios.map(c => ({
+    id: c.id,
+    titulo: mascararDados(c.titulo || c.nome || ''),
+    tipo: c.tipo || 'positivo',
+    passos: (c.passos || []).map(p => mascararDados(String(p))),
+    chave: c.chave || null,
+  }));
   if (casos) e.casos = casos;
   if (execucoes) e.execucoes = execucoes;
   if (resultados) e.resultados = resultados.map(r => ({ chave: r.chave || null, nome: r.nome, status: r.status, erro: r.erro ? mascararDados(r.erro).slice(0, 500) : null }));
