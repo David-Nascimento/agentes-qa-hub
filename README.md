@@ -128,6 +128,8 @@ npm run talos -- base karate-api-tests 120    # marca a release como linha de ba
 
 Regressões, testes pulados ou que sumiram, corrigidos, novos e mais lentos, caso a caso, em `saida/talos/`. No fluxo do Zeus, o resumo da story ganha a seção **Regressões · Talos**. [Guia do Talos](docs/guias/talos.md).
 
+![O Talos, no Laboratório, anuncia a regressão entre o build #11 e o #12](docs/img/talos.png)
+
 ## Argos: monitoramento contínuo
 
 ```powershell

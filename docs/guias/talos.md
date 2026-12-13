@@ -1,5 +1,7 @@
 # Talos: o que mudou entre duas execuções
 
+![O Talos, no Laboratório, anuncia a regressão entre o build #11 e o #12](../img/talos.png)
+
 O **Talos** é o gigante de bronze que fazia a ronda de Creta. Aqui ele compara duas execuções da mesma suíte, caso a caso, e responde *"o que mudou desde a base?"*. Decisão: [ADR 0037](../adr/0037-talos-regressoes.md).
 
 Ele completa os outros dois agentes que olham resultados:

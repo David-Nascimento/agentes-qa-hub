@@ -14,6 +14,12 @@ Agente novo: **Talos**, o que mudou entre duas execuções. Decisão em [ADR 003
 - **Painel:** o Talos no Laboratório, sala REGRESSÕES, gigante de bronze que anuncia a comparação.
 - Skill `talos-regressao` para o Antigravity.
 
+### Corrigido
+- **Demonstração do painel:** a story extra do andar de cima (PROJ-201) usava o 11º e o 12º agentes, que hoje são o Cairós e o Eco, e o Eco aparecia "acendendo a forja". Agora ela só passa por agentes de fora (Jano), como em `?demo=1&agentes=14`.
+
+### Documentação
+- Prints e GIFs do README e dos guias refeitos no painel em pixel art, com o Talos no Laboratório (`talos.png`, novo).
+
 ## [1.1.1] - 2026-12-12
 
 Segurança e CI, a partir de uma revisão estática da 1.1.0. Decisões em [ADR 0036](docs/adr/0036-ambiente-minimo-e-tetos.md).

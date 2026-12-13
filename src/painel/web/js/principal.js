@@ -406,8 +406,10 @@ async function demo() {
     [5000, { agente: 'Têmis', tipo: 'aprovacao', story: 'PROJ-106', por: 'david', novos: 3, msg: 'Aprovado por david' }],
     [9000, null],
   ];
-  // com mais de 10 agentes, uma story passa pelos agentes do andar de cima (eles descem de elevador)
-  const [A, B] = [ORDEM[10], ORDEM[11] || ORDEM[10]];
+  // com agentes de fora (Jano) no andar de cima, uma story passa por eles (descem de elevador). Os agentes
+  // do projeto que moram lá (Cairós, Eco, Talos) têm papel próprio e não fazem o trabalho do Hermes ou do Hefesto.
+  const deFora = ORDEM.slice(10).filter(n => !CONHECIDOS[n]);
+  const [A, B] = [deFora[0], deFora[1] || deFora[0]];
   if (A) {
     const fim101 = roteiroDemo.findIndex(([, e]) => e && e.tipo === 'fluxo_fim' && e.story === 'PROJ-101');
     roteiroDemo.splice(fim101 + 1, 0,
