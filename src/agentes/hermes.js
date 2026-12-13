@@ -75,8 +75,8 @@ export function criarHermes(cfg) {
         c.name === cenario.nome && ((c.labels || []).includes(cenario.id) || [].concat(c.issueLinks || []).some(l => (l?.issueKey || l?.key || l) === storyKey)));
       return achado?.key || null;
     } catch (e) {
-      log(`não consegui conferir no Zephyr se o caso de "${cenario.nome}" já existe (${e.message}); vou criar`);
-      return null;
+      log(`não consegui conferir no Zephyr se o caso de "${cenario.nome}" já existe (${e.message}); interrompendo para evitar duplicidade`);
+      throw e;
     }
   }
 
