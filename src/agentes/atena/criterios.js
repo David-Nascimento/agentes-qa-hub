@@ -28,7 +28,8 @@ const SUGESTAO_VAGO = {
 const RESULTADO = /\bent[ãa]o\b|\bdeve(?:m|r[áa])?\b|\bexib[ea]|\bmostr[ae]|\bretorn[ae]|\bapresent[ae]|\bfica(?:m|r[áa])?\b|\bé\s+(?:exibid|redirecionad|bloquead|cread|salv|enviad)|\bstatus\b|\bmensagem\b|\bHTTP\s*\d{3}\b/i;
 const LIMITE = /\b(limite|m[áa]ximo|m[íi]nimo|at[ée]|acima de|abaixo de|maior que|menor que|tamanho|quantidade|prazo|tempo)\b/i;
 const NUMERO = /\d/;
-const PROTOCOLO = /^\s*dad[oa]s?\s+.+?quando\s+.+?ent[ãa]o\s+/i;
+// no começo, ou depois do título de um cenário em várias linhas ("Título:\nDado …")
+const PROTOCOLO = /(?:^|\n)\s*dad[oa]s?\s+[\s\S]+?quando\s+[\s\S]+?ent[ãa]o\s+/i;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 const REGEX_VAGOS = VAGOS.map(t => ({ termo: t, re: new RegExp(`(^|[^\\p{L}])${esc(t)}(?=$|[^\\p{L}])`, 'iu') }));
 
@@ -51,7 +52,8 @@ export function avaliarCriterio(texto) {
   }
   const quandos = (t.match(/\bquando\b/gi) || []).length;
   if (quandos > 1) add('varias-acoes', 'media', `${quandos} ações ("quando") no mesmo critério`, 'separe em um critério por ação');
-  if (t.split(/\s+/).length > 45) add('longo', 'media', 'critério longo demais', 'quebre em critérios menores, um comportamento cada');
+  // cenário em várias linhas tem título e passos: o limite é maior que o de um critério de uma frase
+  if (t.split(/\s+/).length > (t.includes('\n') ? 90 : 45)) add('longo', 'media', 'critério longo demais', 'quebre em critérios menores, um comportamento cada');
   if (!PROTOCOLO.test(t)) {
     add('fora-do-formato', 'baixa', 'não está no formato Dado/Quando/Então', 'reescreva como "Dado <contexto>, quando <ação>, então <resultado>"');
   }
@@ -98,7 +100,7 @@ export function relatorioAvaliacao(story, av) {
     '| --- | --- | --- | --- |',
     ...av.itens.map(
       (i, n) =>
-        `| ${n + 1} | ${i.criterio.replace(/\|/g, '\\|')} | ${icone[i.nota]} ${i.nota} | ${
+        `| ${n + 1} | ${i.criterio.replace(/:\n/, ': ').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|')} | ${icone[i.nota]} ${i.nota} | ${
           i.problemas.filter(p => p.gravidade !== 'baixa').map(p => `${p.detalhe}: ${p.sugestao}`).join('<br>') ||
           (i.problemas.length ? i.problemas[0].sugestao : '—')
         } |`

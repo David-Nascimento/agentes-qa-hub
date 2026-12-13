@@ -10,22 +10,85 @@ const TITULO_CRITERIOS = /crit[ée]rios?\s+de\s+aceit/i;
 const MARCADOR = /^\s*(?:[-*#•]+|\d+[.)])\s+/;
 const TITULO_SECAO = /^\s*(?:h\d\.\s*)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][^.!?]{2,60}:?\s*$/;
 
-// Extrai os itens da seção "Critérios de aceite" (texto do Jira, wiki markup ou markdown simples).
+// Critério escrito como cenário, em várias linhas, do jeito que o time escreve no Jira (com ou sem negrito,
+// com ou sem marcador, em português ou inglês):
+//   Cenário 1: Acesso realizado com sucesso
+//   *Dado* que sou um usuário com cadastro ativo,
+//   *Quando* preencho e-mail e senha corretos,
+//   *Então* vejo a tela inicial.
+// O bloco inteiro vira UM critério, "Título:\nDado …\nQuando …\nEntão …", em vez de um critério por linha.
+const CENARIO = /^(?:esquema\s+do\s+cen[áa]rio|cen[áa]rio|scenario\s+outline|scenario)\b\s*(?:#?\d+)?\s*[:.\-–—]?\s*(.*)$/i;
+const PASSO_LINHA = /^(dad[oa]s?|given|quando|when|ent[ãa]o|then|e|and|mas|but)\s+(.+)$/i;
+const PALAVRA_PT = { given: 'Dado', when: 'Quando', then: 'Então', and: 'E', but: 'Mas', entao: 'Então' };
+const passoPt = (k, resto) => {
+  const chave = k.toLowerCase();
+  const pt = PALAVRA_PT[chave] || PALAVRA_PT[chave.normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || cap(chave);
+  return `${pt} ${resto.replace(/[,;]+\s*$/, '').trim()}`;
+};
+const ehInicio = k => /^(dad[oa]s?|given)$/i.test(k);
+// tira cabeçalho (h3.), marcador de lista e negrito/itálico do wiki e do markdown: *Dado*, **Dado**, _Dado_
+export function limparLinha(l) {
+  return String(l)
+    .replace(/^\s*h\d\.\s*/i, '')
+    .replace(MARCADOR, '')
+    .replace(/\*{1,2}([^*\n]+?)\*{1,2}/g, '$1')
+    .replace(/(^|\s)_([^_\n]+?)_(?=\s|[,.;:]|$)/g, '$1$2')
+    .trim();
+}
+
+// Agrupa as linhas em critérios. umaPorLinha: no campo próprio, cada linha solta é um critério; na descrição,
+// uma linha sem marcador continua o item anterior.
+export function agruparCriterios(linhas, { umaPorLinha = false } = {}) {
+  const itens = [];
+  let bloco = null; // cenário em várias linhas
+  const fechar = () => {
+    if (bloco?.passos.length) itens.push(`${bloco.titulo ? `${bloco.titulo.replace(/[:.]+$/, '')}:\n` : ''}${bloco.passos.join('\n')}`);
+    else if (bloco?.titulo) itens.push(bloco.titulo);
+    bloco = null;
+  };
+  for (const bruta of linhas) {
+    if (!String(bruta).trim()) continue;
+    const comMarcador = MARCADOR.test(bruta);
+    const l = limparLinha(bruta);
+    if (!l) continue;
+    const cen = l.match(CENARIO);
+    if (cen) { fechar(); bloco = { titulo: cen[1].trim(), passos: [] }; continue; }
+    // "Dado X, quando Y, então Z" numa linha só é um critério inteiro, não o primeiro passo de um cenário
+    const completo = /^(dad[oa]s?|given)\s/i.test(l) && /\b(quando|when)\b[\s\S]*\b(ent[ãa]o|then)\b/i.test(l);
+    const passo = completo ? null : l.match(PASSO_LINHA);
+    if (completo && bloco) fechar();
+    if (passo && (bloco || ehInicio(passo[1]))) {
+      if (!bloco) bloco = { titulo: '', passos: [] };
+      bloco.passos.push(passoPt(passo[1], passo[2]));
+      continue;
+    }
+    if (bloco) {
+      // dentro de um cenário: linha solta continua o último passo; um título de seção encerra tudo
+      const ultimo = bloco.passos.at(-1) || '';
+      const titulo = TITULO_SECAO.test(bruta) && !/[,;]\s*$/.test(ultimo); // passo anterior terminou e a linha parece título
+      if (!comMarcador && bloco.passos.length && !titulo) {
+        bloco.passos[bloco.passos.length - 1] += ' ' + l;
+        continue;
+      }
+      fechar();
+      if (!comMarcador && TITULO_SECAO.test(bruta) && itens.length) break;
+    }
+    if (comMarcador || umaPorLinha) { itens.push(l); continue; }
+    if (TITULO_SECAO.test(bruta) && itens.length) break; // começou outra seção
+    if (itens.length) itens[itens.length - 1] += ' ' + l; // continuação do item
+  }
+  fechar();
+  return itens.filter(Boolean);
+}
+
+// Extrai os critérios da seção "Critérios de aceite" (texto do Jira, wiki markup ou markdown simples).
+// Sem a seção, mas com cenários (Cenário/Dado/Quando/Então) na descrição, usa os cenários.
 export function extrairCriterios(descricao = '') {
   const linhas = String(descricao).split(/\r?\n/);
   const ini = linhas.findIndex(l => TITULO_CRITERIOS.test(l));
-  if (ini < 0) return [];
-  const itens = [];
-  for (const linha of linhas.slice(ini + 1)) {
-    if (!linha.trim()) continue;
-    if (MARCADOR.test(linha)) {
-      itens.push(linha.replace(MARCADOR, '').trim());
-      continue;
-    }
-    if (TITULO_SECAO.test(linha) && itens.length) break; // começou outra seção
-    if (itens.length) itens[itens.length - 1] += ' ' + linha.trim(); // continuação do item
-  }
-  return itens.filter(Boolean);
+  if (ini >= 0) return agruparCriterios(linhas.slice(ini + 1));
+  const primeiro = linhas.findIndex(l => CENARIO.test(limparLinha(l)) || /^(dad[oa]s?|given)\s/i.test(limparLinha(l)));
+  return primeiro >= 0 ? agruparCriterios(linhas.slice(primeiro)) : [];
 }
 
 // Critérios da story: do campo próprio do Jira, se configurado (story.criterios), ou da seção da descrição.
@@ -50,21 +113,31 @@ export function criteriosDoCampo(valor) {
         (n.content || []).forEach(andar);
       };
       andar(valor);
-      return linhas;
+      return agruparCriterios(linhas.filter(l => !TITULO_CRITERIOS.test(l)), { umaPorLinha: true });
     }
     return criteriosDoCampo(valor.value ?? valor.name ?? valor.text ?? '');
   }
-  return String(valor)
-    .split(/\r?\n/)
-    .map(l => l.replace(MARCADOR, '').trim())
-    .filter(l => l && !TITULO_CRITERIOS.test(l));
+  return agruparCriterios(String(valor).split(/\r?\n/).filter(l => !TITULO_CRITERIOS.test(l)), { umaPorLinha: true });
 }
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+// critério em várias linhas, numa linha só (relatório, pedido à IA)
+export const umaLinha = c => String(c).replace(/:\n/, ': ').replace(/\s*\n\s*/g, ' ');
 const limpar = s => s.replace(/[.;]+$/, '').trim();
 
 // "Dado X, quando Y, então Z" → passos Gherkin. Sem esse formato, vira um cenário genérico para revisão.
+// Cenário em várias linhas ("Título:\nDado …\nQuando …\nEntão …"): os passos ficam como o time escreveu.
 export function criterioParaPassos(criterio) {
+  if (criterio.includes('\n')) {
+    const linhas = criterio.split('\n');
+    const titulo = PASSO_LINHA.test(linhas[0]) ? '' : linhas.shift().replace(/:$/, '').trim();
+    const tem = re => linhas.some(l => re.test(l));
+    if (tem(/^Dad[oa]s?\s/) && tem(/^Quando\s/) && tem(/^Então\s/)) {
+      const entao = linhas.find(l => /^Então\s/.test(l)).replace(/^Então\s+/, '');
+      return { formatado: true, passos: linhas, resumo: limpar(titulo || entao) };
+    }
+    criterio = umaLinha(criterio);
+  }
   const m = criterio.match(/^\s*dad[oa]s?\s+(.+?)[,;]?\s+quando\s+(.+?)[,;]?\s+ent[ãa]o\s+(.+)$/i);
   if (m) {
     const [, dado, quando, entao] = m.map(limpar);
@@ -120,7 +193,7 @@ Regras:
 "criterio" é o número do critério coberto (1, 2, ...) ou 0 quando o cenário é extra (negativo ou de borda geral).`;
 
 export function montarPedido(story, criterios, max) {
-  const lista = criterios.map((c, i) => `${i + 1}. ${mascararDados(c)}`).join('\n');
+  const lista = criterios.map((c, i) => `${i + 1}. ${mascararDados(umaLinha(c))}`).join('\n');
   return [
     `Story ${story.key}: ${mascararDados(story.titulo)}`,
     '',

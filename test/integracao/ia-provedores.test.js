@@ -130,3 +130,17 @@ test('temis conexoes: IA lista os modelos sem gerar texto e avisa modelo errado'
   assert.match(t, /IA_API_KEY/);
   assert.doesNotMatch(t, new RegExp(CHAVE));
 });
+
+test('temis conexoes no Jira Cloud: o Zephyr diz que o Cloud não é suportado, sem chamar o /rest/atm do site', async () => {
+  let chamou = false;
+  const cfgCloud = { ...carregarConfig({ JIRA_URL: 'https://exemplo.atlassian.net', JIRA_AUTH: 'basic', JIRA_USER: 'qa@exemplo.com', JIRA_TOKEN: 'fict-123' }) };
+  const jira = { eu: async () => ({ displayName: 'QA' }), zephyrOk: async () => { chamou = true; } };
+  const linhas = await diagnosticarConexoes(cfgCloud, { jira });
+  const z = linhas.find(l => l.sistema === 'Zephyr');
+  assert.equal(chamou, false);
+  assert.equal(z.ok, false);
+  assert.match(z.detalhe, /Zephyr Scale Cloud .* ainda não é suportado/);
+  assert.match(z.acao, /--tarefas cenarios/);
+  assert.equal(linhas.find(l => l.sistema === 'Jira').ok, true);
+  assert.match(conexoesTexto(linhas), /✗ Zephyr/);
+});

@@ -18,6 +18,17 @@ Critério vago gera cenário vago. Antes de gerar qualquer cenário, a Atena ava
 npm run atena -- avaliar PROJ-104     # story mal escrita do mock: nota 25/100
 ```
 
+**Os critérios podem vir do jeito que o time escreve no Jira.** Um por linha ("Dado X, quando Y, então Z") ou como cenário em várias linhas, com ou sem negrito e marcador, em português ou inglês:
+
+```
+Cenário 1: Acesso realizado com sucesso
+*Dado* que sou um usuário com cadastro ativo,
+*Quando* preencho e-mail e senha corretos,
+*Então* vejo a tela inicial com o meu nome no topo.
+```
+
+Cada cenário vira **um** critério: os passos ficam como foram escritos e o título vira o nome do cenário. Sem a seção "Critérios de aceite", a Atena usa os cenários que achar na descrição. Ninguém precisa reescrever a story para os agentes.
+
 - O resultado fica em `saida/<STORY>/avaliacao-criterios.md`, pronto para levar ao refinamento.
 - No `.feature`, cada cenário que veio de um critério vago ganha o comentário `# ATENÇÃO`.
 - O Zeus sempre mostra a nota. Com `ATENA_BLOQUEAR_VAGOS=true`, ele **para antes de criar casos** quando há critério vago.

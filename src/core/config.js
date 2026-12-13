@@ -8,6 +8,10 @@ const url = v => (v || '').replace(/\/$/, '');
 // chave de story do Jira (PROJ-101). Vira nome de pasta em saida/: nada de "../" nem separador de caminho.
 export const CHAVE_DE_STORY = /^[A-Z][A-Z0-9_]*-\d+$/;
 export const ehChaveDeStory = k => typeof k === 'string' && CHAVE_DE_STORY.test(k);
+
+// Jira Cloud (site .atlassian.net): autenticação basic (e-mail + token) e o Zephyr Scale é um app à parte,
+// com outra API (ainda não suportada: só o Zephyr Scale Server/Data Center)
+export const ehJiraCloud = url => /^https:\/\/[^/]+\.atlassian\.net(?:\/|$)/i.test(String(url || ''));
 const lista = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
 

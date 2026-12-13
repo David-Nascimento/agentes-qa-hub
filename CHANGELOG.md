@@ -2,6 +2,14 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.2] - 2026-12-13
+
+Primeira validação num Jira real (Jira Cloud de testes): o que o mock não mostrava.
+
+### Corrigido
+- **Atena entende o cenário escrito em várias linhas**, do jeito que o time escreve no Jira: "Cenário 1: título" e os passos Dado/Quando/Então/E/Mas em linhas separadas, com ou sem negrito (`*Dado*`, `**Dado**`), com ou sem marcador, em português ou inglês (Scenario/Given/When/Then). Antes, cada linha virava um critério e uma story bem escrita tirava 6/100; agora cada cenário é um critério, os passos ficam como foram escritos e o título vira o nome do cenário. Sem a seção "Critérios de aceite", os cenários da descrição são usados. O campo próprio (`JIRA_CAMPO_CRITERIOS`) segue a mesma regra. Quem escreve tudo numa linha ("Dado X, quando Y, então Z") não muda nada.
+- **`temis conexoes` no Jira Cloud:** o Zephyr não é mais testado em `/rest/atm/1.0` do site (dava 404 e mandava conferir o JIRA_URL); a linha diz que o Zephyr Scale Cloud ainda não é suportado e o que funciona sem ele.
+
 ## [1.2.1] - 2026-12-13
 
 Resultados mais rígidos: só conta como aprovado o que rodou e passou.

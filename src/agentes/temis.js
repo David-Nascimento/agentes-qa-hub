@@ -12,7 +12,7 @@ import { userInfo } from 'node:os';
 import { emitir } from '../core/eventos.js';
 import { logger } from '../core/log.js';
 import { erroCom, orientar, resumirErro } from '../core/erros.js';
-import { ehChaveDeStory, ehLocal } from '../core/config.js';
+import { ehChaveDeStory, ehJiraCloud, ehLocal } from '../core/config.js';
 import { PROVEDORES, nomeDoProvedor, precisaDeChave } from '../integracoes/ia.js';
 
 export const NOMES_ETAPA = { 1: 'ler a story', 2: 'critérios e cenários', 3: 'casos no Zephyr', 4: 'build no Jenkins', 5: 'gravar resultados' };
@@ -497,8 +497,17 @@ export async function diagnosticarConexoes(cfg, { jira, jenkins, github, ia } = 
   }
   if (jira) {
     await testar('Jira', cfg.jira.url, () => jira.eu(), u => `token aceito: ${u?.displayName || u?.name || 'usuário'} (${cfg.jira.auth})`);
-    await testar('Zephyr', `${cfg.jira.url}${cfg.zephyr.api}`, () => jira.zephyrOk(cfg.zephyr.cycle),
-      () => (cfg.zephyr.cycle ? `ciclo ${cfg.zephyr.cycle} acessível` : `API acessível (projeto ${cfg.jira.project})`));
+    if (ehJiraCloud(cfg.jira.url)) {
+      // no Jira Cloud o Zephyr Scale não mora em /rest/atm/1.0 do site: o 404 dali só confundiria
+      linhas.push({
+        sistema: 'Zephyr', endereco: `${cfg.jira.url}${cfg.zephyr.api}`, ok: false, ms: null,
+        detalhe: 'Jira Cloud: o Zephyr Scale Cloud é um app à parte, com outra API, e ainda não é suportado (só Server/Data Center)',
+        acao: 'Ler a story, avaliar os critérios, gerar os cenários, o Cairós e os bugs da Mnemósine funcionam; criar casos e gravar resultados no Zephyr não. Para validar sem o Zephyr: --tarefas cenarios.',
+      });
+    } else {
+      await testar('Zephyr', `${cfg.jira.url}${cfg.zephyr.api}`, () => jira.zephyrOk(cfg.zephyr.cycle),
+        () => (cfg.zephyr.cycle ? `ciclo ${cfg.zephyr.cycle} acessível` : `API acessível (projeto ${cfg.jira.project})`));
+    }
   }
   if (jenkins) {
     await testar('Jenkins', cfg.jenkins.url, () => jenkins.eu(), u => (u?.anonymous || u?.authenticated === false ? 'respondeu, mas como ANÔNIMO: confira JENKINS_USER e JENKINS_TOKEN' : `token aceito: ${u?.name || 'usuário'}`));
