@@ -5,8 +5,10 @@
 // Roda no npm run check e no CI: uma importação na direção errada falha aqui, antes do review.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, dirname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const RAIZ = resolve(dirname(new URL(import.meta.url).pathname), '..', 'src');
+// fileURLToPath, e não URL.pathname: no Windows o pathname vem como /E:/… e o resolve vira E:\E:\…
+const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 // o que cada camada pode importar (além dela mesma)
 const PODE = {
   core: [],
