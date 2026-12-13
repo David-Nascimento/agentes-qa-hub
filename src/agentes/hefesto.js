@@ -43,8 +43,11 @@ export function cfgDaCamada(cfg, camada) {
 
 // Resultado geral a partir dos casos (o JUnit não diz "UNSTABLE"; o Jenkins diz)
 export function resultadoGeral(casos, sucesso = true) {
-  if (!sucesso && !casos.some(c => c.status === 'fail')) return 'FAILURE';
-  return casos.some(c => c.status === 'fail') ? 'UNSTABLE' : 'SUCCESS';
+  if (!sucesso) return 'FAILURE';
+  if (!casos.length) return 'FAILURE'; // sem testes executados não é evidência de sucesso
+  if (casos.some(c => c.status === 'fail')) return 'UNSTABLE';
+  if (casos.some(c => !['pass'].includes(c.status))) return 'UNSTABLE'; // skip, blocked ou status desconhecido
+  return 'SUCCESS';
 }
 
 // arquivo.xml | pasta (todos os .xml, recursivo até 3 níveis) | pasta/*.xml
@@ -118,7 +121,7 @@ export function criarHefesto(cfg) {
       build = await jenkins.aguardarFim(job, numero);
     }
     const casos = await jenkins.lerResultados(job, numero);
-    return { job, numero, resultado: build.result, duracaoMs: build.duration, url: build.url, casos };
+    return { job, numero, resultado: build.result === 'SUCCESS' ? resultadoGeral(casos, true) : build.result, duracaoMs: build.duration, url: build.url, casos };
   }
 
   async function viaGitHub(params) {
