@@ -40,3 +40,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0034](0034-esteira-jenkins-e-container.md) | Esteira no Jenkins (situação por story, UNSTABLE, aprovação da Têmis no Jenkins) e escritório em container (`PAINEL_HOST`, volume, compose) | Aceito |
 | [0035](0035-painel-em-pixel-art.md) | Painel em pixel art (personagens chibi, mobília miúda, luz com pontilhado) e quadro da esteira fora da parede | Aceito |
 | [0036](0036-ambiente-minimo-e-tetos.md) | Ambiente mínimo para processos filhos (tokens nunca descem), chave de story validada, tetos de ZIP e JUnit, CI endurecido | Aceito |
+| [0037](0037-talos-regressoes.md) | Talos: o que mudou entre duas execuções (regressões, pulados, sumidos, corrigidos, novos, lentos) e linha de base | Aceito |

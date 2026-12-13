@@ -58,3 +58,15 @@ test('silêncio, DRY_RUN e endereço mascarado; webhook e senha entram na másca
   assert.equal(forcado.ok, false);
   assert.match(forcado.motivo, /não devia enviar/);
 });
+
+test('regressão do Talos vira aviso quando "regressao" está em AVISOS_EVENTOS (fora do padrão)', () => {
+  const e = { agente: 'Talos', tipo: 'comparacao', veredito: 'regressao', job: 'karate-api-tests', de: '#5', para: '#6', totais: { regressoes: 1 }, regressoes: ['PROJ-T902 Senha inválida'] };
+  assert.equal(tipoDoAviso(e), null);
+  assert.equal(tipoDoAviso(e, ['regressao']), 'regressao');
+  assert.equal(tipoDoAviso({ ...e, veredito: 'ok' }, ['regressao']), null);
+  const a = montarAviso('regressao', e);
+  assert.equal(a.nivel, 'erro');
+  assert.equal(a.titulo, '1 regressão(ões) no karate-api-tests');
+  assert.match(a.texto, /Passavam no #5 e falham no #6: PROJ-T902 Senha inválida/);
+  assert.equal(a.acao, 'npm run talos -- comparar karate-api-tests');
+});

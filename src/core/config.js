@@ -164,6 +164,12 @@ export function carregarConfig(e = env) {
     // banco do escritório (ADR 0026): o CLI liga (saida/agentes.db); os testes, só com BANCO_ARQUIVO
     banco: { arquivo: e.BANCO_ARQUIVO || '' },
     // Cairós: stories que caem nas colunas de teste do Jira entram sozinhas na fila (ADR 0032)
+    // Talos (ADR 0037): o que mudou entre a execução e a base. Lento = fator × o tempo da base e acima do mínimo.
+    talos: {
+      noFluxo: e.TALOS_NO_FLUXO !== 'false',
+      fatorLento: num(e.TALOS_FATOR_LENTO, 2),
+      minimoS: num(e.TALOS_MINIMO_S, 1),
+    },
     quadro: {
       ligado: e.QUADRO_VIGIAR === 'true',
       colunasPronto: lista(e.QUADRO_COLUNAS_PRONTO),

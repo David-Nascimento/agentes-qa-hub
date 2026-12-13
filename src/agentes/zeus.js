@@ -25,6 +25,7 @@ import { comStory, emitir, storyAtual } from '../core/eventos.js';
 import { ErroEtapa, erroCom, orientar, resumirErro } from '../core/erros.js';
 import { conferirConfiguracao, criarTemis, faltasDaCamada } from './temis.js';
 import { ehChaveDeStory } from '../core/config.js';
+import { criarTalos, talosMarkdown } from './talos.js';
 import { agentesDoPonto, agentesMarkdown, chamarAgente, erroDoAgente, lerRegistro, montarEntrada, PONTOS } from './jano.js';
 import { existsSync } from 'node:fs';
 import { lerJsonOu } from '../core/arquivos.js';
@@ -138,6 +139,7 @@ export function resumoMarkdown(r) {
   if (r.cobertura) linhas.push(coberturaMarkdown(r.resultados, r.cobertura));
   const tri = triagemMarkdown(r.resultados);
   if (tri) linhas.push(tri);
+  for (const t of r.talos || []) linhas.push('', talosMarkdown(t, { nivel: 2, titulo: `Regressões · Talos${t.camada ? ` (${t.camada})` : ''}`, de: t.de, para: t.para, motivo: t.motivo }).trimEnd());
   const ag = agentesMarkdown(r.agentes);
   if (ag) linhas.push(ag);
   return linhas.join('\n') + '\n';
@@ -435,6 +437,25 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const rodaram = execucoes.filter(x => x.build);
   const simulado = rodaram.every(x => x.build.simulado);
   const build = rodaram[0].build;
+  // Talos (ADR 0037): o build de agora contra a linha de base do job (ou o anterior). Só lê o Jenkins;
+  // se não der para comparar (primeiro build, sem relatório), vira um log e o fluxo segue.
+  let talos = ponto.ler('talos');
+  if (!talos) {
+    talos = [];
+    if (cfg.talos?.noFluxo !== false && !simulado) {
+      for (const x of rodaram) {
+        const ehJenkins = (cfgDaCamada(cfg, camadas.find(c => (c?.nome || '') === x.camada) || null).executor?.tipo || 'jenkins') === 'jenkins';
+        if (!ehJenkins || x.build.numero == null || x.build.simulado) continue;
+        try {
+          const c = await criarTalos(cfg, { saida }).compararBuilds(x.build.job, { para: x.build.numero });
+          talos.push({ camada: x.camada || null, job: c.job, de: c.de, para: c.para, motivo: c.motivo, veredito: c.veredito, totais: c.totais, regressoes: c.regressoes, pulados: c.pulados, sumiram: c.sumiram, corrigidos: c.corrigidos, novos: c.novos, maisLentos: c.maisLentos, arquivo: c.arquivo });
+        } catch (e) {
+          log(`Talos não comparou ${x.build.job} #${x.build.numero}: ${resumirErro(e)}`);
+        }
+      }
+    }
+    ponto.gravar('talos', talos);
+  }
   await agentesNoPonto('execucao', {
     story, cenarios: gerado.cenarios, casos: chaves,
     execucoes: execucoes.map(x => ({ camada: x.camada || null, job: x.build?.job || null, numero: x.build?.numero ?? null, resultado: x.build?.simulado ? 'SIMULADO' : x.build?.resultado || null, erro: x.erro || null, casos: (x.build?.casos || []).slice(0, 500).map(c => ({ nome: c.nome, status: c.status, erro: c.erro ? String(c.erro).slice(0, 300) : null })) })),
@@ -515,6 +536,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     triagem,
     resultados,
     ...(bugs.length ? { bugs: bugs.map(({ descricao: _d, ...b }) => b) } : {}),
+    ...(talos.length ? { talos } : {}),
     ...(ateN === nivel('executar') ? { parcial: 'executar' } : {}),
     geradoEm: new Date().toISOString(),
   };

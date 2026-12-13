@@ -442,7 +442,7 @@ function cadeiraSimples(x, y, c) {
 }
 
 // ================================================================== salas dos agentes (ADR 0021): divisórias baixas com vidro, porta na frente
-const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA', Jano: 'PORTARIA', 'Héstia': 'RECEPÇÃO', Eco: 'AVISOS', 'Cairós': 'QUADRO' };
+const NOME_SALA = { Zeus: 'ORQUESTRADOR', Atena: 'CENÁRIOS', Hermes: 'INTEGRAÇÕES', Hefesto: 'OFICINA', Argos: 'VIGIA', 'Têmis': 'SUPERVISÃO', 'Íris': 'CAMADAS', 'Mnemósine': 'MEMÓRIA', Jano: 'PORTARIA', 'Héstia': 'RECEPÇÃO', Eco: 'AVISOS', 'Cairós': 'QUADRO', Talos: 'REGRESSÕES' };
 const nomeSala = n => NOME_SALA[n] || n.toUpperCase();
 function trechosDivisoria(m) { // cada parede em pedaços curtos, para a ordem de desenho funcionar com quem passa
   const { x0, x1, y0, y1, porta } = m.sala, t = [];

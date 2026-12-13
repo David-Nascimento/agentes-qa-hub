@@ -2,6 +2,18 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] - 2026-12-12
+
+Agente novo: **Talos**, o que mudou entre duas execuções. Decisão em [ADR 0037](docs/adr/0037-talos-regressoes.md).
+
+### Adicionado
+- **Talos** (`npm run talos`): compara duas execuções caso a caso e aponta **regressões** (passava e falha), **pulados**, testes que **sumiram**, **corrigidos**, **novos** e **mais lentos** (`TALOS_FATOR_LENTO`, `TALOS_MINIMO_S`). Builds do Jenkins (só leitura) ou dois JUnit de qualquer executor. Sai com código 1 quando há regressão. [Guia](docs/guias/talos.md).
+- **Linha de base:** `npm run talos -- base JOB BUILD` marca o build (ex.: a última release); sem ela, a comparação é com o build anterior que terminou.
+- **No fluxo do Zeus:** depois do build do Jenkins, a seção **Regressões · Talos** no `resumo.md` e o campo `talos` no relatório, com ponto de controle para a retomada. Nunca para o fluxo; `TALOS_NO_FLUXO=false` desliga.
+- **Eco:** aviso `regressao` (fora do padrão de `AVISOS_EVENTOS`).
+- **Painel:** o Talos no Laboratório, sala REGRESSÕES, gigante de bronze que anuncia a comparação.
+- Skill `talos-regressao` para o Antigravity.
+
 ## [1.1.1] - 2026-12-12
 
 Segurança e CI, a partir de uma revisão estática da 1.1.0. Decisões em [ADR 0036](docs/adr/0036-ambiente-minimo-e-tetos.md).

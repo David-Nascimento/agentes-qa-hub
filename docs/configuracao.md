@@ -98,6 +98,7 @@ Com `EXECUTOR=github`, o `GITHUB_TOKEN` precisa de **Actions: Read and write** n
 | `MNEMOSINE_BUG_TIPO` | `Bug` | Tipo da issue |
 | `MNEMOSINE_BUG_LIGACAO` | `Relates` | Tipo de ligação do bug com a story |
 | `MNEMOSINE_MAX_BUGS` | `3` | Bugs por execução |
+| `TALOS_NO_FLUXO` | `true` | Talos: o Zeus compara o build da story com a linha de base ([guia](guias/talos.md)); `TALOS_FATOR_LENTO` (2) e `TALOS_MINIMO_S` (1) |
 | `QUADRO_VIGIAR` | `false` | Cairós: o escritório olha o quadro do Jira ([guia](guias/cairos.md)) |
 | `QUADRO_COLUNAS_PRONTO` · `QUADRO_COLUNAS_EM_TESTE` | — | Nomes do time para as colunas de teste (vencem os sinônimos pt/en) |
 | `QUADRO_TAREFAS_PRONTO` · `QUADRO_TAREFAS_EM_TESTE` | `cenarios` · `tudo` | Tarefas de cada coluna |

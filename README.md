@@ -1,14 +1,14 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 1.1.1](https://img.shields.io/badge/vers%C3%A3o-1.1.1-4C9A2A)
+![Versão 1.2.0](https://img.shields.io/badge/vers%C3%A3o-1.2.0-4C9A2A)
 ![Node.js 22.13+](https://img.shields.io/badge/node-22.13%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
 
 Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
 
-**Versão 1.0:** a esteira completa roda de ponta a ponta. A story que cai em "Em teste" no Jira entra sozinha na fila, passa pelas cinco etapas e termina com os resultados no Zephyr; quando um caso falha, vira bug no Jira, sem duplicar, e o time é avisado no Teams. Tudo testado no mock (289 testes); a validação no Jira, no Zephyr e no Teams da empresa é o próximo passo.
+**Versão 1.0:** a esteira completa roda de ponta a ponta. A story que cai em "Em teste" no Jira entra sozinha na fila, passa pelas cinco etapas e termina com os resultados no Zephyr; quando um caso falha, vira bug no Jira, sem duplicar, e o time é avisado no Teams. Tudo testado no mock (301 testes); a validação no Jira, no Zephyr e no Teams da empresa é o próximo passo.
 
 ![Fluxo: o Cairós traz as stories do quadro do Jira e a Héstia cuida da fila; story → Atena → Hermes → Hefesto → resultado no Zephyr; o Zeus orquestra uma ou várias stories, a Têmis supervisiona e revisa antes de gravar, a Íris e a Mnemósine analisam e cuidam dos bugs, o Jano abre a porta para agentes de fora, o Argos vigia as pipelines e o Eco avisa no Teams ou por e-mail](docs/img/fluxo.png)
 
@@ -26,6 +26,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 | **Jano** | Porteiro dos agentes de fora: cada `registro/<nome>.json` **põe um agente de qualquer linguagem no fluxo** (comando ou URL), num dos cinco pontos e só nas stories que combinam; o Zeus chama e junta o parecer no relatório. [Guia](docs/guias/jano.md). |
 | **Héstia** | Guardiã do escritório: com `npm run escritorio` de pé, **pega os pedidos da fila** (`npm run pedir -- <STORY> --tarefas …`), entrega ao Zeus com o ponto de controle de cada etapa e anota como terminou; se cair, retoma sem duplicar. [Guia](docs/guias/escritorio.md). |
 | **Eco** | Avisos fora do terminal: repete no **Teams**, num webhook ou por **e-mail** o que precisa de você (escalada, aprovação, bug aberto, incidente resolvido), com o que fazer. [Guia](docs/guias/eco.md). |
+| **Talos** | O que mudou entre duas execuções: compara o build com a **linha de base** (ou o anterior), caso a caso, e aponta **regressões** (passava e falha), testes **pulados** ou que **sumiram**, **corrigidos**, **novos** e **mais lentos**. Também entre dois JUnit de qualquer executor. [Guia](docs/guias/talos.md). |
 | **Cairós** | O momento certo: olha o **quadro do Jira** e, quando uma story cai em **"Pronto para teste"** ou **"Em teste"** (também Ready for QA, In Test, Testing ou os nomes do seu time), põe na fila do escritório com as tarefas daquela coluna. [Guia](docs/guias/cairos.md). |
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
 
@@ -37,7 +38,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy .env.example .env
-npm test                      # 289 testes
+npm test                      # 301 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -116,6 +117,16 @@ Ela também cobra o prazo de cada etapa, repete só os pedidos seguros (nunca um
 | Revisão ok: o Hermes pode gravar | Erro escalado na sala de incidente |
 | --- | --- |
 | ![A Têmis libera a gravação](docs/img/temis-revisao.png) | ![A Têmis orienta o que fazer com o 401](docs/img/temis-escalada.png) |
+
+## Talos: o que mudou desde a base
+
+```powershell
+npm run talos -- comparar                     # último build do JENKINS_JOB contra a linha de base (ou o anterior)
+npm run talos -- comparar base.xml atual.xml  # dois JUnit de qualquer executor
+npm run talos -- base karate-api-tests 120    # marca a release como linha de base
+```
+
+Regressões, testes pulados ou que sumiram, corrigidos, novos e mais lentos, caso a caso, em `saida/talos/`. No fluxo do Zeus, o resumo da story ganha a seção **Regressões · Talos**. [Guia do Talos](docs/guias/talos.md).
 
 ## Argos: monitoramento contínuo
 
@@ -218,7 +229,7 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, esteira no Jenkins, Docker, executores, ambientes, várias stories, escritório (Héstia), Jano (agentes de fora), IA, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (36 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (37 decisões) |
 | [Roadmap](docs/roadmap.md) | Validação no ambiente real, próximas funcionalidades, agentes novos e escala |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
@@ -226,7 +237,7 @@ agentes-qa-hub/
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (289 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (301 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |
@@ -250,7 +261,7 @@ O [roadmap](docs/roadmap.md) tem a lista completa, com a situação de cada item
 
 1. **Validação no ambiente real:** conexões, uma story real em `DRY_RUN`, o primeiro caso, o primeiro bug (`MNEMOSINE_BUGS=propor`), o aviso no Teams e o quadro do time.
 2. **Próximas funcionalidades:** Playwright pelo GitHub Actions, retomada do build no GitHub, contrato `versao: 2` do Jano.
-3. **Agentes novos:** Sentinela (regressões), Crivo (quality gate), Trace (causa nos logs), Probe (contrato de API), Pulse (k6) e Lume (relatórios).
+3. **Agentes novos:** Crivo (quality gate), Trace (causa nos logs), Probe (contrato de API), Pulse (k6) e Lume (relatórios).
 4. **Degrau 2:** várias equipes, SSO, aprovação na tela, cofre de credenciais e Postgres.
 
 ## Contribuição e licença

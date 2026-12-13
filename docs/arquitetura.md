@@ -48,6 +48,7 @@ src/
 │   ├── jano.js     porteiro: agentes de fora (registro/*.json), em qualquer linguagem (ADR 0025)
 │   ├── eco.js      avisos fora do terminal: Teams, webhook, e-mail (ADR 0031)
 │   ├── cairos.js   quadro do Jira: colunas de teste (pt/en) → fila do escritório (ADR 0032)
+│   ├── talos.js    o que mudou entre duas execuções: regressões contra a linha de base (ADR 0037)
 │   ├── hestia.js   guardiã do escritório: fila de pedidos, retomada e tarefas (ADR 0026)
 │   ├── zeus.js     orquestração, pontos de controle por etapa e relatórios
 │   ├── temis.js    supervisora: .env antes de começar, prazos, portão antes de gravar, escalada

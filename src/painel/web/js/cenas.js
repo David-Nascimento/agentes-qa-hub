@@ -263,6 +263,14 @@ async function cena(e, r) {
       await r.falar('Cairós', `${e.story} em "${e.status}"!`, 'fala', 1500);
       break;
     }
+    case 'comparacao': {
+      // ADR 0037: o Talos faz a ronda entre a base e a execução de agora
+      if (!tem('Talos')) break;
+      const t = e.totais || {};
+      const fala = e.veredito === 'regressao' ? `${t.regressoes} regressão(ões)!` : e.veredito === 'atencao' ? `${(t.pulados || 0) + (t.sumiram || 0)} teste(s) a menos` : 'Nada quebrou desde a base';
+      await r.falar('Talos', `${e.de} → ${e.para}: ${fala}`, e.veredito === 'regressao' ? 'erro' : e.veredito === 'atencao' ? 'alerta' : 'ok', 1800);
+      break;
+    }
     case 'aviso': {
       // ADR 0031: o Eco repete fora do terminal (Teams, e-mail) o que precisa da pessoa
       if (!tem('Eco')) break;

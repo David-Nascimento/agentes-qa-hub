@@ -148,7 +148,7 @@ test('coworking em pixel art (ADR 0035): arte ampliada sem suavizar, personagens
   assert.match(html, /let escala = Math\.max\(1, Math\.round\(disponivel \/ ARTE_LARGURA\)\)/);
   assert.match(html, /cv\.width = w \* escala; cv\.height = h \* escala;/);
   // cada agente conhecido tem um traço próprio na cabeça (e um objeto na mesa)
-  for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine', 'jano', 'hestia', 'cairos', 'eco']) assert.match(html, new RegExp(`case '${extra}':`));
+  for (const extra of ['zeus', 'atena', 'hermes', 'hefesto', 'argos', 'temis', 'iris', 'mnemosine', 'jano', 'hestia', 'cairos', 'eco', 'talos']) assert.match(html, new RegExp(`case '${extra}':`));
   assert.match(html, /incidente1:\s*\{ visita/);
 });
 
@@ -191,7 +191,7 @@ test('pixel art (ADR 0035): cores, formas, letras e luz da noite', async () => {
 test('personagens em pixel art (ADR 0035): cada pose cabe no boneco de 16 x 24 e, sentado, as pernas ficam atrás da mesa', async () => {
   const { arquivos } = await lerPainel();
   const ctx = carregarPixel(arquivos, `${arquivos['js/personagens.js']}\nthis.R = { bonecoPx, set px(f) { px = f; } };`);
-  const nomes = ['Zeus', 'Atena', 'Hermes', 'Hefesto', 'Argos', 'Têmis', 'Íris', 'Mnemósine', 'Héstia', 'Jano', 'Cairós', 'Eco', 'Extra'];
+  const nomes = ['Zeus', 'Atena', 'Hermes', 'Hefesto', 'Argos', 'Têmis', 'Íris', 'Mnemósine', 'Héstia', 'Jano', 'Cairós', 'Eco', 'Talos', 'Extra'];
   const poses = ['digitando', 'sentado', 'dormindo', 'cafezinho', 'celular', 'alongando', 'comemorando', 'pedindo', 'andando', 'em_pe'];
   for (const nome of nomes) for (const pose of poses) for (const costas of [false, true]) for (const quadro of [0, 1, 2, 3]) {
     const sentado = !['andando', 'em_pe'].includes(pose);

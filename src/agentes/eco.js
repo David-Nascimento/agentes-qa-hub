@@ -18,6 +18,7 @@ const QUAL = {
   resolvido: e => e.tipo === 'incidente_resolvido' && e.incidente != null,
   falha: e => e.tipo === 'fluxo_fim' && (e.totais?.fail || 0) > 0,
   pedido: e => e.tipo === 'pedido' && e.estado === 'erro',
+  regressao: e => e.tipo === 'comparacao' && e.veredito === 'regressao',
 };
 export const EVENTOS = Object.keys(QUAL);
 
@@ -43,6 +44,8 @@ export function montarAviso(tipo, e) {
       return { ...comum, nivel: 'erro', titulo: `${s}: ${e.totais.fail} falha(s)`, texto: `${e.totais.pass || 0} ok · ${e.totais.fail} falha${e.build ? ` · ${e.build}` : ''}`, acao: `Veja saida/${s}/resumo.md` };
     case 'pedido':
       return { ...comum, nivel: 'erro', titulo: `Pedido #${e.pedido} (${s}) parou`, texto: e.msg || '', acao: `Corrija e rode: npm run pedir -- retomar ${e.pedido}` };
+    case 'regressao':
+      return { ...comum, nivel: 'erro', titulo: `${s ? `${s}: ` : ''}${e.totais?.regressoes || 0} regressão(ões)${e.job ? ` no ${e.job}` : ''}`, texto: `Passavam no ${e.de} e falham no ${e.para}${e.regressoes?.length ? `: ${e.regressoes.join(', ')}` : ''}.`, acao: e.job ? `npm run talos -- comparar ${e.job}` : '' };
     default:
       return { ...comum, nivel: 'alerta', titulo: e.msg || tipo, texto: '', acao: '' };
   }

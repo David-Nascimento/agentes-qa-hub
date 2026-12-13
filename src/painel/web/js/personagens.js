@@ -228,6 +228,14 @@ function cabelo(p, faixa, estilo, cy, costas, o) {
       faixa(3, 12, 4 + cy, 4 + cy, '#B5872F');
       if (!costas) { p(7, 1 + cy, 'h'); p(8, 0 + cy, 'h'); p(8, 1 + cy, 'h'); p(9, 1 + cy, 'h'); p(8, 2 + cy, 'h'); p(7, 3 + cy, 'h'); p(8, 3 + cy, 'h'); }
       break;
+    case 'talos': { // o gigante de bronze: cabeça lisa de metal, aro rebitado e o brilho do bronze
+      faixa(4, 11, 1 + cy, 1 + cy, 'o'); faixa(3, 12, 2 + cy, 4 + cy, '#8A5523');
+      faixa(3, 12, 5 + cy, 5 + cy, '#5A3414');
+      for (const x of [4, 7, 10]) p(x, 5 + cy, '#F2C78A'); // rebites
+      if (!costas) { p(5, 2 + cy, '#E8B877'); p(6, 2 + cy, '#E8B877'); p(5, 3 + cy, '#C9914F'); } // brilho do metal
+      else { faixa(3, 12, 6 + cy, 9 + cy, '#8A5523'); for (let y = 6; y <= 9; y++) p(7, y + cy, '#E5484D'); } // a veia única do mito, nas costas
+      break;
+    }
     case 'eco': // cabelo longo com coroa de folhas
       base('#6B4A2E'); faixa(2, 3, 5 + cy, 13 + cy, '#6B4A2E'); faixa(12, 13, 5 + cy, 13 + cy, '#6B4A2E');
       for (let x = 3; x <= 12; x++) p(x, 2 + cy, x % 2 ? '#5FAF6E' : '#3E8E57');

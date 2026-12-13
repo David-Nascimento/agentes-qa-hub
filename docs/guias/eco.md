@@ -43,7 +43,7 @@ Padrão: `escalada,aprovacao,bug,resolvido`. O mesmo aviso da mesma story não r
 | Variável | Padrão | O que é |
 | --- | --- | --- |
 | `AVISOS_CANAIS` | vazio (desligado) | `teams`, `webhook`, `email` |
-| `AVISOS_EVENTOS` | `escalada,aprovacao,bug,resolvido` | O que vira aviso |
+| `AVISOS_EVENTOS` | `escalada,aprovacao,bug,resolvido` | O que vira aviso. Fora do padrão: `falha`, `pedido` e `regressao` (o Talos achou regressão; [guia](talos.md)) |
 | `AVISOS_SILENCIO_MIN` | `30` | Minutos sem repetir o mesmo aviso |
 | `AVISOS_EM_DRY_RUN` | `false` | Com `DRY_RUN=true`, o Eco só simula; `true` envia mesmo assim |
 

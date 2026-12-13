@@ -28,6 +28,8 @@ import { criarClienteJira } from '../integracoes/jira-zephyr.js';
 import { criarClienteJenkins } from '../integracoes/jenkins.js';
 import { criarClienteGitHub } from '../integracoes/github.js';
 import { criarCairos, rotuloTarefas } from '../agentes/cairos.js';
+import { existsSync } from 'node:fs';
+import { criarTalos, linhaDoTalos } from '../agentes/talos.js';
 import { CANAIS, configurado, criarEco, enderecoMascarado } from '../agentes/eco.js';
 import { bugsMarkdown, criarMnemosine } from '../agentes/mnemosine.js';
 import { chamarAgente, lerRegistro, montarEntrada, planoDoRegistro, planoTexto, PONTOS } from '../agentes/jano.js';
@@ -57,6 +59,10 @@ Uso:
   npm run cairos                            colunas de teste reconhecidas no quadro do Jira (pt e en)
   npm run cairos  -- agora                  olha o quadro uma vez e põe na fila o que caiu nas colunas de teste
   npm run escritorio -- --quadro            escritório olhando o quadro (ou QUADRO_VIGIAR=true)
+  npm run talos                             linhas de base marcadas (Talos: o que mudou entre execuções)
+  npm run talos   -- comparar [JOB] [DE] [PARA]   regressões, pulados, sumidos, corrigidos, novos e lentos entre dois builds
+  npm run talos   -- comparar <BASE.xml> <ATUAL.xml>   o mesmo entre dois JUnit de qualquer executor (arquivo ou pasta)
+  npm run talos   -- base <JOB> <BUILD>         marca o build como linha de base do job (ex.: a última release)
   npm run eco                               canais de aviso (Teams, webhook, e-mail) e o que o Eco avisa
   npm run eco -- testar [canal]             envia um aviso de teste (mesmo com DRY_RUN)
   npm run zeus    -- <STORY> --feature <arquivo>        executa o .feature revisado (não gera de novo)
@@ -308,6 +314,33 @@ async function main() {
       } else console.log(AJUDA);
       break;
     }
+    case 'talos': {
+      // Talos (ADR 0037): só lê o Jenkins (ou os JUnit); escreve só em saida/talos/
+      const talos = criarTalos(cfg);
+      const [acao, a, b, c] = resto;
+      if (acao === 'comparar') {
+        const ehArquivo = x => !!x && (/\.xml$/i.test(x) || existsSync(x)); // job em pasta do Jenkins (a/b) não é arquivo
+        const r = ehArquivo(a) && ehArquivo(b)
+          ? await talos.compararArquivos(a, b)
+          : await talos.compararBuilds(/^\d+$/.test(a || '') ? cfg.jenkins.job : a || cfg.jenkins.job, /^\d+$/.test(a || '') ? { de: a, para: b } : { de: b ?? null, para: c ?? null });
+        console.log(`\n${linhaDoTalos(r, r)}${r.motivo ? ` · comparado com o ${r.motivo}` : ''}`);
+        for (const i of r.regressoes.slice(0, 10)) console.log(`  ✗ ${i.nome}${i.erro ? `: ${i.erro.slice(0, 160)}` : ''}`);
+        if (r.regressoes.length > 10) console.log(`  … e mais ${r.regressoes.length - 10}`);
+        console.log(`Relatório: ${r.arquivo}`);
+        if (r.veredito === 'regressao') process.exitCode = 1;
+      } else if (acao === 'base') {
+        const job = /^\d+$/.test(a || '') ? cfg.jenkins.job : a;
+        const numero = /^\d+$/.test(a || '') ? a : b;
+        const r = await talos.marcarBase(job, numero);
+        console.log(`Talos: a linha de base do ${job} agora é o build #${r.numero} (${r.resultado || 'sem resultado'}). As próximas comparações usam ele.`);
+      } else if (!acao || acao === 'bases') {
+        const bases = await talos.lerBases();
+        const nomes = Object.keys(bases);
+        if (!nomes.length) console.log('Talos: nenhuma linha de base marcada. Sem ela, cada build é comparado com o anterior.\nMarque com: npm run talos -- base <JOB> <BUILD>');
+        for (const j of nomes) console.log(`  ${j}: build #${bases[j].numero} (${bases[j].resultado || '—'}) · por ${bases[j].por || '—'} em ${String(bases[j].em).slice(0, 10)}`);
+      } else console.log(AJUDA);
+      break;
+    }
     case 'eco': {
       // Eco (ADR 0031): situação dos canais ou um aviso de teste (envia mesmo com DRY_RUN: é pedido seu)
       const [acao, canal] = resto;
@@ -515,6 +548,7 @@ function descreverComando(agente, resto, cfg) {
     case 'escritorio': return { agente: 'Héstia', acao: 'abrir o escritório' };
     case 'pedir': return { agente: 'Héstia', acao: resto[0] && /^[a-z]/.test(resto[0]) ? `${resto[0]} na fila` : `pedir ${resto.join(', ') || '?'}` };
     case 'hestia': return { agente: 'Héstia', acao: 'mostrar o escritório' };
+    case 'talos': return { agente: 'Talos', acao: resto[0] === 'base' ? `marcar a linha de base do ${resto[1] || '?'}` : resto[0] === 'comparar' ? 'comparar duas execuções' : 'ler as linhas de base' };
     case 'cairos': return { agente: 'Cairós', acao: resto[0] === 'agora' ? 'olhar o quadro do Jira' : resto[0] === 'vigiar' ? 'vigiar o quadro do Jira' : 'ler as colunas do quadro' };
     case 'eco': return { agente: 'Eco', acao: resto[0] === 'testar' ? `enviar um aviso de teste${resto[1] ? ` pelo ${resto[1]}` : ''}` : 'mostrar os canais de aviso' };
     case 'jano': return { agente: 'Jano', acao: resto[0] === 'testar' ? `testar o agente ${resto[1] || '?'}` : resto[0] === 'plano' ? `montar o plano da ${resto[1] || '?'}` : 'ler o registro de agentes' };

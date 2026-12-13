@@ -18,6 +18,7 @@ const CONHECIDOS = {
   Jano:      { cor: '#9A6B2F', papel: 'porteiro dos agentes', cabelo: '#2E2A26', pele: '#D9A77E', calca: '#3A2E4A', extra: 'jano' },
   'Cairós':  { cor: '#B5872F', papel: 'quadro do Jira', cabelo: '#2A2433', pele: '#D9A77E', calca: '#2B3A55', extra: 'cairos' },
   Eco:       { cor: '#3E8E7E', papel: 'avisos (Teams, e-mail)', cabelo: '#6B4A2E', pele: '#EBC39C', calca: '#2B3A55', extra: 'eco' },
+  Talos:     { cor: '#A8692F', papel: 'regressões', cabelo: '#7A4A1E', pele: '#C98A4B', calca: '#4A3A2E', extra: 'talos' },
 };
 const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
 const MAX_AGENTES = 30;
@@ -239,6 +240,10 @@ function aplicar(e, recente) {
     case 'quadro_rodada':
       marcar('Cairós', 'trabalhando', t, 2500);
       break;
+    case 'comparacao':
+      // ADR 0037: regressão deixa o Talos preocupado; só a cobertura mudou, alerta; nada mudou, ok
+      marcar('Talos', e.veredito === 'regressao' ? 'erro' : e.veredito === 'atencao' ? 'trabalhando' : 'ok', t, 8000);
+      break;
     case 'aviso':
       marcar('Eco', (e.canais || []).length ? 'ok' : 'erro', t, 5000);
       break;
@@ -277,6 +282,7 @@ function aplicar(e, recente) {
   for (const i of e._resolveu || []) { feed.unshift({ ts, agente: 'Têmis', msg: `Incidente ${i.story ? `da ${i.story} ` : ''}(etapa ${i.etapa || '?'}) resolvido: ${i.via}`, erro: false }); feed.splice(80); }
   if (e.tipo === 'pedido') { const txt = { aguardando: e.retomado ? 'volta para a fila (retoma do último ponto)' : 'na fila', rodando: e.tentativa > 1 ? 'retomando' : 'começou', feito: e.resumo ? e.resumo.replace(/^\S+\s/, '') : 'terminou', erro: `parou: ${e.msg || 'erro'}` }[e.estado] || e.estado; feed.unshift({ ts, agente: 'Héstia', msg: `Pedido #${e.pedido} ${e.story}${e.tarefas?.length ? ` (${e.tarefas.join(', ')})` : ''}: ${txt}`, erro: e.estado === 'erro' }); feed.splice(80); }
   if (e.tipo === 'quadro') { feed.unshift({ ts, agente: 'Cairós', msg: e.msg || `${e.story} caiu em ${e.status}`, erro: false }); feed.splice(80); }
+  if (e.tipo === 'comparacao') { feed.unshift({ ts, agente: 'Talos', msg: e.msg || `${e.job || 'JUnit'} ${e.de} → ${e.para}: ${e.veredito}`, erro: e.veredito === 'regressao' }); feed.splice(80); }
   if (e.tipo === 'aviso') { feed.unshift({ ts, agente: 'Eco', msg: e.msg || 'Aviso enviado', erro: !(e.canais || []).length }); feed.splice(80); }
   if (e.tipo === 'bug') { feed.unshift({ ts, agente: 'Mnemósine', msg: e.jaExistia ? `${e.caso}: o mesmo erro já tem o bug ${e.bug}` : `Bug ${e.bug} aberto para ${e.caso}`, erro: false }); feed.splice(80); }
   if (e.tipo === 'trabalho_inicio') { feed.unshift({ ts, agente: 'Jano', msg: `${e.para} (${e.papel || 'agente registrado'}) entra no fluxo da ${e.story || 'story'}`, erro: false }); feed.splice(80); }
@@ -323,7 +329,7 @@ const COMANDOS = {
   Zeus: 'npm run zeus -- {story}', Atena: 'npm run atena -- avaliar {story}', Hermes: 'npm run hermes -- story {story}',
   Hefesto: 'npm run hefesto -- jobs', Argos: 'npm run argos -- uma', 'Têmis': 'npm run temis -- incidentes',
   'Mnemósine': 'npm run mnemosine -- erros', 'Íris': 'npm run iris -- plano {story}', 'Héstia': 'npm run pedir -- fila',
-  Jano: 'npm run jano', 'Cairós': 'npm run cairos -- agora', Eco: 'npm run eco -- testar',
+  Jano: 'npm run jano', 'Cairós': 'npm run cairos -- agora', Eco: 'npm run eco -- testar', Talos: 'npm run talos -- comparar',
 };
 // o que cada agente faz, em uma frase (mesmo texto da tabela do README)
 const DESCRICOES = {
@@ -338,6 +344,7 @@ const DESCRICOES = {
   'Héstia': 'Guardiã do escritório: pega os pedidos da fila, entrega ao Zeus com ponto de controle e, se cair, retoma sem duplicar.',
   Jano: 'Porteiro dos agentes de fora: põe no fluxo agentes de qualquer linguagem registrados em registro/<nome>.json.',
   'Cairós': 'Olha o quadro do Jira e, quando uma story cai em "Pronto para teste" ou "Em teste", põe na fila do escritório.',
+  Talos: 'Compara a execução com a linha de base, caso a caso: o que passava e agora falha, o que sumiu, o que voltou a passar e o que ficou mais lento.',
   Eco: 'Repete no Teams, num webhook ou por e-mail o que precisa de você: escalada, aprovação, bug aberto, incidente resolvido.',
 };
 function resumoDoAgente(nome, agoraMs = agora(), horas = 4) {

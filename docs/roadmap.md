@@ -39,7 +39,6 @@ Cada um segue a regra do projeto: nome, arquivo, guia, ADR, `npm run <agente>`, 
 
 | Agente | Papel | Valor para QA |
 | --- | --- | --- |
-| **Sentinela** | Detecta regressões comparando execuções (o que passava e parou) | Alto |
 | **Crivo** | Quality gate antes do merge: revisa o código de teste, a cobertura e segredos | Alto |
 | **Trace** | Lê logs (Loki, Jenkins) e aponta a causa provável da falha | Alto |
 | **Probe** | Explora a API e sugere testes de contrato e negativos | Alto |
@@ -65,6 +64,7 @@ O degrau 1 (ADR 0026) é um escritório por banco, numa máquina. O degrau 2 é 
 ## 6. Qualidade do próprio projeto
 
 - 📋 Resolver a cobrança do GitHub para o CI voltar a rodar a cada push (hoje os testes rodam localmente e no Jenkinsfile).
+- ✅ Talos: regressões entre execuções, com linha de base, no fluxo e no painel ([ADR 0037](adr/0037-talos-regressoes.md)).
 - ✅ Revisão de segurança da 1.1.0: processos filhos sem tokens, chave de story validada, tetos de ZIP e JUnit, CI com timeout, concurrency e actions pinadas ([ADR 0036](adr/0036-ambiente-minimo-e-tetos.md)).
 - 📋 Depois do billing: dar re-run no CI e conferir a matriz Linux/Windows × Node 22/24, o Gitleaks e o job Docker (agora sem `|| true`).
 - 💡 Cobertura de testes com `--experimental-test-coverage` (primeiro só relatório) e lint no `npm run check`.
