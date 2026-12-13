@@ -51,13 +51,15 @@ test('plano: quem entra em cada ponto, em ordem, e quem fica de fora com o motiv
 test('entrada: só o necessário, com dados mascarados', () => {
   const e = montarEntrada(ok().def, 'cenarios', {
     story: { key: 'P-1', titulo: 'Login de ana@empresa.com', descricao: 'token Bearer abcdefghijkl e CPF 123.456.789-01 em https://interno/x', labels: ['a'], componentes: [] },
-    cenarios: [{ id: 'P-1-CA01', titulo: 'ok', passos: ['Dado x'], extraInterno: 1 }],
+    cenarios: [{ id: 'P-1-CA01', nome: 'Login de usuario', passos: ['Quando informar usuario'], extraInterno: 1 }],
     dryRun: true,
   });
   assert.equal(e.versao, 1);
   assert.equal(e.story.titulo, 'Login de [e-mail]');
   assert.doesNotMatch(e.story.descricao, /abcdefghijkl|123\.456|interno/);
   assert.deepEqual(Object.keys(e.cenarios[0]), ['id', 'titulo', 'tipo', 'passos', 'chave']);
+  assert.equal(e.cenarios[0].titulo, 'Login de usuario');
+  assert.equal(e.cenarios[0].passos[0], 'Quando informar usuario');
   assert.equal(e.resultados, undefined);
 });
 
