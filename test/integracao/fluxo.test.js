@@ -8,7 +8,7 @@ import { criarMock } from '../../mock/servidor.js';
 import { carregarConfig, exigirHttps } from '../../src/core/config.js';
 import { executarFluxo, casarResultados } from '../../src/agentes/zeus.js';
 import { adicionarDestino } from '../../src/core/eventos.js';
-import { criarHefesto, caminhoJob, motivo } from '../../src/agentes/hefesto.js';
+import { criarHefesto, caminhoJob, motivo, resultadoGeral } from '../../src/agentes/hefesto.js';
 
 let mock, porta, pasta;
 const cfgPara = extra =>
@@ -34,6 +34,15 @@ before(async () => {
 after(async () => {
   mock.servidor.close();
   await rm(pasta, { recursive: true, force: true });
+});
+
+test('resultado geral: sem testes ou com testes pendentes nunca é sucesso', () => {
+  assert.equal(resultadoGeral([]), 'FAILURE');
+  assert.equal(resultadoGeral([{ status: 'pass' }]), 'SUCCESS');
+  assert.equal(resultadoGeral([{ status: 'pass' }, { status: 'skip' }]), 'UNSTABLE');
+  assert.equal(resultadoGeral([{ status: 'pass' }, { status: 'blocked' }]), 'UNSTABLE');
+  assert.equal(resultadoGeral([{ status: 'fail' }]), 'UNSTABLE');
+  assert.equal(resultadoGeral([], false), 'FAILURE');
 });
 
 test('rodar a mesma story de novo, sem o .feature revisado, reaproveita os casos e não duplica no Zephyr (ADR 0033)', async () => {
