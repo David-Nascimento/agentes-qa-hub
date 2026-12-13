@@ -229,6 +229,18 @@ export function criarMock({
     if (!req.headers.authorization) return json(res, 401, { message: 'Sem autenticação' });
 
     // ---------------- Jira ----------------
+    // Jira Cloud (ADR 0037 · validação): a busca antiga foi removida (410) e a nova pagina por nextPageToken.
+    // O mock responde as duas: /rest/api/2/search/jql devolve o mesmo resultado, em páginas, com isLast.
+    if (p === '/rest/api/2/search/jql' && req.method === 'GET') {
+      const max = Math.max(1, Math.min(100, +(url.searchParams.get('maxResults') || 50)));
+      const de = Number(url.searchParams.get('nextPageToken')?.replace(/^pagina-/, '') || 0);
+      const interno = await fetch(`http://127.0.0.1:${servidor.address().port}/rest/api/2/search?${new URLSearchParams({ jql: url.searchParams.get('jql') || '', fields: url.searchParams.get('fields') || '' })}`, { headers: { authorization: req.headers.authorization || '' } });
+      const tudo = (await interno.json()).issues || [];
+      const issues = tudo.slice(de, de + max);
+      const fim = de + issues.length >= tudo.length;
+      estado.buscasCloud = (estado.buscasCloud || 0) + 1;
+      return json(res, 200, { issues, isLast: fim, ...(fim ? {} : { nextPageToken: `pagina-${de + max}` }) });
+    }
     // busca por JQL (só o que a Mnemósine usa): bugs abertos com alguma das palavras de text ~ "…"
     if (p === '/rest/api/2/search' && req.method === 'GET') {
       const jql = url.searchParams.get('jql') || '';

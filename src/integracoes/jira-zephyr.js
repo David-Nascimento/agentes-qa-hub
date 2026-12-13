@@ -9,12 +9,15 @@
 //   GET  {ZEPHYR_API}/testcase/search?query=<TQL>             (Hermes, na retomada: o caso já existe?)
 //   POST /rest/api/2/issue · POST /rest/api/2/issueLink      (Mnemósine: bug de falha nova, só com MNEMOSINE_BUGS=abrir)
 //   GET  /rest/api/2/project/{projeto}/statuses               (Cairós: as colunas de teste do quadro)
-//   GET  /rest/api/2/search?jql=…                            (Mnemósine: bugs abertos parecidos com o erro)
+//   GET  /rest/api/2/search?jql=…                            (Mnemósine e Cairós; Server/Data Center)
+//   GET  /rest/api/2/search/jql?jql=…&nextPageToken=…         (o mesmo no Jira Cloud: a rota antiga responde 410)
+import { ehJiraCloud } from '../core/config.js';
 import { criarCliente } from '../core/http.js';
 
 export const STATUS_ZEPHYR = { pass: 'Pass', fail: 'Fail', blocked: 'Blocked', skip: 'Not Executed' };
 
-export function criarClienteJira(cfg) {
+// cloud: Jira Cloud (site .atlassian.net) ou Server/Data Center; dá para forçar nos testes contra o mock
+export function criarClienteJira(cfg, { cloud = ehJiraCloud(cfg.jira.url) } = {}) {
   const http = criarCliente('Jira', cfg.jira.url, cfg.jira, cfg);
   const api = cfg.zephyr.api;
   return {
@@ -31,8 +34,22 @@ export function criarClienteJira(cfg) {
     // só leitura: tipos de issue do projeto e os status de cada um (Cairós: as colunas de teste)
     statusDoProjeto: projeto => http(`/rest/api/2/project/${encodeURIComponent(projeto)}/statuses`),
     // só leitura: busca por JQL (Mnemósine: bugs abertos parecidos com um erro)
-    buscarIssues: (jql, campos = ['summary', 'status'], max = 10, inicio = 0) =>
-      http(`/rest/api/2/search?jql=${encodeURIComponent(jql)}&fields=${campos.join(',')}&maxResults=${max}${inicio ? `&startAt=${inicio}` : ''}`),
+    // pagina: o startAt (Server/DC) ou o nextPageToken (Cloud) da página anterior. A resposta sempre traz
+    // "proxima": o que passar na próxima chamada, ou null quando acabou.
+    buscarIssues: async (jql, campos = ['summary', 'status'], max = 10, pagina = null) => {
+      const base = `jql=${encodeURIComponent(jql)}&fields=${campos.join(',')}&maxResults=${max}`;
+      if (cloud) {
+        // Jira Cloud: /rest/api/2/search foi removida (HTTP 410); a busca nova pagina por token, sem total
+        const d = await http(`/rest/api/2/search/jql?${base}${pagina ? `&nextPageToken=${encodeURIComponent(pagina)}` : ''}`);
+        const issues = d?.issues || [];
+        return { ...d, issues, proxima: !d?.isLast && d?.nextPageToken && d.nextPageToken !== pagina && issues.length ? d.nextPageToken : null };
+      }
+      const inicio = Number(pagina) || 0;
+      const d = await http(`/rest/api/2/search?${base}${inicio ? `&startAt=${inicio}` : ''}`);
+      const issues = d?.issues || [];
+      const fim = inicio + issues.length;
+      return { ...d, issues, proxima: issues.length && fim < (d?.total ?? 0) ? fim : null };
+    },
     // escrita (Mnemósine, ADR 0030): abre o bug e liga à story
     criarIssue: campos => http('/rest/api/2/issue', { method: 'POST', body: { fields: campos } }),
     ligarIssues: (tipo, de, para) => http('/rest/api/2/issueLink', { method: 'POST', body: { type: { name: tipo }, inwardIssue: { key: de }, outwardIssue: { key: para } } }),

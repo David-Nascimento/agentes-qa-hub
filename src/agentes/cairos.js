@@ -99,14 +99,16 @@ export function criarCairos(cfg, { banco, jira = criarClienteJira(cfg), saida = 
     const c = await lerColunas();
     const jql = montarJql(cfg.jira.project, c, { jql: q.jql });
     const atuais = [];
-    for (let inicio = 0; ; inicio += 100) {
-      const d = await jira.buscarIssues(`${jql}`, ['summary', 'status', 'issuetype'], 100, inicio);
+    let pagina = null;
+    for (let volta = 0; volta < 10; volta++) { // até 1.000 stories por rodada
+      const d = await jira.buscarIssues(`${jql}`, ['summary', 'status', 'issuetype'], 100, pagina);
       for (const i of d.issues || []) {
         const status = i.fields?.status?.name || '';
         const coluna = colunaDoStatus(status, c);
         if (coluna) atuais.push({ story: i.key, status, coluna, titulo: i.fields?.summary || '' });
       }
-      if (!d.issues?.length || inicio + d.issues.length >= (d.total ?? 0) || inicio >= 900) break;
+      pagina = d.proxima ?? null;
+      if (pagina == null) break;
     }
     const primeira = !banco.quadro.iniciado();
     const d = decidir(atuais, banco.quadro.memoria(), { primeira, enfileirarNaPrimeira: q.primeira === 'enfileirar' });

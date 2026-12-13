@@ -270,3 +270,32 @@ test('Cairós: coluna desconhecida e tarefa errada param com o que fazer', async
     await assert.rejects(semTipo.lerColunas(), e => /nenhum tipo de story/.test(e.message) && /Story, Bug/.test(e.acao));
   } finally { banco.fechar(); }
 });
+
+test('Jira Cloud: busca nova (/rest/api/2/search/jql) paginada por token; o Cairós vê o quadro igual (validação no Cloud)', async () => {
+  mock.reset();
+  const banco = abrirBanco(join(pasta, 'quadro-cloud.db'));
+  try {
+    const cfg = carregarConfig(env());
+    const { criarClienteJira } = await import('../../src/integracoes/jira-zephyr.js');
+    const cloud = criarClienteJira(cfg, { cloud: true });
+    // uma por página: a paginação por nextPageToken traz todas, e a última página diz que acabou
+    const jql = 'project = "PROJ" AND issuetype in ("Story") AND status in ("Em teste", "Em desenvolvimento") ORDER BY updated ASC';
+    const vistas = [];
+    let pagina = null;
+    for (let i = 0; i < 10; i++) {
+      const d = await cloud.buscarIssues(jql, ['summary', 'status'], 1, pagina);
+      vistas.push(...d.issues.map(x => x.key));
+      pagina = d.proxima;
+      if (pagina == null) break;
+    }
+    const server = await criarClienteJira(cfg, { cloud: false }).buscarIssues(jql, ['summary', 'status'], 100);
+    assert.deepEqual(vistas.sort(), server.issues.map(x => x.key).sort());
+    assert.ok(vistas.length > 1, 'precisa de mais de uma página para testar o token');
+    assert.equal(server.proxima, null);
+    // o Cairós com o cliente do Cloud: mesma primeira olhada do Server
+    const cairos = (await import('../../src/agentes/cairos.js')).criarCairos(cfg, { banco, saida: pasta, jira: cloud });
+    const r = await cairos.rodada();
+    assert.deepEqual(r.registrar.map(a => a.story), ['PROJ-103']);
+    assert.ok(mock.estado().buscasCloud >= 1, 'usou a rota nova');
+  } finally { banco.fechar(); }
+});
