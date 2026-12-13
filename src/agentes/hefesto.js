@@ -51,6 +51,16 @@ export function resultadoGeral(casos, sucesso = true) {
   return 'SUCCESS';
 }
 
+// Jenkins: o resultado do build conferido pelos casos publicados (ADR 0034). SUCCESS sem teste ou com
+// teste pendente não é aprovação; FAILURE causado só por teste reprovado é UNSTABLE, como nos outros
+// executores; UNSTABLE sem relatório de testes é FAILURE (nada prova o que rodou). ABORTED e NOT_BUILT ficam.
+export function resultadoDoJenkins(resultado, casos = []) {
+  if (resultado === 'SUCCESS') return resultadoGeral(casos, true);
+  if (resultado === 'UNSTABLE') return casos.length ? 'UNSTABLE' : 'FAILURE';
+  if (resultado === 'FAILURE') return resultadoGeral(casos, false);
+  return resultado;
+}
+
 // arquivo.xml | pasta (todos os .xml, recursivo até 3 níveis) | pasta/*.xml
 export async function arquivosJUnit(caminho, base = process.cwd()) {
   let alvo = isAbsolute(caminho) ? caminho : resolve(base, caminho);
@@ -122,7 +132,7 @@ export function criarHefesto(cfg) {
       build = await jenkins.aguardarFim(job, numero);
     }
     const casos = await jenkins.lerResultados(job, numero);
-    return { job, numero, resultado: build.result === 'SUCCESS' ? resultadoGeral(casos, true) : build.result, duracaoMs: build.duration, url: build.url, casos };
+    return { job, numero, resultado: resultadoDoJenkins(build.result, casos), duracaoMs: build.duration, url: build.url, casos };
   }
 
   async function viaGitHub(params) {

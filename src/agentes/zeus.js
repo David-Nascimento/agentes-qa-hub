@@ -519,7 +519,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     for (const r of resultados) {
       if (!r.chave || (multi && !Object.keys(r.camadas).length)) continue;
       const marca = r.triagem && r.triagem.tipo !== 'voltou' ? `[falha ${ROTULO[r.triagem.tipo]}${r.triagem.bug ? `: ${r.triagem.bug}` : ''}] ` : '';
-      const ex = r.exemplos ? ` · exemplos: ${r.exemplos.pass} ok, ${r.exemplos.fail} falha de ${r.exemplos.total}${r.exemplos.faltam ? ` (${r.exemplos.faltam} sem resultado)` : ''}` : '';
+      const ex = r.exemplos ? ` · exemplos: ${r.exemplos.pass} ok, ${r.exemplos.fail} falha de ${Math.max(r.exemplos.esperado || 0, r.exemplos.total)}${r.exemplos.faltam ? ` (${r.exemplos.faltam} sem resultado)` : ''}` : '';
       const comentario = `${origemTexto}${ex}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
       if (gravados.has(r.chave)) continue; // já gravado antes de o pedido cair: não grava duas vezes
       await hermes.gravarResultado(r.chave, r, { comentario });

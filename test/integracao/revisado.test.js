@@ -119,7 +119,7 @@ Funcionalidade: Login
   assert.equal(r.resultados[0].exemplos.total, 1);
   assert.equal(r.resultados[0].exemplos.faltam, 1);
   assert.match(r.resultados[0].erro, /1 de 2 exemplo\(s\) esperados não apareceram/);
-  assert.match(mock.estado().resultados[0].comment, /exemplos: 1 ok, 0 falha de 1 \(1 sem resultado\)/);
+  assert.match(mock.estado().resultados[0].comment, /exemplos: 1 ok, 0 falha de 2 \(1 sem resultado\)/);
   assert.match(await readFile(arquivo, 'utf8'), /Esquema do Cenário: PROJ-T1 Entrar como <perfil>/);
   assert.match(await readFile(join(pasta, 'PROJ-101', 'resumo.md'), 'utf8'), /esquema: 1\/2 exemplos ok/);
 });

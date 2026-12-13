@@ -9,7 +9,7 @@ import { carregarConfig, exigirHttps } from '../../src/core/config.js';
 import { executarFluxo, casarResultados } from '../../src/agentes/zeus.js';
 import { criarHermes } from '../../src/agentes/hermes.js';
 import { adicionarDestino } from '../../src/core/eventos.js';
-import { criarHefesto, caminhoJob, motivo, resultadoGeral } from '../../src/agentes/hefesto.js';
+import { criarHefesto, caminhoJob, motivo, resultadoDoJenkins, resultadoGeral } from '../../src/agentes/hefesto.js';
 
 let mock, porta, pasta;
 const cfgPara = extra =>
@@ -48,6 +48,20 @@ test('resultado geral: sem testes ou com testes pendentes nunca é sucesso', () 
   assert.equal(resultadoGeral([{ status: 'pass' }, { status: 'fail' }], false), 'UNSTABLE');
   assert.equal(resultadoGeral([{ status: 'pass' }], false), 'FAILURE');
   assert.equal(resultadoGeral([{ status: 'skip' }], false), 'FAILURE');
+});
+
+test('Jenkins: o resultado do build conferido pelos casos publicados (ADR 0034)', () => {
+  const ok = [{ status: 'pass' }], reprovado = [{ status: 'pass' }, { status: 'fail' }], pulado = [{ status: 'pass' }, { status: 'skip' }];
+  assert.equal(resultadoDoJenkins('SUCCESS', ok), 'SUCCESS');
+  assert.equal(resultadoDoJenkins('SUCCESS', []), 'FAILURE', 'SUCCESS sem relatório de testes não aprova');
+  assert.equal(resultadoDoJenkins('SUCCESS', pulado), 'UNSTABLE');
+  assert.equal(resultadoDoJenkins('UNSTABLE', reprovado), 'UNSTABLE');
+  assert.equal(resultadoDoJenkins('UNSTABLE', []), 'FAILURE', 'UNSTABLE sem testes: nada prova o que rodou');
+  assert.equal(resultadoDoJenkins('FAILURE', reprovado), 'UNSTABLE', 'o job falhou só porque um teste reprovou');
+  assert.equal(resultadoDoJenkins('FAILURE', ok), 'FAILURE', 'falhou sem teste reprovado: a esteira quebrou');
+  assert.equal(resultadoDoJenkins('FAILURE', []), 'FAILURE');
+  assert.equal(resultadoDoJenkins('ABORTED', reprovado), 'ABORTED');
+  assert.equal(resultadoDoJenkins(null, ok), null);
 });
 
 test('Hermes interrompe a criação quando não consegue verificar duplicidade no Zephyr', async () => {

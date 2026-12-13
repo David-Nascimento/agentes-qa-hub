@@ -11,6 +11,8 @@ Resultados mais rígidos: só conta como aprovado o que rodou e passou.
 - **Hefesto:** execução sem nenhum teste não é mais sucesso (FAILURE); teste pulado, bloqueado ou com status desconhecido deixa o resultado UNSTABLE; build do Jenkins que diz SUCCESS sem publicar resultados de teste não passa. Teste reprovado continua UNSTABLE mesmo quando o workflow ou o comando sai com erro por causa dele; FAILURE fica para a esteira quebrada (ADR 0034).
 - **Zeus · Esquema do Cenário:** só aprova com todos os exemplos executados e aprovados; exemplo que não apareceu no relatório deixa o caso bloqueado, com o aviso de quantos faltaram. O resumo mostra os exemplos sobre o total esperado (ex.: 1/2).
 - **Jano:** nome do cenário normalizado e passos mascarados antes de ir para os agentes de fora.
+- **Hefesto · Jenkins:** o resultado do build passa pela mesma regra dos outros executores (`resultadoDoJenkins`): FAILURE causado só por teste reprovado vira UNSTABLE, UNSTABLE sem relatório de testes vira FAILURE, e SUCCESS sem teste ou com teste pendente não aprova. ABORTED e NOT_BUILT ficam como vieram.
+- **Comentário no Zephyr do Esquema do Cenário:** o total de exemplos é o esperado pela tabela ("1 ok, 0 falha de 2 (1 sem resultado)"), não só os que apareceram no relatório.
 - **`npm run check` no Windows:** a verificação das camadas montava o caminho com `URL.pathname` e procurava em `E:\E:\…\src`. Agora usa `fileURLToPath`, e um teste impede o padrão de voltar.
 
 ## [1.2.0] - 2026-12-12
