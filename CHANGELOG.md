@@ -2,6 +2,16 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.1] - 2026-12-13
+
+Resultados mais rígidos: só conta como aprovado o que rodou e passou.
+
+### Corrigido
+- **Hermes:** se a busca de duplicidade no Zephyr falhar, a criação do caso é abortada (antes podia duplicar).
+- **Hefesto:** execução sem nenhum teste não é mais sucesso (FAILURE); teste pulado, bloqueado ou com status desconhecido deixa o resultado UNSTABLE; build do Jenkins que diz SUCCESS sem publicar resultados de teste não passa. Teste reprovado continua UNSTABLE mesmo quando o workflow ou o comando sai com erro por causa dele; FAILURE fica para a esteira quebrada (ADR 0034).
+- **Zeus · Esquema do Cenário:** só aprova com todos os exemplos executados e aprovados; exemplo que não apareceu no relatório deixa o caso bloqueado, com o aviso de quantos faltaram. O resumo mostra os exemplos sobre o total esperado (ex.: 1/2).
+- **Jano:** nome do cenário normalizado e passos mascarados antes de ir para os agentes de fora.
+
 ## [1.2.0] - 2026-12-12
 
 Agente novo: **Talos**, o que mudou entre duas execuções. Decisão em [ADR 0037](docs/adr/0037-talos-regressoes.md).

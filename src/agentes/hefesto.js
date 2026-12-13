@@ -43,9 +43,10 @@ export function cfgDaCamada(cfg, camada) {
 
 // Resultado geral a partir dos casos (o JUnit não diz "UNSTABLE"; o Jenkins diz)
 export function resultadoGeral(casos, sucesso = true) {
-  if (!sucesso) return 'FAILURE';
   if (!casos.length) return 'FAILURE'; // sem testes executados não é evidência de sucesso
+  // teste reprovado = amarelo, mesmo quando o workflow ou o comando sai com erro por causa dele (ADR 0034)
   if (casos.some(c => c.status === 'fail')) return 'UNSTABLE';
+  if (!sucesso) return 'FAILURE'; // saiu com erro sem nenhum teste reprovado: a esteira quebrou
   if (casos.some(c => !['pass'].includes(c.status))) return 'UNSTABLE'; // skip, blocked ou status desconhecido
   return 'SUCCESS';
 }

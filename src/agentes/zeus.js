@@ -135,7 +135,7 @@ export function resumoMarkdown(r) {
     '',
     '| Caso | Cenário | Tipo | Status | Tempo |',
     '| --- | --- | --- | --- | --- |',
-    ...r.resultados.map(x => `| ${x.chave || '—'} | ${x.nome}${x.exemplos ? ` (esquema: ${x.exemplos.pass}/${x.exemplos.total} exemplos ok)` : ''} | ${x.tipo || 'positivo'} | ${icone[x.status] || ''} ${x.status} | ${x.duracao.toFixed(2)}s |`),
+    ...r.resultados.map(x => `| ${x.chave || '—'} | ${x.nome}${x.exemplos ? ` (esquema: ${x.exemplos.pass}/${Math.max(x.exemplos.esperado || 0, x.exemplos.total)} exemplos ok)` : ''} | ${x.tipo || 'positivo'} | ${icone[x.status] || ''} ${x.status} | ${x.duracao.toFixed(2)}s |`),
   ];
   if (r.testesSemCenario?.length) {
     linhas.push('', `## Testes do relatório que não casaram com nenhum cenário (${r.testesSemCenario.length})`, '',

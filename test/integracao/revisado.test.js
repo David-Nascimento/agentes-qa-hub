@@ -114,9 +114,12 @@ Funcionalidade: Login
   const [caso] = mock.estado().casos;
   assert.equal(caso.name, 'Entrar como <perfil>');
   assert.match(caso.testScript.text, /Exemplos:\n {2}\| perfil \|\n {2}\| admin {2}\|\n {2}\| leitor \|/);
-  assert.equal(r.resultados[0].status, 'pass');
-  assert.equal(r.resultados[0].exemplos.total, 1); // o mock roda um teste por caso
+  // o mock roda um teste por caso: 1 dos 2 exemplos. Exemplo que não rodou não aprova o esquema: fica bloqueado
+  assert.equal(r.resultados[0].status, 'blocked');
+  assert.equal(r.resultados[0].exemplos.total, 1);
+  assert.equal(r.resultados[0].exemplos.faltam, 1);
+  assert.match(r.resultados[0].erro, /1 de 2 exemplo\(s\) esperados não apareceram/);
   assert.match(mock.estado().resultados[0].comment, /exemplos: 1 ok, 0 falha de 1 \(1 sem resultado\)/);
   assert.match(await readFile(arquivo, 'utf8'), /Esquema do Cenário: PROJ-T1 Entrar como <perfil>/);
-  assert.match(await readFile(join(pasta, 'PROJ-101', 'resumo.md'), 'utf8'), /esquema: 1\/1 exemplos ok/);
+  assert.match(await readFile(join(pasta, 'PROJ-101', 'resumo.md'), 'utf8'), /esquema: 1\/2 exemplos ok/);
 });

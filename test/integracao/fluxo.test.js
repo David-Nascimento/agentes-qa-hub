@@ -44,6 +44,10 @@ test('resultado geral: sem testes ou com testes pendentes nunca é sucesso', () 
   assert.equal(resultadoGeral([{ status: 'pass' }, { status: 'blocked' }]), 'UNSTABLE');
   assert.equal(resultadoGeral([{ status: 'fail' }]), 'UNSTABLE');
   assert.equal(resultadoGeral([], false), 'FAILURE');
+  // saiu com erro por causa de teste reprovado: amarelo; com erro e nenhum reprovado: esteira quebrada (ADR 0034)
+  assert.equal(resultadoGeral([{ status: 'pass' }, { status: 'fail' }], false), 'UNSTABLE');
+  assert.equal(resultadoGeral([{ status: 'pass' }], false), 'FAILURE');
+  assert.equal(resultadoGeral([{ status: 'skip' }], false), 'FAILURE');
 });
 
 test('Hermes interrompe a criação quando não consegue verificar duplicidade no Zephyr', async () => {
