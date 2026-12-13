@@ -67,15 +67,24 @@ export function juntarExemplos(c, chave, achados, onde = 'Jenkins') {
   const conta = { pass: 0, fail: 0, skip: 0, blocked: 0 };
   for (const r of achados) conta[r.status] = (conta[r.status] || 0) + 1;
   const esperado = c.exemplos?.linhas?.length || 0;
-  const status = !achados.length ? 'skip' : conta.fail ? 'fail' : conta.blocked ? 'blocked' : conta.pass ? 'pass' : 'skip';
   const falhas = achados.filter(r => r.status === 'fail');
   const faltam = esperado > achados.length ? esperado - achados.length : 0;
+  const pendentes = achados.filter(r => !['pass', 'fail'].includes(r.status));
+  const status = !achados.length ? 'skip'
+    : conta.fail ? 'fail'
+      : conta.blocked || faltam ? 'blocked'
+        : pendentes.length ? 'skip'
+          : conta.pass === achados.length ? 'pass' : 'skip';
+  const avisos = [];
+  if (falhas.length) avisos.push(`${falhas.length} de ${achados.length} exemplo(s) falharam: ${falhas[0].erro || falhas[0].nome}`);
+  if (faltam) avisos.push(`${faltam} de ${esperado} exemplo(s) esperados não apareceram no relatório do ${onde}`);
+  if (pendentes.length) avisos.push(`${pendentes.length} exemplo(s) sem aprovação (skip, blocked ou status desconhecido)`);
   return {
     cenario: c.id, tipo: c.tipo || 'positivo', nome: c.nome, chave, status,
     encontrado: achados.length > 0,
     teste: achados.length ? `${achados.length} exemplo(s)` : null,
     duracao: achados.reduce((s, r) => s + (r.duracao || 0), 0),
-    erro: !achados.length ? `Esquema não encontrado no relatório do ${onde}` : falhas.length ? `${falhas.length} de ${achados.length} exemplo(s) falharam: ${falhas[0].erro || falhas[0].nome}` : '',
+    erro: !achados.length ? `Esquema não encontrado no relatório do ${onde}` : avisos.join('; '), 
     exemplos: { total: achados.length, esperado, ...conta, ...(faltam ? { faltam } : {}) },
     testes: achados.map(r => r.nome),
   };
