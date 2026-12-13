@@ -131,6 +131,10 @@ export function conferirConfiguracao(cfg, { feature = null, existe = () => true,
     if (!cfg.jira?.token) faltas.push('JIRA_TOKEN vazio');
     if (cfg.jira?.auth === 'basic' && !cfg.jira?.user) faltas.push('JIRA_USER vazio (JIRA_AUTH=basic)');
   }
+  if (cfg.zephyr?.separado && !local(cfg.zephyr.url) && executa) {
+    if (!cfg.zephyr.token) faltas.push('ZEPHYR_TOKEN vazio (ZEPHYR_URL em outro endereço que o Jira)');
+    if (cfg.zephyr.auth === 'basic' && !cfg.zephyr.user) faltas.push('ZEPHYR_USER vazio (ZEPHYR_AUTH=basic)');
+  }
   faltas.push(...faltasDaIA(cfg));
   if (feature && !existe(feature)) faltas.push(`o arquivo ${feature} não existe`);
   return [...new Set(faltas)];
@@ -502,15 +506,15 @@ export async function diagnosticarConexoes(cfg, { jira, jenkins, github, ia } = 
   }
   if (jira) {
     await testar('Jira', cfg.jira.url, () => jira.eu(), u => `token aceito: ${u?.displayName || u?.name || 'usuário'} (${cfg.jira.auth})`);
-    if (ehJiraCloud(cfg.jira.url)) {
+    if (ehJiraCloud(cfg.zephyr?.url || cfg.jira.url)) {
       // no Jira Cloud o Zephyr Scale não mora em /rest/atm/1.0 do site: o 404 dali só confundiria
       linhas.push({
-        sistema: 'Zephyr', endereco: `${cfg.jira.url}${cfg.zephyr.api}`, ok: false, ms: null,
+        sistema: 'Zephyr', endereco: `${cfg.zephyr?.url || cfg.jira.url}${cfg.zephyr.api}`, ok: false, ms: null,
         detalhe: 'Jira Cloud: o Zephyr Scale Cloud é um app à parte, com outra API, e ainda não é suportado (só Server/Data Center)',
         acao: 'Ler a story, avaliar os critérios, gerar os cenários, o Cairós e os bugs da Mnemósine funcionam; criar casos e gravar resultados no Zephyr não. Para validar sem o Zephyr: --tarefas cenarios.',
       });
     } else {
-      await testar('Zephyr', `${cfg.jira.url}${cfg.zephyr.api}`, () => jira.zephyrOk(cfg.zephyr.cycle),
+      await testar('Zephyr', `${cfg.zephyr?.url || cfg.jira.url}${cfg.zephyr.api}`, () => jira.zephyrOk(cfg.zephyr.cycle),
         () => (cfg.zephyr.cycle ? `ciclo ${cfg.zephyr.cycle} acessível` : `API acessível (projeto ${cfg.jira.project})`));
     }
   }

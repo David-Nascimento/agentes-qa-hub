@@ -62,9 +62,16 @@ export function carregarConfig(e = env) {
       // campo próprio com os critérios de aceite (ex.: customfield_10500). Vazio = seção "Critérios de aceite" da descrição
       campoCriterios: (e.JIRA_CAMPO_CRITERIOS || '').trim(),
     },
+    // ZEPHYR_URL: o Zephyr em outro endereço que o do Jira (ex.: Jira Cloud de testes + Zephyr do mock).
+    // Vazio = o mesmo servidor e as mesmas credenciais do Jira, como no Jira Server/Data Center.
     zephyr: {
       api: e.ZEPHYR_API_PATH || '/rest/atm/1.0',
       cycle: e.ZEPHYR_CYCLE || '',
+      separado: !!url(e.ZEPHYR_URL),
+      url: url(e.ZEPHYR_URL) || url(e.JIRA_URL) || 'http://localhost:8089',
+      auth: url(e.ZEPHYR_URL) ? (e.ZEPHYR_AUTH === 'basic' ? 'basic' : 'bearer') : e.JIRA_AUTH === 'basic' ? 'basic' : 'bearer',
+      user: url(e.ZEPHYR_URL) ? e.ZEPHYR_USER || '' : e.JIRA_USER || '',
+      token: url(e.ZEPHYR_URL) ? e.ZEPHYR_TOKEN || '' : e.JIRA_TOKEN || '',
     },
     // antes de criar cada caso, o Hermes procura no Zephyr um igual da mesma story (ADR 0033): rodar de novo não duplica
     hermes: { conferirAntes: e.HERMES_CONFERIR !== 'false' },
@@ -201,6 +208,7 @@ export function carregarConfig(e = env) {
     pollMs: num(e.POLL_MS, 2000),
   };
   exigirHttps('JIRA_URL', cfg.jira.url);
+  if (cfg.zephyr.separado) exigirHttps('ZEPHYR_URL', cfg.zephyr.url);
   exigirHttps('JENKINS_URL', cfg.jenkins.url);
   if (cfg.ia.url) exigirHttps('IA_URL', cfg.ia.url);
   exigirHttps('GITHUB_API', cfg.github.api);
@@ -289,7 +297,7 @@ export function exigirHttps(nome, valor) {
 }
 
 // Valores que nunca podem aparecer em log ou relatório.
-export const segredos = cfg => [cfg.jira?.token, cfg.jenkins?.token, cfg.ia?.key, cfg.github?.token, cfg.avisos?.teams, cfg.avisos?.webhook, cfg.avisos?.email?.senha].filter(s => s && s.length >= 4);
+export const segredos = cfg => [cfg.jira?.token, cfg.zephyr?.token, cfg.jenkins?.token, cfg.ia?.key, cfg.github?.token, cfg.avisos?.teams, cfg.avisos?.webhook, cfg.avisos?.email?.senha].filter(s => s && s.length >= 4);
 
 export function mascarar(texto, cfg) {
   let t = String(texto);

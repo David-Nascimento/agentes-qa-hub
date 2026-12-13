@@ -20,6 +20,7 @@ Para outro ambiente (ex.: a empresa), crie `.env.<nome>` só com o que muda e ro
 | `JIRA_CAMPO_CRITERIOS` | não | vazio | Id do campo próprio com os critérios de aceite (ex.: `customfield_10500`). Vazio = seção "Critérios de aceite" da descrição. Descubra com `npm run hermes -- campos <STORY>` |
 | `ZEPHYR_CYCLE` | para gravar | — | Ciclo (testrun) que recebe os resultados |
 | `ZEPHYR_API_PATH` | não | `/rest/atm/1.0` | Caminho da API ATM do Zephyr Scale Server/DC |
+| `ZEPHYR_URL` | não | o `JIRA_URL` | Zephyr em outro endereço que o Jira (ex.: Jira Cloud de testes + Zephyr do mock). Com ele, as credenciais são `ZEPHYR_AUTH` (padrão `bearer`), `ZEPHYR_USER` e `ZEPHYR_TOKEN`; sem ele, valem as do Jira. HTTPS fora da máquina local |
 | `HERMES_CONFERIR` | `true` | Antes de criar cada caso, o Hermes procura no Zephyr um igual da mesma story e reaproveita: a story que volta para "Em teste" não duplica casos. `false` cria sem procurar ([ADR 0033](adr/0033-estabilidade-para-uso-continuo.md)) |
 
 ## Jenkins

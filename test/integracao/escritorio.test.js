@@ -299,3 +299,21 @@ test('Jira Cloud: busca nova (/rest/api/2/search/jql) paginada por token; o Cair
     assert.ok(mock.estado().buscasCloud >= 1, 'usou a rota nova');
   } finally { banco.fechar(); }
 });
+
+test('ZEPHYR_URL: Jira num endereço e Zephyr noutro; casos e resultados vão para o Zephyr, a story vem do Jira', async () => {
+  mock.reset();
+  // um segundo mock só para o Zephyr: o primeiro (Jira e Jenkins) não pode receber nenhum caso
+  const zephyr = criarMock();
+  await new Promise(ok => zephyr.servidor.listen(0, '127.0.0.1', ok));
+  const zbase = `http://127.0.0.1:${zephyr.servidor.address().port}`;
+  try {
+    const cfg = carregarConfig(env({ ZEPHYR_URL: zbase, ZEPHYR_TOKEN: 'fict-zephyr-123' }));
+    const r = await executarFluxo(cfg, 'PROJ-101', { saida: pasta, ate: 'gravar' });
+    const chaves = new Set(r.resultados.map(x => x.chave).filter(Boolean));
+    assert.ok(chaves.size > 0);
+    assert.equal(mock.estado().casos.length, 0, 'nada de caso no servidor do Jira');
+    assert.equal(zephyr.estado().casos.length, chaves.size, 'os casos estão no Zephyr separado');
+    assert.equal(zephyr.estado().resultados.length, r.resultados.length, 'os resultados também');
+    assert.ok(mock.estado().builds.length > 0, 'o Jenkins continua o do JENKINS_URL');
+  } finally { zephyr.servidor.close(); }
+});

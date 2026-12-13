@@ -56,3 +56,12 @@ test('chave de story: só o formato do Jira (vira pasta em saida/)', () => {
   for (const k of ['PROJ-101', 'A1_B-2']) assert.equal(ehChaveDeStory(k), true, k);
   for (const k of ['../PROJ-1', 'PROJ-1/../x', 'proj-1', 'PROJ-', 'PROJ-1 ', '', null, 'C:\\x-1']) assert.equal(ehChaveDeStory(k), false, String(k));
 });
+
+test('ZEPHYR_URL: sem ele, o Zephyr usa o endereço e as credenciais do Jira; com ele, as próprias', () => {
+  const junto = carregarConfig({ JIRA_URL: 'https://jira.exemplo.com', JIRA_AUTH: 'basic', JIRA_USER: 'qa', JIRA_TOKEN: 'fict-jira' }).zephyr;
+  assert.deepEqual([junto.separado, junto.url, junto.auth, junto.user, junto.token], [false, 'https://jira.exemplo.com', 'basic', 'qa', 'fict-jira']);
+  const cfg = carregarConfig({ JIRA_URL: 'https://exemplo.atlassian.net', JIRA_AUTH: 'basic', JIRA_USER: 'qa@x.com', JIRA_TOKEN: 'fict-jira', ZEPHYR_URL: 'http://localhost:8089/', ZEPHYR_TOKEN: 'fict-zephyr' });
+  assert.deepEqual([cfg.zephyr.separado, cfg.zephyr.url, cfg.zephyr.auth, cfg.zephyr.user, cfg.zephyr.token], [true, 'http://localhost:8089', 'bearer', '', 'fict-zephyr']);
+  assert.throws(() => carregarConfig({ ZEPHYR_URL: 'http://zephyr.exemplo.com', ZEPHYR_TOKEN: 'x' }), /ZEPHYR_URL precisa ser https/);
+  assert.equal(ehCredencialDoProjeto('ZEPHYR_TOKEN'), true);
+});

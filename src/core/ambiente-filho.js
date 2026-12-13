@@ -18,7 +18,7 @@ export const DO_SISTEMA = [
 
 // credenciais do projeto: ficam no processo dos agentes e nunca descem para um filho
 export const CREDENCIAIS_DO_PROJETO = [
-  'JIRA_USER', 'JIRA_TOKEN', 'JENKINS_USER', 'JENKINS_TOKEN', 'GITHUB_TOKEN', 'IA_API_KEY',
+  'JIRA_USER', 'JIRA_TOKEN', 'ZEPHYR_TOKEN', 'JENKINS_USER', 'JENKINS_TOKEN', 'GITHUB_TOKEN', 'IA_API_KEY',
   'SMTP_SENHA', 'TEAMS_WEBHOOK_URL', 'AVISOS_WEBHOOK_URL',
 ];
 
