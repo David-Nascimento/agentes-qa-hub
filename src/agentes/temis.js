@@ -110,10 +110,15 @@ function faltasDoExecutor(cfg, ex, jobJenkins, existe, p = 'EXECUTOR') {
 
 // camadas: quais conferir (nomes); sem a opção, todas. O Zeus confere as camadas depois do plano da Íris,
 // só as escolhidas: falta de config numa camada que a story não usa não barra a story (ADR 0018).
-export function conferirConfiguracao(cfg, { feature = null, existe = () => true, camadas = null } = {}) {
+// ate: até onde o fluxo vai (ADR 0026). Só cobra o que essa tarefa usa: "cenarios" e "casos" não executam
+// (nada de Jenkins, GitHub ou comando local), e só "gravar" (ou "tudo") grava no ciclo do Zephyr.
+export function conferirConfiguracao(cfg, { feature = null, existe = () => true, camadas = null, ate = 'gravar' } = {}) {
   const local = u => ehLocal(u);
   const faltas = [];
-  if (cfg.camadas?.length) {
+  const etapa = ['cenarios', 'casos', 'executar', 'gravar'].indexOf(ate === 'tudo' || !ate ? 'gravar' : ate);
+  const executa = etapa < 0 || etapa >= 2;
+  const grava = etapa < 0 || etapa >= 3;
+  if (!executa) { /* sem execução: executor não importa */ } else if (cfg.camadas?.length) {
     for (const c of cfg.camadas.filter(x => !camadas || camadas.includes(x.nome))) {
       const p = `EXECUTOR_${c.nome.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
       faltas.push(...faltasDoExecutor({ ...cfg, jenkins: { ...cfg.jenkins, job: c.jenkinsJob } }, c, c.jenkinsJob, existe, p).map(f => `[${c.nome}] ${f}`));
@@ -121,7 +126,7 @@ export function conferirConfiguracao(cfg, { feature = null, existe = () => true,
   } else {
     faltas.push(...faltasDoExecutor(cfg, cfg.executor || { tipo: 'jenkins' }, cfg.jenkins?.job, existe));
   }
-  if (!cfg.dryRun && !cfg.zephyr?.cycle) faltas.push('ZEPHYR_CYCLE vazio (ciclo onde os resultados são gravados)');
+  if (grava && !cfg.dryRun && !cfg.zephyr?.cycle) faltas.push('ZEPHYR_CYCLE vazio (ciclo onde os resultados são gravados)');
   if (!local(cfg.jira?.url)) {
     if (!cfg.jira?.token) faltas.push('JIRA_TOKEN vazio');
     if (cfg.jira?.auth === 'basic' && !cfg.jira?.user) faltas.push('JIRA_USER vazio (JIRA_AUTH=basic)');

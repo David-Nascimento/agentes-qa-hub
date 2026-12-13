@@ -125,3 +125,17 @@ test('JUnit: tetos de quantidade, de tamanho por arquivo e total', () => {
   assert.match(passouDoTeto([{ nome: 'grande.xml', bytes: 60 * M }]), /grande\.xml tem 60 MB/);
   assert.match(passouDoTeto([{ nome: 'a.xml', bytes: 40 * M }, { nome: 'b.xml', bytes: 40 * M }], { total: 70 * M }), /somam 80 MB/);
 });
+
+test('Têmis só cobra o que a tarefa usa: "cenarios" e "casos" não pedem executor; só "gravar" pede o ciclo', () => {
+  const cfg = carregarConfig({ JENKINS_JOB: '', ZEPHYR_CYCLE: '', DRY_RUN: 'false' }); // Jenkins sem job e sem ciclo
+  const f = ate => conferirConfiguracao(cfg, { existe: existsSync, ate }).map(x => x.split(' ')[0]);
+  assert.deepEqual(f('cenarios'), []);
+  assert.deepEqual(f('casos'), []);
+  assert.deepEqual(f('executar'), ['JENKINS_JOB']);
+  assert.deepEqual(f('gravar'), ['JENKINS_JOB', 'ZEPHYR_CYCLE']);
+  assert.deepEqual(f('tudo'), ['JENKINS_JOB', 'ZEPHYR_CYCLE']);
+  assert.deepEqual(f(undefined), ['JENKINS_JOB', 'ZEPHYR_CYCLE'], 'sem tarefa é o fluxo inteiro');
+  // o resto continua valendo em qualquer tarefa
+  const cloud = carregarConfig({ JIRA_URL: 'https://exemplo.atlassian.net', JIRA_AUTH: 'basic', JIRA_TOKEN: 'fict-1', JENKINS_JOB: '' });
+  assert.deepEqual(conferirConfiguracao(cloud, { ate: 'cenarios' }), ['JIRA_USER vazio (JIRA_AUTH=basic)']);
+});

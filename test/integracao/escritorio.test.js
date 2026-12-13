@@ -38,6 +38,11 @@ test('tarefas: "cenarios" para antes do Zephyr; "casos" para antes do Jenkins; "
   assert.ok(c.cenarios > 0);
   assert.match(await readFile(join(pasta, 'PROJ-101', 'PROJ-101.feature'), 'utf8'), /Cenário:/);
   assert.equal(mock.estado().casos.length, 0, 'nada no Zephyr');
+  // sem job do Jenkins e sem ciclo (ex.: Jira Cloud de testes, só o Jira): "cenarios" roda mesmo assim
+  const soJira = carregarConfig(env({ JENKINS_JOB: '', ZEPHYR_CYCLE: '', DRY_RUN: 'false' }));
+  const sj = await executarFluxo(soJira, 'PROJ-101', { saida: pasta, ate: 'cenarios' });
+  assert.equal(sj.parcial, 'cenarios');
+  await assert.rejects(executarFluxo(soJira, 'PROJ-101', { saida: pasta, ate: 'executar' }), /JENKINS_JOB vazio/);
   const k = await executarFluxo(cfg, 'PROJ-101', { saida: pasta, ate: 'casos' });
   assert.equal(k.parcial, 'casos');
   assert.equal(mock.estado().casos.length, Object.keys(k.casos).length);

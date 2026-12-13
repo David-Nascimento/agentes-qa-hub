@@ -165,7 +165,7 @@ export async function executarFluxo(cfg, storyKey, opcoes = {}) {
   // antes de tudo: falta no .env para aqui, sem ler, criar ou disparar nada
   // com várias camadas, as camadas são conferidas depois do plano da Íris (só as escolhidas); um pedido --camadas já vale aqui
   const pedido = Array.isArray(opcoes.camadas) ? opcoes.camadas : null;
-  const faltas = conferirConfiguracao(cfg, { feature: opcoes.feature, existe: existsSync, camadas: cfg.camadas?.length ? (pedido || []) : null });
+  const faltas = conferirConfiguracao(cfg, { feature: opcoes.feature, existe: existsSync, camadas: cfg.camadas?.length ? (pedido || []) : null, ate: opcoes.ate });
   if (faltas.length) {
     const erro = new ErroEtapa({ n: 0, agente: 'Têmis', acao: 'conferir o .env antes de começar' }, Object.assign(new Error(`Falta configurar: ${faltas.join('; ')}`), { categoria: 'configuracao', acao: 'Ajuste o .env (veja docs/configuracao.md) e rode de novo. Nada foi lido, criado ou executado.' }));
     emitir(cfg, { agente: 'Têmis', tipo: 'erro', story: storyKey, etapa: null, categoria: 'configuracao', msg: erro.message });
