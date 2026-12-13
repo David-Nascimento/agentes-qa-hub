@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { criarMock } from '../../mock/servidor.js';
 import { carregarConfig, exigirHttps } from '../../src/core/config.js';
 import { executarFluxo, casarResultados } from '../../src/agentes/zeus.js';
+import { criarHermes } from '../../src/agentes/hermes.js';
 import { adicionarDestino } from '../../src/core/eventos.js';
 import { criarHefesto, caminhoJob, motivo, resultadoGeral } from '../../src/agentes/hefesto.js';
 
@@ -43,6 +44,23 @@ test('resultado geral: sem testes ou com testes pendentes nunca é sucesso', () 
   assert.equal(resultadoGeral([{ status: 'pass' }, { status: 'blocked' }]), 'UNSTABLE');
   assert.equal(resultadoGeral([{ status: 'fail' }]), 'UNSTABLE');
   assert.equal(resultadoGeral([], false), 'FAILURE');
+});
+
+test('Hermes interrompe a criação quando não consegue verificar duplicidade no Zephyr', async () => {
+  const anterior = porta;
+  const instavel = criarMock({ instavel: { 'GET /rest/atm/1.0/testcase/search': 10 } });
+  await new Promise(ok => instavel.servidor.listen(0, '127.0.0.1', ok));
+  porta = instavel.servidor.address().port;
+  try {
+    const hermes = criarHermes(cfgPara());
+    await assert.rejects(
+      hermes.criarCasos([{ id: 'P-1-CA01', nome: 'Login', passos: ['Dado usuario'] }], 'PROJ-101', { conferirAntes: true }),
+    );
+    assert.equal(instavel.estado().casos.length, 0);
+  } finally {
+    porta = anterior;
+    await new Promise(ok => instavel.servidor.close(ok));
+  }
 });
 
 test('rodar a mesma story de novo, sem o .feature revisado, reaproveita os casos e não duplica no Zephyr (ADR 0033)', async () => {
