@@ -121,7 +121,7 @@ export function criarHefesto(cfg) {
       build = await jenkins.aguardarFim(job, numero);
     }
     const casos = await jenkins.lerResultados(job, numero);
-    return { job, numero, resultado: build.result, duracaoMs: build.duration, url: build.url, casos };
+    return { job, numero, resultado: build.result === 'SUCCESS' ? resultadoGeral(casos, true) : build.result, duracaoMs: build.duration, url: build.url, casos };
   }
 
   async function viaGitHub(params) {
