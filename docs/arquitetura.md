@@ -40,8 +40,9 @@ src/
 │       └── js/  base · estado (regras e dados dos eventos, sem tela) · interface (HTML) · planta (mesas e A*)
 │                cenas (o que cada evento vira) · desenho · personagens · principal (laço, SSE, demonstração, replay)
 ├── agentes/      Regras do negócio de QA (o que fazer, quando parar, DRY_RUN)
-│   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado, Esquema do Cenário) · pacote.js (QA Automation Kit)
-│   ├── hermes.js   casos e resultados
+│   ├── atena/      cenarios.js (regras + IA) · criterios.js (qualidade) · feature.js (.feature revisado, Esquema do Cenário) · pacote.js (QA Automation Kit) · metis.js e nice.js (subagentes)
+│   ├── hermes.js   titular: monta os subagentes de hermes/ (pa.js lê a story · autolico.js cria os casos · eudoro.js grava os resultados)
+│   ├── subagentes.js  registro dos subagentes (ADR 0039)
 │   ├── hefesto.js  executores (jenkins, github, local, junit) e leitura dos testes
 │   ├── iris.js     plano das camadas por story e cobertura (API, web, app)
 │   ├── mnemosine.js memória: triagem, erros já vistos, busca de bug, bug de falha nova (ADR 0030)

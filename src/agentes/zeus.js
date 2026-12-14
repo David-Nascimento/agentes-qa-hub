@@ -4,11 +4,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  avaliarCriterios,
-  criteriosDaStory,
-  gerarCenarios,
+  criarMetis,
+  criarNice,
   anotarFeature,
-  gerarCenariosComIA,
   lerFeature,
   montarFeature,
   montarCasosJson,
@@ -246,16 +244,12 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   await agentesNoPonto('leitura', { story });
   etapa(2, 'Atena', 'Atena avaliando os critérios e gerando cenários', 'avaliar os critérios e montar os cenários');
   const atena = logger('Atena', cfg);
-  const avaliacao = avaliarCriterios(criteriosDaStory(story));
+  // a Atena divide o trabalho (ADR 0039): a Métis avalia os critérios e a Nice escreve os cenários
+  const metis = criarMetis(cfg), nice = criarNice(cfg);
+  const avaliacao = metis.avaliar(story);
   await writeFile(join(pasta, 'avaliacao-criterios.md'), relatorioAvaliacao(story, avaliacao));
   await writeFile(join(pasta, 'story.json'), JSON.stringify(montarStoryJson(story, avaliacao), null, 2)); // para o QA Automation Kit
   emitir(cfg, { agente: 'Atena', tipo: 'avaliacao', story: storyKey, pontos: avaliacao.pontos, vagos: avaliacao.vagos, total: avaliacao.total });
-  if (!avaliacao.semCriterios) {
-    atena(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.ok} ok · ${avaliacao.atencao} atenção · ${avaliacao.vagos} vago(s)`);
-    avaliacao.itens.forEach((it, i) => {
-      if (it.nota === 'vago') atena(`  ${i + 1}. vago: ${it.problemas.filter(p => p.gravidade === 'alta').map(p => p.detalhe).join('; ')}`);
-    });
-  }
   let gerado;
   let textoRevisado = null;
   if (feature) {
@@ -283,7 +277,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     else if (ia && (gerado = cenariosAprovados(await lerJsonOu(join(pasta, CENARIOS_EM_REVISAO), null), await lerJsonOu(join(pasta, 'aprovacao-temis.json'), null)))) {
       atena(`${gerado.cenarios.length} cenário(s) aprovados antes (não gera de novo)`);
     } else {
-      gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: atena }) : gerarCenarios(story);
+      gerado = await nice.gerar(story, ia);
       if (gerado.cenarios.length) ponto.gravar('cenarios', gerado);
     }
     if (!gerado.cenarios.length) throw erroCom(`Zeus: a story ${storyKey} não tem critérios de aceite`, 'dados', 'Peça ao PO a seção "Critérios de aceite" na story, ou aponte o campo próprio em JIRA_CAMPO_CRITERIOS.');

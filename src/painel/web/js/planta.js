@@ -17,10 +17,17 @@ const ESTACOES = {
   agua:     { visita: { x: 447, y: 96 } },     // bebedouro
 };
 
-const totalAndares = () => Math.max(1, Math.ceil(ORDEM.length / POR_ANDAR));
+// Andar das equipes (ADR 0039): os titulares com subagentes sobem para um andar só deles, o último,
+// com mesa maior e as mesas menores dos subagentes logo à frente. Os outros seguem 10 por andar.
+const comuns = () => ORDEM.filter(n => !temEquipe(n));
+const titulares = () => ORDEM.filter(temEquipe);
+const andaresComuns = () => Math.max(1, Math.ceil(comuns().length / POR_ANDAR));
+const pisoDasEquipes = () => (titulares().length ? andaresComuns() : -1);
+const totalAndares = () => andaresComuns() + (titulares().length ? 1 : 0);
 function distribuirMesas() {
-  for (let piso = 0; piso < totalAndares(); piso++) {
-    const nomes = ORDEM.slice(piso * POR_ANDAR, (piso + 1) * POR_ANDAR);
+  const lista = comuns();
+  for (let piso = 0; piso < andaresComuns(); piso++) {
+    const nomes = lista.slice(piso * POR_ANDAR, (piso + 1) * POR_ANDAR);
     const n = nomes.length;
     const cols = n <= 4 ? 2 : n <= 9 ? 3 : 4;
     const linhas = Math.ceil(n / cols);
@@ -39,6 +46,28 @@ function distribuirMesas() {
       MESAS[nome] = { cx, topo, corredor: cy + 92, piso, larg, sala, lado: (larg / 2 + meia) / 2, visita: { x: cx + 20, y: topo + 40 } };
     });
   }
+  distribuirEquipes();
+}
+// cada titular numa coluna: a sala dele em cima (mesa maior) e, depois do corredor, a fileira de mesas menores
+function distribuirEquipes() {
+  for (const n of Object.keys(SUB_MESAS)) delete SUB_MESAS[n];
+  const tits = titulares(), piso = pisoDasEquipes();
+  if (!tits.length) return;
+  const cols = Math.min(3, tits.length), linhas = Math.ceil(tits.length / cols);
+  const cw = (ZONA.x1 - ZONA.x0) / cols, ALTURA = 162;
+  const y0 = ZONA.y0 + Math.max(0, ((ZONA.y1 - ZONA.y0) - linhas * ALTURA) / 2);
+  tits.forEach((nome, i) => {
+    const c = i % cols, l = Math.floor(i / cols);
+    const cy = Math.round(y0 + ALTURA * l);
+    const cx = Math.round(ZONA.x0 + cw * c + cw / 2), topo = cy + 44, larg = Math.round(Math.min(108, cw - 56));
+    const meia = Math.min(larg / 2 + 24, cw / 2 - 9);
+    const sala = { x0: cx - meia, x1: cx + meia, y0: topo - 10, y1: topo + 46, porta: [cx - 15, cx + 15] };
+    MESAS[nome] = { cx, topo, corredor: cy + 92, piso, larg, sala, lado: (larg / 2 + meia) / 2, visita: { x: cx + 20, y: topo + 40 }, equipe: true };
+    const subs = EQUIPES[nome], passo = Math.min(56, (cw - 24) / subs.length);
+    subs.forEach((s, k) => {
+      SUB_MESAS[s] = { cx: Math.round(cx + (k - (subs.length - 1) / 2) * passo), sy: cy + 138, piso, larg: 32, titular: nome };
+    });
+  });
 }
 
 // pontos de um lugar, do ponto final até a entrada no corredor
@@ -97,6 +126,10 @@ function obstaculos(piso) {
     r.push(retangulo(x0, y0 - 1, x1, y0 + 1), retangulo(x0 - 1, y0, x0 + 1, y1), retangulo(x1 - 1, y0, x1 + 1, y1),
       retangulo(x0, y1 - 1, porta[0], y1 + 1), retangulo(porta[1], y1 - 1, x1, y1 + 1));
     r.push(retangulo(x0 + 2, y0 + 2, x0 + 12, y0 + 12), retangulo(x1 - 16, y0 + 2, x1 - 3, y0 + 9));             // mobília miúda: planta e estante baixa (ADR 0035)
+  }
+  for (const s of Object.values(SUB_MESAS)) {
+    if (s.piso !== piso) continue;
+    r.push(retangulo(s.cx - s.larg / 2, s.sy + 6, s.cx + s.larg / 2, s.sy + 16), retangulo(s.cx - 7, s.sy - 7, s.cx + 7, s.sy + 2)); // mesa menor e cadeira
   }
   for (const e of ESTANTES) r.push(retangulo(e.x0, e.y0, e.x1, e.y1));
   for (const l of luminarias(piso)) r.push(retangulo(l.x - 4, l.y - 4, l.x + 4, l.y + 4));

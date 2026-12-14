@@ -11,14 +11,12 @@ import { criarPainel } from '../painel/servidor.js';
 import {
   avaliarCriterios,
   criteriosDaStory,
-  gerarCenarios,
-  gerarCenariosComIA,
+  criarNice,
   montarFeature,
   montarStoryJson,
   relatorioAvaliacao,
 } from '../agentes/atena/index.js';
 import { criarIA } from '../integracoes/ia.js';
-import { logger } from '../core/log.js';
 import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
 import { executarFluxo, executarVarias, linhaDoResultado, resumoVarias, situacaoDoFluxo } from '../agentes/zeus.js';
@@ -196,7 +194,7 @@ async function main() {
       }
       console.log(`Critérios: ${avaliacao.pontos}/100 · ${avaliacao.vagos} vago(s) (detalhes em saida/${story.key}/avaliacao-criterios.md)`);
       const ia = criarIA(cfg);
-      const gerado = ia ? await gerarCenariosComIA(story, ia, { max: cfg.ia.max, log: logger('Atena', cfg) }) : gerarCenarios(story);
+      const gerado = await criarNice(cfg).gerar(story, ia); // a Nice escreve, a Atena entrega (ADR 0039)
       const textoFeature = montarFeature(gerado);
       const pasta = join('saida', story.key);
       await mkdir(pasta, { recursive: true });

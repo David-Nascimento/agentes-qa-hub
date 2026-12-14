@@ -2,6 +2,19 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.4.0] - 2026-12-14
+
+Subagentes: peças leves dentro de um agente titular, para dividir o trabalho de quem faz muita coisa. Decisão em [ADR 0039](docs/adr/0039-subagentes.md).
+
+### Adicionado
+- **Subagentes da Atena:** Métis avalia os critérios de aceite (`src/agentes/atena/metis.js`) e Nice escreve os cenários (`src/agentes/atena/nice.js`).
+- **Subagentes do Hermes:** Pã lê a story (`src/agentes/hermes/pa.js`), Autólico cria os casos sem duplicar (`hermes/autolico.js`) e Eudoro grava os resultados no ciclo (`hermes/eudoro.js`). O `hermes.js` só monta os três e mantém a mesma interface.
+- **Registro** em `src/agentes/subagentes.js` e log `[Titular › Subagente]`; o evento continua do titular, com o campo `subagente`.
+- **Painel:** lista própria dos subagentes à direita, agrupada pelo titular; andar das equipes, com mesa maior para Atena e Hermes e as mesas menores dos subagentes na frente; o subagente que trabalha acende a mesa e fala no balão.
+
+### Alterado
+- Atena e Hermes saem do térreo e vão para o andar das equipes; o Hermes desce de elevador para as entregas.
+
 ## [1.3.1] - 2026-12-13
 
 ### Adicionado

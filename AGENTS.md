@@ -6,11 +6,11 @@ Projeto: agentes de QA em Node.js 22.13+, sem dependências (ESM, `node:test`). 
 
 - `src/cli/index.js`: comandos `npm run …`.
 - `src/agentes/`: regras de QA, `DRY_RUN`, quando parar.
-  - **Atena** (`atena/cenarios.js`): critérios de aceite → cenários Gherkin pt-BR. Modo regras: funções puras, sem rede. Modo IA (`gerarCenariosComIA`): recebe o cliente de IA injetado, valida a resposta e volta para as regras em qualquer falha.
+  - **Atena** (`atena/cenarios.js`): critérios de aceite → cenários Gherkin pt-BR. Subagentes: Métis (`atena/metis.js`, avalia os critérios) e Nice (`atena/nice.js`, escreve os cenários). Modo regras: funções puras, sem rede. Modo IA (`gerarCenariosComIA`): recebe o cliente de IA injetado, valida a resposta e volta para as regras em qualquer falha.
   - **Atena · feature** (`atena/feature.js`): lê o `.feature` revisado (fonte da verdade, ADR 0007), inclusive Esquema do Cenário com Exemplos (um caso por esquema; ADR 0029), e grava nele as chaves dos casos novos, sem mexer no resto. Funções puras.
   - **Atena · pacote** (`atena/pacote.js`): `story.json` e `casos.json` para o QA Automation Kit (ADR 0011). Funções puras; nunca pôr a descrição completa nem chave simulada como tag.
   - **Atena · critérios** (`atena/criterios.js`): qualidade dos critérios de aceite (termos vagos, sem resultado, limite sem número). Local, sem IA, funções puras.
-  - **Hermes** (`hermes.js`): story, casos e resultados no Jira/Zephyr. Antes de criar um caso, procura no Zephyr um igual da mesma story e reaproveita (`HERMES_CONFERIR`, padrão `true`; ADR 0033): rodar de novo nunca duplica.
+  - **Hermes** (`hermes.js` + `hermes/`): story, casos e resultados no Jira/Zephyr, divididos nos subagentes Pã (`hermes/pa.js`), Autólico (`hermes/autolico.js`) e Eudoro (`hermes/eudoro.js`). Antes de criar um caso, procura no Zephyr um igual da mesma story e reaproveita (`HERMES_CONFERIR`, padrão `true`; ADR 0033): rodar de novo nunca duplica.
   - **Hefesto** (`hefesto.js`): executa os testes (`EXECUTOR`: jenkins, github, local, junit; ADR 0014) e devolve o resultado de cada um. O comando local roda com `ambienteDoFilho` (ADR 0036): só o mínimo do sistema e `EXECUTOR_LOCAL_VARIAVEIS`, nunca `process.env`. JUnit e ZIP só com os tetos (`LIMITES_JUNIT`, `LIMITES_ZIP`).
   - **Íris** (`iris.js`): escolhe as camadas de cada story pelos sinais dela (ADR 0018) e mede a cobertura por camada (API, web, app; ADR 0016). Regras puras.
   - **Mnemósine** (`mnemosine.js`): memória dos testes (ADR 0015 e 0017): triagem nova/recorrente/conhecida/instável, memória de erros por assinatura e busca de bug aberto no Jira; arquivos em `saida/historico/`. A única escrita é o bug de falha nova (ADR 0030), só com `MNEMOSINE_BUGS=abrir` (fluxo inteiro, sem `DRY_RUN`) ou pelo comando `abrir-bugs` da pessoa; sempre procura o rótulo `erro-<assinatura>` antes, para não duplicar.
@@ -41,3 +41,10 @@ Projeto: agentes de QA em Node.js 22.13+, sem dependências (ESM, `node:test`). 
 - Função pura nova → teste em `test/unit/`.
 - Decisão técnica relevante → novo ADR em `docs/adr/`.
 - Mantenha `README.md`, `docs/` e `CHANGELOG.md` atualizados a cada ajuste.
+
+## Subagentes (ADR 0039)
+
+- Subagente é peça leve dentro de um titular: arquivo próprio em `src/agentes/<titular>/<nome>.js`, função `criar<Nome>(cfg, …)` e linha no registro `src/agentes/subagentes.js`.
+- Não ganha `npm run`, skill, guia, registro no Jano nem poder de aprovar. O titular monta os subagentes e mantém a interface dele.
+- Log com `logDoSubagente(nome, cfg)`: o evento continua do titular, com o campo `subagente`.
+- Subagente novo também entra em `SUBAGENTES` no painel (`src/painel/web/js/estado.js`); `test/unit/subagentes.test.js` confere os dois lados.

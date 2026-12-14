@@ -23,7 +23,8 @@ function atualizarAndares() {
   for (let p = 0; p < total; p++) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = `${nomeAndar(p)} (${ORDEM.filter(n => MESAS[n].piso === p).length})`;
+    const nSubs = Object.values(SUB_MESAS).filter(m => m.piso === p).length;
+    b.textContent = `${nomeAndar(p)} (${ORDEM.filter(n => MESAS[n].piso === p).length}${nSubs ? ` + ${nSubs} sub` : ''})`;
     if (p === pisoVisivel) b.className = 'ativo';
     if (ativos.has(p) && p !== pisoVisivel) { const d = document.createElement('span'); d.className = 'ponto'; d.title = 'atividade neste andar'; b.append(d); }
     b.addEventListener('click', () => { seguir = false; pisoVisivel = p; assinaturaAndares = ''; });
@@ -88,6 +89,8 @@ function quadro(t) {
   if (piso === 0) { pisoDoIncidente(t); salaFundo(t); }
   const daqui = ORDEM.filter(n => MESAS[n].piso === piso);
   for (const n of daqui) luzDaSala(n, t);
+  const subsDaqui = Object.keys(SUB_MESAS).filter(n => SUB_MESAS[n].piso === piso);
+  if (subsDaqui.length) { for (const n of daqui) if (temEquipe(n)) tapeteDaEquipe(n); for (const n of subsDaqui) luzDoSubagente(n, t); }
   const mens = MENSAGEIRO();
   if (mens && atores[mens]?.piso === piso) rastro(atores[mens], t);
   if (agenteAberto && atores[agenteAberto]?.piso === piso) destaque(atores[agenteAberto], t);
@@ -97,6 +100,10 @@ function quadro(t) {
     const m = MESAS[n];
     objs.push([m.cx + m.topo + 3, () => cadeiraDe(n)], [m.cx + m.topo + 24, () => mesaDe(n, t)], ...decoracaoDaSala(n, t));
     for (const tr of trechosDivisoria(m)) objs.push([(tr[0] + tr[2]) / 2 + (tr[1] + tr[3]) / 2 + (tr[1] === m.sala.y1 || tr[0] === m.sala.x1 ? 2 : -2), () => divisoria(tr, T)]);
+  }
+  for (const n of subsDaqui) {
+    const m = SUB_MESAS[n];
+    objs.push([m.cx + m.sy - 7, () => cadeiraSub(n)], [m.cx + m.sy + 0.5, () => desenharSubagente(n, t)], [m.cx + m.sy + 14, () => mesaSub(n, t)]);
   }
   luminarias(piso).forEach(l => objs.push([l.x + l.y, () => luminaria(l.x, l.y, T, t)]));
   const visiveis = Object.values(atores).filter(a => a.piso === piso && !a.oculto);
@@ -128,7 +135,8 @@ function quadro(t) {
   g.drawImage(entregarArte(), 0, 0, ARTE.w * ARTE.escala, ARTE.h * ARTE.escala);
   g.setTransform(S, 0, 0, S, 0, 0);
   etiquetasDoAndar(piso);
-  for (const n of daqui) { etiquetaSala(n, MESAS[n], piso); plaquinha(n); }
+  for (const n of daqui) { etiquetaSala(n, MESAS[n], piso); plaquinha(n); if (temEquipe(n)) seloDaEquipe(n); }
+  for (const n of subsDaqui) { plaquinhaSub(n); if (!bolha(SUB_MESAS[n], t)) iconeSub(n, t); }
   if (piso === 0) placaDaSala();
   for (const [story, x, y] of etiquetasDeItens) etiquetaDaStory(story, x, y);
   for (const a of visiveis.sort((a, b) => (a.x + a.y) - (b.x + b.y))) {
@@ -149,6 +157,11 @@ function agenteNoPonto(px, py) {
     if (a.piso !== pisoVisivel || a.oculto || a.xTela == null) continue;
     const d = Math.hypot(px - a.xTela, (py - (a.centroTela ?? a.topoTela + 24)) * 0.7);
     if (d < dist) { dist = d; melhor = a.nome; }
+  }
+  for (const [n, m] of Object.entries(SUB_MESAS)) {
+    if (m.piso !== pisoVisivel || m.xTela == null) continue;
+    const d = Math.hypot(px - m.xTela, (py - m.centroTela) * 0.7);
+    if (d < dist) { dist = d; melhor = n; }
   }
   return melhor;
 }
@@ -310,21 +323,21 @@ async function demo() {
     [300, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-101', job: 'karate-api-tests' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 1, ativo: 'Hermes', story: 'PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '1/5 Lendo a story PROJ-101' }],
-    [900, { agente: 'Hermes', tipo: 'log', msg: 'Story PROJ-101: Login com e-mail e senha' }],
+    [900, { agente: 'Hermes', subagente: 'Pã', tipo: 'log', msg: 'Story PROJ-101: Login com e-mail e senha' }],
     [0, { agente: 'Hermes', tipo: 'story', titulo: 'Login com e-mail e senha', story: 'PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 2, ativo: 'Atena' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '2/5 Atena avaliando os critérios e gerando cenários' }],
     [900, { agente: 'Atena', tipo: 'avaliacao', pontos: 88, vagos: 0, total: 4 }],
-    [0, { agente: 'Atena', tipo: 'log', msg: 'Critérios: 88/100 · 3 ok · 1 atenção · 0 vago(s)' }],
-    [900, { agente: 'Atena', tipo: 'log', msg: '4 cenário(s) por regras; 0 para revisar' }],
+    [0, { agente: 'Atena', subagente: 'Métis', tipo: 'log', msg: 'Critérios: 88/100 · 3 ok · 1 atenção · 0 vago(s)' }],
+    [900, { agente: 'Atena', subagente: 'Nice', tipo: 'log', msg: '4 cenário(s) escritos por regras' }],
     [0, { agente: 'Atena', tipo: 'cenarios', total: 4, origem: 'regras' }],
     [0, { agente: 'Têmis', tipo: 'revisao', story: 'PROJ-101', aprovado: true, avisos: 0, novos: 4 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '3/5 Hermes criando os casos no Zephyr (4 novo(s), 0 reaproveitado(s))' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T1 criado: Deve acessar a página inicial' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T2 criado: Deve ver a mensagem "E-mail ou senha inválidos"' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T3 criado: A conta deve ficar bloqueada por 15 minutos' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T4 criado: O botão Entrar fica desabilitado' }],
+    [300, { agente: 'Hermes', subagente: 'Autólico', tipo: 'log', msg: 'Caso PROJ-T1 criado: Deve acessar a página inicial' }],
+    [300, { agente: 'Hermes', subagente: 'Autólico', tipo: 'log', msg: 'Caso PROJ-T2 criado: Deve ver a mensagem "E-mail ou senha inválidos"' }],
+    [300, { agente: 'Hermes', subagente: 'Autólico', tipo: 'log', msg: 'Caso PROJ-T3 criado: A conta deve ficar bloqueada por 15 minutos' }],
+    [300, { agente: 'Hermes', subagente: 'Autólico', tipo: 'log', msg: 'Caso PROJ-T4 criado: O botão Entrar fica desabilitado' }],
     [0, { agente: 'Hermes', tipo: 'casos', novos: 4, reaproveitados: 0 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '4/5 Hefesto executando karate-api-tests' }],
@@ -336,10 +349,10 @@ async function demo() {
     [600, { agente: 'Talos', tipo: 'comparacao', story: 'PROJ-101', job: 'karate-api-tests', de: '#11', para: '#12', veredito: 'regressao', totais: { base: 4, atual: 4, regressoes: 1, pulados: 0, sumiram: 0, corrigidos: 0, novos: 0, maisLentos: 1 }, regressoes: ['PROJ-T3 A conta deve ficar bloqueada'], msg: '✗ #11 → #12: 1 regressão(ões) · 1 mais lento(s) (4 → 4 testes)' }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
     [0, { agente: 'Zeus', tipo: 'log', msg: '5/5 Hermes gravando os resultados no ciclo' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T1 → Pass no ciclo PROJ-C1' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T2 → Pass no ciclo PROJ-C1' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T3 → Fail no ciclo PROJ-C1' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T4 → Pass no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', subagente: 'Eudoro', tipo: 'log', msg: 'PROJ-T1 → Pass no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', subagente: 'Eudoro', tipo: 'log', msg: 'PROJ-T2 → Pass no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', subagente: 'Eudoro', tipo: 'log', msg: 'PROJ-T3 → Fail no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', subagente: 'Eudoro', tipo: 'log', msg: 'PROJ-T4 → Pass no ciclo PROJ-C1' }],
     [0, { agente: 'Mnemósine', tipo: 'triagem', story: 'PROJ-101', contagem: { nova: 1, recorrente: 0, conhecida: 0, instavel: 0, voltou: 0 }, itens: [{ chave: 'PROJ-T3', nome: 'Conta bloqueada após 3 tentativas', tipo: 'nova', motivo: 'passava na execução anterior', bug: null, provavel: 'PROJ-88', jaVisto: 2 }] }],
     [0, { agente: 'Zeus', tipo: 'log', msg: 'Pronto: 3 ok, 1 falha (1 nova), 0 sem resultado → saida/PROJ-101' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-101', titulo: 'Login com e-mail e senha', totais: { pass: 3, fail: 1, skip: 0 }, triagem: { nova: 1, recorrente: 0, conhecida: 0, instavel: 0, voltou: 0 }, pontos: 88, build: 'karate-api-tests #12' }],
@@ -358,8 +371,8 @@ async function demo() {
     [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
     [0, { agente: 'Têmis', tipo: 'revisao', story: 'PROJ-102', aprovado: true, avisos: 1, novos: 2 }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T5 criado: Deve receber o e-mail de recuperação' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T6 criado: O link expira em 30 minutos' }],
+    [300, { agente: 'Hermes', subagente: 'Autólico', tipo: 'log', msg: 'Caso PROJ-T5 criado: Deve receber o e-mail de recuperação' }],
+    [300, { agente: 'Hermes', subagente: 'Autólico', tipo: 'log', msg: 'Caso PROJ-T6 criado: O link expira em 30 minutos' }],
     [0, { agente: 'Hermes', tipo: 'casos', novos: 2, reaproveitados: 1 }],
     [0, { agente: 'Íris', tipo: 'plano', story: 'PROJ-102', origem: 'sinais', escolhidas: [{ nome: 'api', motivo: 'label api' }, { nome: 'web', motivo: 'componente Portal Web' }, { nome: 'app', motivo: 'tag @app' }], puladas: [] }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: 'Hefesto' }],
@@ -368,7 +381,7 @@ async function demo() {
     [0, { agente: 'Hefesto', tipo: 'build', camada: 'app', job: 'appium · android', numero: null, resultado: 'SUCCESS', pass: 2, fail: 0 }],
     [0, { agente: 'Íris', tipo: 'cobertura', story: 'PROJ-102', cobertos: 3, total: 3, faltando: 1, camadas: [{ nome: 'api', pass: 3, fail: 0, semCenario: 0 }, { nome: 'web', pass: 3, fail: 0, semCenario: 0 }, { nome: 'app', pass: 2, fail: 0, semCenario: 1 }] }],
     [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
-    [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T5 → Pass no ciclo PROJ-C1' }],
+    [300, { agente: 'Hermes', subagente: 'Eudoro', tipo: 'log', msg: 'PROJ-T5 → Pass no ciclo PROJ-C1' }],
     [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-102', titulo: 'Recuperar senha', totais: { pass: 3, fail: 0, skip: 0 }, pontos: 95, build: 'karate-api-tests #13' }],
     [300, { agente: 'Héstia', tipo: 'pedido', story: 'PROJ-102', pedido: 2, estado: 'feito', tarefas: ['gravar'], resumo: '✓ PROJ-102: 3 ok · 0 falha' }],
     [5000, { agente: 'Zeus', tipo: 'fluxo_inicio', story: 'PROJ-105', job: 'karate-api-tests' }],
@@ -420,12 +433,12 @@ async function demo() {
       [600, { agente: 'Atena', tipo: 'avaliacao', pontos: 82, vagos: 0, total: 3 }],
       [600, { agente: 'Atena', tipo: 'cenarios', total: 3, origem: 'regras' }],
       [0, { agente: 'Zeus', tipo: 'etapa', etapa: 3, ativo: 'Hermes' }],
-      [300, { agente: 'Hermes', tipo: 'log', msg: 'Caso PROJ-T7 criado: Deve somar os itens do carrinho' }],
+      [300, { agente: 'Hermes', subagente: 'Autólico', tipo: 'log', msg: 'Caso PROJ-T7 criado: Deve somar os itens do carrinho' }],
       [0, { agente: 'Hermes', tipo: 'casos', novos: 3, reaproveitados: 0 }],
       [0, { agente: 'Zeus', tipo: 'etapa', etapa: 4, ativo: B }],
       [3500, { agente: B, tipo: 'build', job: 'karate-api-tests', numero: 14, resultado: 'SUCCESS', pass: 3, fail: 0 }],
       [0, { agente: 'Zeus', tipo: 'etapa', etapa: 5, ativo: 'Hermes' }],
-      [300, { agente: 'Hermes', tipo: 'log', msg: 'PROJ-T7 → Pass no ciclo PROJ-C1' }],
+      [300, { agente: 'Hermes', subagente: 'Eudoro', tipo: 'log', msg: 'PROJ-T7 → Pass no ciclo PROJ-C1' }],
       [0, { agente: 'Zeus', tipo: 'fluxo_fim', story: 'PROJ-201', titulo: 'Carrinho de compras', totais: { pass: 3, fail: 0, skip: 0 }, pontos: 82, build: 'karate-api-tests #14' }],
     );
   }

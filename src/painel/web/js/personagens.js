@@ -56,7 +56,7 @@ function paletaDe(nome, camisa) {
   const chave = `${nome}|${camisa}`;
   let p = PALETAS.get(chave);
   if (p) return p;
-  const d = AGENTES[nome], pele = d.pele || '#E8B98F', cabelo = d.cabelo || '#2A2433', calca = d.calca || '#3A3F55';
+  const d = perfil(nome), pele = d.pele || '#E8B98F', cabelo = d.cabelo || '#2A2433', calca = d.calca || '#3A3F55';
   p = {
     o: CONTORNO, s: pele, S: tom(pele, -0.18), r: misturar(pele, '#FF7A7A', 0.38), m: tom(pele, -0.45), M: '#7A2E35',
     h: cabelo, H: tom(cabelo, -0.28), L: tom(cabelo, 0.32), t: camisa, T: tom(camisa, -0.25), U: tom(camisa, 0.25),
@@ -68,7 +68,7 @@ function paletaDe(nome, camisa) {
 }
 // o: { pose, quadro, costas, espelho, sentado, piscando, humor (-1 preocupado, 0, 1 contente), olhar, carga }
 function bonecoPx(nome, ox, oy, o) {
-  const d = AGENTES[nome], estilo = d.extra || 'padrao';
+  const d = perfil(nome), estilo = d.extra || 'padrao';
   const C = paletaDe(nome, o.camisa || d.cor);
   const p = (x, y, k) => px(ox + (o.espelho ? 15 - x : x), oy + y, C[k] || k);
   const faixa = (x0, x1, y0, y1, k) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) p(x, y, k); };
@@ -357,4 +357,22 @@ function icone(a, t) {
   if (a.pose !== 'sentado') return;
   if (s.situacao === 'ok') { circ(x, y, 7, '#2F9E6B'); g.strokeStyle = '#FFFFFF'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x - 1, y + 2.5); g.lineTo(x + 3.5, y - 2.5); g.stroke(); }
   else if (s.situacao === 'erro') { circ(x, y, 7, '#E5484D'); escrever('!', x, y + 0.5, '#FFFFFF', 10, 800); }
+}
+
+// ================================================================== subagentes (ADR 0039): sentados na mesa menor, sem andar pela planta
+function desenharSubagente(nome, t) {
+  const m = SUB_MESAS[nome], s = estado[nome];
+  const trabalhando = s.situacao === 'trabalhando';
+  const pose = trabalhando ? 'digitando' : 'sentado';
+  const [ax, ay] = pa(m.cx, m.sy, 0);
+  const oy = ay - 24;
+  marcandoBoneco = true;
+  bonecoPx(nome, ax - 8, oy, {
+    pose, quadro: quadroDaPose(pose, { nome }, t), sentado: true,
+    camisa: s.situacao === 'erro' && Math.floor(t / 300) % 2 ? '#E5484D' : null,
+    piscando: piscando(nome, t), humor: s.situacao === 'erro' ? -1 : s.situacao === 'ok' ? 1 : 0, olhar: 0,
+  });
+  marcandoBoneco = false;
+  const [xl, topo] = logico([ax, oy]);
+  m.xTela = xl; m.topoTela = topo + 2; m.centroTela = logico([ax, oy + 11])[1];
 }

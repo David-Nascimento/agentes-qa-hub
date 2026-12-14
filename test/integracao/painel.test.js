@@ -54,6 +54,11 @@ test('Zeus emite a sequência de eventos que o painel usa', async () => {
   const fim = eventos.find(e => e.tipo === 'fluxo_fim');
   assert.deepEqual([fim.totais.pass, fim.totais.fail], [3, 1]);
   assert.ok(eventos.some(e => e.tipo === 'log' && e.agente === 'Hermes' && /Caso PROJ-T1 criado/.test(e.msg)));
+  // subagentes (ADR 0039): a linha continua do titular e diz quem fez a parte
+  const quem = (sub, re) => eventos.some(e => e.tipo === 'log' && e.subagente === sub && re.test(e.msg));
+  assert.ok(quem('Pã', /^Story PROJ-101/) && quem('Métis', /^Critérios: \d+\/100/) && quem('Nice', /cenário\(s\) escritos por/));
+  assert.ok(quem('Autólico', /Caso PROJ-T1 criado/) && quem('Eudoro', /→ Pass no ciclo/));
+  assert.ok(eventos.filter(e => e.subagente).every(e => ({ 'Pã': 'Hermes', 'Autólico': 'Hermes', Eudoro: 'Hermes', 'Métis': 'Atena', Nice: 'Atena' })[e.subagente] === e.agente));
   assert.ok(!JSON.stringify(eventos).includes('t-123456'));
 });
 
@@ -157,7 +162,8 @@ function carregarPixel(arquivos, extra = '') {
   const doc = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }) };
   const ctx = vm.createContext({ document: doc, performance: { now: () => 1234 }, Path2D: class {}, Math, Date, JSON, Map, Set, Uint8Array, Uint32Array, Uint8ClampedArray, Float32Array });
   const conhecidos = arquivos['js/estado.js'].slice(arquivos['js/estado.js'].indexOf('const CONHECIDOS'), arquivos['js/estado.js'].indexOf('};', arquivos['js/estado.js'].indexOf('const CONHECIDOS')) + 2);
-  vm.runInContext(`${arquivos['js/base.js']}\n${conhecidos}\nconst AGENTES = { ...CONHECIDOS, Extra: { cor: 'hsl(210 52% 40%)', cabelo: 'hsl(30 30% 22%)', pele: '#C98F63', calca: '#33415C', extra: null } };\n${arquivos['js/pixel.js']}\n${extra}`, ctx);
+  const e = arquivos['js/estado.js'], subs = e.slice(e.indexOf('const SUBAGENTES'), e.indexOf('};', e.indexOf('const SUBAGENTES')) + 2);
+  vm.runInContext(`${arquivos['js/base.js']}\n${conhecidos}\n${subs}\nconst AGENTES = { ...CONHECIDOS, Extra: { cor: 'hsl(210 52% 40%)', cabelo: 'hsl(30 30% 22%)', pele: '#C98F63', calca: '#33415C', extra: null } };\nconst perfil = n => AGENTES[n] || SUBAGENTES[n];\n${arquivos['js/pixel.js']}\n${extra}`, ctx);
   return ctx;
 }
 
@@ -191,7 +197,7 @@ test('pixel art (ADR 0035): cores, formas, letras e luz da noite', async () => {
 test('personagens em pixel art (ADR 0035): cada pose cabe no boneco de 16 x 24 e, sentado, as pernas ficam atrás da mesa', async () => {
   const { arquivos } = await lerPainel();
   const ctx = carregarPixel(arquivos, `${arquivos['js/personagens.js']}\nthis.R = { bonecoPx, set px(f) { px = f; } };`);
-  const nomes = ['Zeus', 'Atena', 'Hermes', 'Hefesto', 'Argos', 'Têmis', 'Íris', 'Mnemósine', 'Héstia', 'Jano', 'Cairós', 'Eco', 'Talos', 'Extra'];
+  const nomes = ['Zeus', 'Atena', 'Hermes', 'Hefesto', 'Argos', 'Têmis', 'Íris', 'Mnemósine', 'Héstia', 'Jano', 'Cairós', 'Eco', 'Talos', 'Extra', 'Métis', 'Nice', 'Pã', 'Autólico', 'Eudoro'];
   const poses = ['digitando', 'sentado', 'dormindo', 'cafezinho', 'celular', 'alongando', 'comemorando', 'pedindo', 'andando', 'em_pe'];
   for (const nome of nomes) for (const pose of poses) for (const costas of [false, true]) for (const quadro of [0, 1, 2, 3]) {
     const sentado = !['andando', 'em_pe'].includes(pose);
@@ -272,11 +278,16 @@ test('caminhos: nenhuma rota atravessa mesa, divisória, móvel ou o vidro, com 
   const conhecidos = est.slice(est.indexOf('const CONHECIDOS'), est.indexOf('};', est.indexOf('const CONHECIDOS')) + 2);
   const sala = arquivos['js/desenho.js'].match(/const SALA = [^;]+;/)[0];
   const suavizar = cen.slice(cen.indexOf('function suavizar'), cen.indexOf('// no meio de um trajeto'));
+  const subs = est.slice(est.indexOf('const SUBAGENTES'), est.indexOf('const POR_ANDAR')); // equipes (ADR 0039)
   for (const total of [4, 9, 10, 12, 24]) {
     const ctx = vm.createContext({});
-    vm.runInContext(`${conhecidos}\nconst POR_ANDAR = 10; const ORDEM = [...Object.keys(CONHECIDOS), ...Array.from({ length: 30 }, (_, i) => 'Extra' + i)].slice(0, ${total}); const MESAS = {};\n${sala}\n${arquivos['js/planta.js']}\n${suavizar}\ndistribuirMesas();\nthis.R = { rota, obstaculos, suavizar, ORDEM, MESAS, ESTACOES, pisoDe, pontos };`, ctx);
-    const { rota, obstaculos, suavizar: suave, ORDEM, MESAS, ESTACOES, pisoDe, pontos } = ctx.R;
-    for (let piso = 0; piso * 10 < total; piso++) {
+    vm.runInContext(`${conhecidos}\n${subs}\nconst POR_ANDAR = 10; const ORDEM = [...Object.keys(CONHECIDOS), ...Array.from({ length: 30 }, (_, i) => 'Extra' + i)].slice(0, ${total}); const MESAS = {}, SUB_MESAS = {};\n${sala}\n${arquivos['js/planta.js']}\n${suavizar}\ndistribuirMesas();\nthis.R = { rota, obstaculos, suavizar, ORDEM, MESAS, ESTACOES, pisoDe, pontos, totalAndares, SUB_MESAS };`, ctx);
+    const { rota, obstaculos, suavizar: suave, ORDEM, MESAS, ESTACOES, pisoDe, pontos, totalAndares, SUB_MESAS } = ctx.R;
+    // Atena e Hermes têm subagentes: sobem para o andar das equipes, o último, com as mesas menores deles
+    assert.equal(MESAS.Atena.piso, totalAndares() - 1, `${total} agentes: Atena no andar das equipes`);
+    assert.ok(Object.values(SUB_MESAS).every(m => m.piso === totalAndares() - 1));
+    assert.equal(Object.keys(SUB_MESAS).length, 5);
+    for (let piso = 0; piso < totalAndares(); piso++) {
       const lugares = [...ORDEM.filter(n => MESAS[n].piso === piso).flatMap(n => [`mesa:${n}`, `visita:${n}`]), ...(piso === 0 ? Object.keys(ESTACOES) : [])];
       const obs = obstaculos(piso);
       // um terço dos pares (todos os lugares aparecem como origem e destino): o teste fica rápido

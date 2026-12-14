@@ -42,3 +42,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0036](0036-ambiente-minimo-e-tetos.md) | Ambiente mínimo para processos filhos (tokens nunca descem), chave de story validada, tetos de ZIP e JUnit, CI endurecido | Aceito |
 | [0037](0037-talos-regressoes.md) | Talos: o que mudou entre duas execuções (regressões, pulados, sumidos, corrigidos, novos, lentos) e linha de base | Aceito |
 | [0038](0038-pasta-infra.md) | Pasta `infra/` para ambiente e infraestrutura (env, Docker, Jenkins) e `.env` enxuto com o completo por agente | Aceito |
+| [0039](0039-subagentes.md) | Subagentes: peças leves dentro de um titular (Métis e Nice na Atena; Pã, Autólico e Eudoro no Hermes), lista à direita e andar das equipes no painel | Aceito |

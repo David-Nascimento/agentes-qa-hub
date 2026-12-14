@@ -20,9 +20,28 @@ const CONHECIDOS = {
   Eco:       { cor: '#3E8E7E', papel: 'avisos (Teams, e-mail)', cabelo: '#6B4A2E', pele: '#EBC39C', calca: '#2B3A55', extra: 'eco' },
   Talos:     { cor: '#A8692F', papel: 'regressões', cabelo: '#7A4A1E', pele: '#C98A4B', calca: '#4A3A2E', extra: 'talos' },
 };
+// Subagentes (ADR 0039): peças leves dentro de um titular. Não entram em ORDEM nem ganham sala:
+// sentam em mesas menores, junto do titular, no andar das equipes, e têm a lista própria à direita.
+// Os eventos chegam com o titular em `agente` e o subagente em `subagente`.
+const SUBAGENTES = {
+  'Métis':    { titular: 'Atena',  papel: 'avalia os critérios', cor: '#4E9A6B', cabelo: '#2E2A26', pele: '#E6B08A', calca: '#33415C', extra: null },
+  Nice:       { titular: 'Atena',  papel: 'escreve os cenários', cor: '#7AAF4E', cabelo: '#C9A24A', pele: '#F2C9A0', calca: '#3A2E4A', extra: null },
+  'Pã':       { titular: 'Hermes', papel: 'lê a story no Jira', cor: '#3D7FC4', cabelo: '#6B4A2E', pele: '#C98F63', calca: '#33415C', extra: null },
+  'Autólico': { titular: 'Hermes', papel: 'cria os casos no Zephyr', cor: '#5A6FC0', cabelo: '#1F1F2E', pele: '#E0AC7E', calca: '#2B3A55', extra: null },
+  Eudoro:     { titular: 'Hermes', papel: 'grava os resultados no ciclo', cor: '#2E8FB0', cabelo: '#7A4A1E', pele: '#D9A77E', calca: '#3B3B3B', extra: null },
+};
+const EQUIPES = {}; // titular → subagentes, na ordem acima
+for (const [n, s] of Object.entries(SUBAGENTES)) (EQUIPES[s.titular] ||= []).push(n);
+const temEquipe = nome => !!EQUIPES[nome];
+const perfil = nome => AGENTES[nome] || SUBAGENTES[nome];
+const FEMININOS = new Set(['Atena', 'Têmis', 'Íris', 'Mnemósine', 'Héstia']);
+const daDo = nome => (FEMININOS.has(nome) ? 'da' : 'do');
 const POR_ANDAR = 10;   // cada sala comporta 10 agentes; o 11º sobe para o próximo andar
 const MAX_AGENTES = 30;
 const AGENTES = {}, ORDEM = [], estado = {}, atores = {}, MESAS = {};
+const SUB_MESAS = {}; // subagente → mesa menor { cx, sy, piso, larg }
+const ultimoDaEquipe = {}; // titular → o subagente que falou por último (fica trabalhando enquanto a etapa do titular durar)
+for (const n of Object.keys(SUBAGENTES)) estado[n] = { situacao: 'ocioso', ultimo: 0, badgeAte: 0 };
 let fluxo = null;
 let monitor = null; // último resumo do Argos
 let incidente = null; // incidente aberto mais recente (a sala fica em uso enquanto houver algum)
@@ -232,6 +251,7 @@ function aplicar(e, recente) {
       marcar('Argos', e.nivel === 'erro' ? 'erro' : 'trabalhando', t, e.nivel === 'erro' ? 6000 : 0);
       break;
     case 'log':
+      if (e.subagente && SUBAGENTES[e.subagente]?.titular === e.agente) { marcar(e.subagente, 'trabalhando', t); ultimoDaEquipe[e.agente] = e.subagente; }
       if (estado[e.agente] && estado[e.agente].situacao !== 'erro' && (!f || f.fim || e.agente === f.ativo || e.agente === 'Zeus')) marcar(e.agente, 'trabalhando', t);
       break;
     case 'quadro':
@@ -309,7 +329,8 @@ function aplicar(e, recente) {
     feed.splice(80);
   }
   if (e.tipo === 'log' || e.tipo === 'erro' || e.tipo === 'alerta') {
-    feed.unshift({ ts, agente: e.agente, msg: e.msg, erro: e.tipo === 'erro' || e.nivel === 'erro' || (e.tipo !== 'alerta' && /falh|erro|FAILURE/i.test(e.msg || '')) });
+    const sub = SUBAGENTES[e.subagente]?.titular === e.agente ? e.subagente : undefined;
+    feed.unshift({ ts, agente: e.agente, ...(sub ? { sub } : {}), msg: e.msg, erro: e.tipo === 'erro' || e.nivel === 'erro' || (e.tipo !== 'alerta' && /falh|erro|FAILURE/i.test(e.msg || '')) });
     feed.splice(80);
   }
   // cada linha nova do feed ganha a story do evento e vai para o caderno do agente
@@ -321,8 +342,10 @@ function aplicar(e, recente) {
 const cadernos = {};   // nome → últimas 40 linhas { ts, msg, erro, story }
 function anotarNoCaderno(i) {
   if (!i.agente) return;
-  const c = (cadernos[i.agente] ||= []);
-  c.unshift(i); c.splice(40);
+  for (const n of i.sub ? [i.agente, i.sub] : [i.agente]) { // a linha do subagente vale para ele e para o titular
+    const c = (cadernos[n] ||= []);
+    c.unshift(i); c.splice(40);
+  }
 }
 // o comando útil de cada agente: só texto para copiar, o painel não roda nada
 const COMANDOS = {
@@ -346,17 +369,24 @@ const DESCRICOES = {
   'Cairós': 'Olha o quadro do Jira e, quando uma story cai em "Pronto para teste" ou "Em teste", põe na fila do escritório.',
   Talos: 'Compara a execução com a linha de base, caso a caso: o que passava e agora falha, o que sumiu, o que voltou a passar e o que ficou mais lento.',
   Eco: 'Repete no Teams, num webhook ou por e-mail o que precisa de você: escalada, aprovação, bug aberto, incidente resolvido.',
+  'Métis': 'Subagente da Atena: dá a nota dos critérios de aceite e aponta os vagos. A Atena confere e responde pelo resultado.',
+  Nice: 'Subagente da Atena: escreve os cenários em Gherkin, por regras ou com IA. A Atena decide quando gerar e entrega ao fluxo.',
+  'Pã': 'Subagente do Hermes: lê a story no Jira, com os critérios e os sinais de camada. Só leitura.',
+  'Autólico': 'Subagente do Hermes: cria os casos no Zephyr e, antes, procura um igual para não duplicar.',
+  Eudoro: 'Subagente do Hermes: grava o resultado de cada caso no ciclo do Zephyr.',
 };
 function resumoDoAgente(nome, agoraMs = agora(), horas = 4) {
   const linhas = cadernos[nome] || [];
   const recentes = linhas.filter(i => agoraMs - i.ts <= horas * 3600000);
   const ultimaFalha = linhas.find(i => i.erro) || null;
   const story = recentes.find(i => i.story)?.story || fluxo?.story || 'PROJ-101';
-  const comando = (COMANDOS[nome] || 'npm run jano').replace('{story}', story);
+  const sub = SUBAGENTES[nome];
+  const comando = (COMANDOS[nome] || (sub && COMANDOS[sub.titular]) || 'npm run jano').replace('{story}', story);
   const aberto = incidentes.find(i => i.agente === nome) || null;
   const s = estado[nome] || {};
   return {
-    nome, papel: AGENTES[nome]?.papel || 'agente', descricao: DESCRICOES[nome] || 'Agente registrado no Jano: entra no fluxo das stories que combinam com o registro dele.', cor: AGENTES[nome]?.cor || '#888',
+    nome, papel: sub ? `subagente ${daDo(sub.titular)} ${sub.titular} · ${sub.papel}` : AGENTES[nome]?.papel || 'agente',
+    descricao: DESCRICOES[nome] || 'Agente registrado no Jano: entra no fluxo das stories que combinam com o registro dele.', cor: perfil(nome)?.cor || '#888',
     situacao: atores[nome] && dormindo(nome) ? 'dormindo' : s.situacao || 'ocioso',
     horas, total: recentes.length, feitos: recentes.slice(0, 6),
     stories: [...new Set(recentes.map(i => i.story).filter(Boolean))],
@@ -381,7 +411,8 @@ function fluxoVisivel() {
 function envelhecer() {
   const t = agora();
   for (const [n, s] of Object.entries(estado)) {
-    const emEtapa = rodando().some(o => o.ativo === n || n === 'Zeus');
+    const tit = SUBAGENTES[n]?.titular;
+    const emEtapa = tit ? ultimoDaEquipe[tit] === n && rodando().some(o => o.ativo === tit) : rodando().some(o => o.ativo === n || n === 'Zeus');
     if (s.situacao === 'trabalhando' && !emEtapa && t - s.ultimo > 8000) s.situacao = 'ocioso';
     if ((s.situacao === 'ok' || s.situacao === 'erro') && s.badgeAte && t > s.badgeAte) { s.situacao = 'ocioso'; s.badgeAte = 0; }
   }

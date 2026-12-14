@@ -10,6 +10,7 @@ function atualizarPainel() {
   atualizarFiltro();
   atualizarCartao();
   atualizarListaAgentes();
+  atualizarListaSubagentes();
   texto($('p-story'), f.story || '—');
   texto($('p-etapa'), f.etapa ? `${f.etapa}/5` : '—');
   texto($('p-criterios'), f.pontos != null ? `${f.pontos}/100` : '—');
@@ -37,7 +38,7 @@ function atualizarPainel() {
     const li = document.createElement('li');
     if (i.erro) li.className = 'erro';
     const tm = document.createElement('time'); tm.textContent = hora(i.ts);
-    const ag = document.createElement('span'); ag.className = 'ag'; ag.textContent = i.agente; ag.style.color = AGENTES[i.agente]?.cor || '#333';
+    const ag = document.createElement('span'); ag.className = 'ag'; ag.textContent = i.sub ? `${i.agente} › ${i.sub}` : i.agente; ag.style.color = AGENTES[i.agente]?.cor || '#333';
     const msg = document.createElement('span'); msg.textContent = i.msg;
     li.append(tm, ag, msg); ulFeed.append(li);
   }
@@ -258,7 +259,7 @@ function abrirCartao(nome) { agenteAberto = nome; assinaturaCartao = ''; atualiz
 function fecharCartao() { agenteAberto = null; $('cartao-agente').hidden = true; }
 function atualizarCartao() {
   const card = $('cartao-agente');
-  if (!agenteAberto || !AGENTES[agenteAberto]) { card.hidden = true; return; }
+  if (!agenteAberto || !perfil(agenteAberto)) { card.hidden = true; return; }
   const r = resumoDoAgente(agenteAberto);
   const assinatura = JSON.stringify([r.situacao, r.total, r.feitos[0]?.ts, r.ultimaFalha?.ts, r.comando, Math.floor(agora() / 30000)]);
   card.hidden = false;
@@ -320,5 +321,40 @@ function atualizarListaAgentes() {
       seguir = false; pisoVisivel = l.piso; abrirCartao(l.nome); assinaturaLista = '';
     });
     li.append(b); ul.append(li);
+  }
+}
+
+// lista da direita (ADR 0039): os subagentes, separados dos agentes e agrupados pelo titular
+let assinaturaSubs = '';
+function atualizarListaSubagentes() {
+  const grupos = Object.entries(EQUIPES).map(([tit, subs]) => ({ tit, cor: AGENTES[tit]?.cor || '#888',
+    subs: subs.map(n => ({ nome: n, papel: SUBAGENTES[n].papel, cor: SUBAGENTES[n].cor, situacao: estado[n]?.situacao || 'ocioso' })) }));
+  const assinatura = JSON.stringify([grupos, agenteAberto]);
+  if (assinatura === assinaturaSubs) return;
+  assinaturaSubs = assinatura;
+  texto($('ls-total'), `${Object.keys(SUBAGENTES).length}`);
+  const ul = $('ls-lista'); ul.replaceChildren();
+  for (const gr of grupos) {
+    const cab = document.createElement('li'); cab.className = 'ls-titular'; cab.style.setProperty('--cor', gr.cor);
+    const nome = document.createElement('b'); nome.textContent = gr.tit;
+    const qt = document.createElement('small'); qt.textContent = `${gr.subs.length} subagente${gr.subs.length === 1 ? '' : 's'}`;
+    cab.append(nome, qt); ul.append(cab);
+    for (const l of gr.subs) {
+      const li = document.createElement('li');
+      const b = document.createElement('button'); b.type = 'button';
+      b.style.setProperty('--cor', l.cor);
+      if (l.nome === agenteAberto) b.className = 'aberto';
+      const cor = document.createElement('span'); cor.className = 'la-cor';
+      const n = document.createElement('span'); n.className = 'la-nome'; n.textContent = l.nome;
+      const sit = document.createElement('span'); sit.className = `la-sit ${l.situacao}`; sit.textContent = NOME_SITUACAO[l.situacao] || l.situacao;
+      const papel = document.createElement('span'); papel.className = 'la-papel'; papel.textContent = l.papel;
+      b.title = `${l.nome}, subagente ${daDo(gr.tit)} ${gr.tit}: ${l.papel}`;
+      b.append(cor, n, sit, papel);
+      b.addEventListener('click', () => {
+        if (agenteAberto === l.nome) { fecharCartao(); assinaturaSubs = ''; return; }
+        seguir = false; pisoVisivel = SUB_MESAS[l.nome]?.piso ?? pisoVisivel; abrirCartao(l.nome); assinaturaSubs = '';
+      });
+      li.append(b); ul.append(li);
+    }
   }
 }

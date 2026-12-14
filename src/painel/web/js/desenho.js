@@ -56,7 +56,9 @@ const TEMAS = [
   { nome: 'Laboratório', fundo: '#07090D', chao: 'placas', piso: '#454C56', tabua: '#30363E', parede: '#232A33', paredeEsq: '#1E242C', listra: '#2A323C', rodape: '#2DD4BF', tapete: '#1C3B3A', mesa: '#6A7686', cadeira: '#0F766E', divisoria: '#323A46', vidro: '#A8ECFF', lounge: '#1C3B3A', luz: '120,220,255', noite: [0.46, 0.52, 0.66], quente: [0.92, 1.03, 1.08], placaFundo: '#0F172A', placaTexto: '#5EEAD4' },
   { nome: 'Terraço', fundo: '#070B14', chao: 'deck', piso: '#82623F', tabua: '#5A4330', parede: '#212A3C', paredeEsq: '#1C2435', listra: '#283249', rodape: '#5A4834', tapete: '#2F4A35', mesa: '#9A7A58', cadeira: '#7A2E1A', divisoria: '#4E4236', vidro: '#BCD8F2', lounge: '#2F4A35', luz: '255,200,140', noite: [0.52, 0.53, 0.72], quente: [1.08, 0.99, 0.86], placaFundo: '#3A2A1A', placaTexto: '#FFD58A' },
 ];
-const tema = piso => TEMAS[piso % TEMAS.length];
+// o andar das equipes (titulares com subagentes, ADR 0039) tem ambiente próprio: ateliê, em tons de violeta
+const TEMA_EQUIPES = { nome: 'Equipes', fundo: '#0A0910', chao: 'tabuas', piso: '#76583C', tabua: '#523A26', parede: '#33263F', paredeEsq: '#2A1F35', listra: '#3B2D48', rodape: '#C9A24A', tapete: '#3A2C4A', mesa: '#A9825A', cadeira: '#5B3A7A', divisoria: '#45385A', vidro: '#D8C8F2', lounge: '#3A2C4A', luz: '255,196,120', noite: [0.55, 0.52, 0.78], quente: [1.08, 0.98, 0.88], placaFundo: '#2A1F35', placaTexto: '#E9C46A' };
+const tema = piso => (piso === pisoDasEquipes() ? TEMA_EQUIPES : TEMAS[piso % TEMAS.length]);
 const nomeAndar = piso => `${piso === 0 ? 'Térreo' : `${piso}º andar`} · ${tema(piso).nome}`;
 const TINTAS = new Map();
 const tintasDoTema = T => { if (!TINTAS.has(T.nome)) TINTAS.set(T.nome, tintasDaLuz(T.noite, T.quente)); return TINTAS.get(T.nome); };
@@ -579,6 +581,7 @@ function destaque(a, t) {
 function luzesDoQuadro(piso, t, daqui) {
   const l = [];
   for (const n of daqui) if (estado[n].situacao === 'trabalhando' && atores[n].local === `mesa:${n}`) l.push(brilhoDoMonitor(MESAS[n], AGENTES[n].cor));
+  for (const [n, m] of Object.entries(SUB_MESAS)) if (m.piso === piso && estado[n].situacao === 'trabalhando') l.push(brilhoDoMonitor({ cx: m.cx, larg: m.larg, topo: m.sy - 10 }, SUBAGENTES[n].cor));
   if (piso === 0 && jenkinsRodando()) { const [x, y] = pa(592, 210, 8); l.push({ x, y, r: 26, k: 0.6, rgb: [255, 138, 76], forca: 0.55 + 0.1 * Math.sin(t / 90) }); }
   if (piso === 0 && incidente) {
     const ang = t / 260, [bx, by] = pa(SALA.x1, SALA.y0, 62);
@@ -661,4 +664,61 @@ function objetoDaMesa(extra, x, y, t) {
     }
     default: R(-1, -3, 2, 3, '#FFFFFF'); Q(2, -4, '#5FAF6E'); Q(3, -3, '#3F8F4A');
   }
+}
+
+// ================================================================== mesas menores dos subagentes (ADR 0039)
+// a fileira fica na frente da sala do titular, sobre um tapete na cor dele; quem trabalha acende a própria mesa
+function tapeteDaEquipe(titular) {
+  const subs = EQUIPES[titular].map(n => SUB_MESAS[n]).filter(Boolean);
+  if (!subs.length) return;
+  const x0 = Math.min(...subs.map(m => m.cx - m.larg / 2)) - 8, x1 = Math.max(...subs.map(m => m.cx + m.larg / 2)) + 8;
+  const y0 = subs[0].sy - 14, y1 = subs[0].sy + 22;
+  noPiso(x0, y0, x1, y1, misturar(TEMA_EQUIPES.tapete, AGENTES[titular]?.cor || '#888', 0.35));
+  noPiso(x0 + 3, y0 + 3, x1 - 3, y1 - 3, misturar(TEMA_EQUIPES.tapete, AGENTES[titular]?.cor || '#888', 0.5), 0.35);
+}
+function luzDoSubagente(nome, t) {
+  const m = SUB_MESAS[nome], s = estado[nome];
+  if (s.situacao === 'trabalhando') noPiso(m.cx - m.larg / 2 - 2, m.sy - 10, m.cx + m.larg / 2 + 2, m.sy + 18, SUBAGENTES[nome].cor, 0.16 + 0.05 * Math.sin(t / 420));
+}
+function cadeiraSub(nome) {
+  const m = SUB_MESAS[nome], c = TEMA_EQUIPES.cadeira, y = m.sy - 10;
+  caixaPx(m.cx - 5, y + 5, m.cx + 5, y + 12, 1, '#1E1E26');
+  caixaPx(m.cx - 6, y + 4, m.cx + 6, y + 12, 3, c, 8);
+  caixaPx(m.cx - 6, y + 2, m.cx + 6, y + 4, 14, tom(c, 0.08), 9);
+}
+function mesaSub(nome, t) {
+  const m = SUB_MESAS[nome], d = SUBAGENTES[nome], s = estado[nome], T = TEMA_EQUIPES;
+  const x0 = m.cx - m.larg / 2, x1 = m.cx + m.larg / 2, y0 = m.sy + 6, y1 = m.sy + 16;
+  caixaPx(x0 + 1, y0 + 1, x0 + 3, y1 - 1, 11, tom(T.mesa, -0.25));
+  caixaPx(x1 - 3, y0 + 1, x1 - 1, y1 - 1, 11, tom(T.mesa, -0.25));
+  caixaPx(x0 + 2, y1 - 3, x1 - 2, y1 - 1, 10, tom(T.mesa, -0.15), 1);
+  caixaPx(x0, y0, x1, y1, 3, T.mesa, 11);
+  notebook(x0 + 3, y0 + 1, d, s, s.situacao === 'trabalhando', t);
+  caneca(x1 - 6, y0 + 5, d.cor, s.situacao === 'trabalhando', t);
+}
+// plaquinha com o nome, menor que a do titular, e o selo da equipe por cima da fileira
+function plaquinhaSub(nome) {
+  const m = SUB_MESAS[nome], d = SUBAGENTES[nome];
+  const [x, y] = P(m.cx, m.sy + 16, 3);
+  const w = larguraTexto(nome, 6.5, 700) + 10;
+  rr(x - w / 2, y - 5.5, w, 11, 3, 'rgba(17,18,26,.82)');
+  g.fillStyle = d.cor; g.fillRect(x - w / 2, y - 5.5, 2, 11);
+  escrever(nome, x + 1, y + 0.5, '#E8E2D8', 6.5, 700);
+}
+function seloDaEquipe(titular) {
+  const subs = EQUIPES[titular].map(n => SUB_MESAS[n]).filter(Boolean);
+  if (!subs.length) return;
+  const txt = `SUBAGENTES ${daDo(titular).toUpperCase()} ${titular.toUpperCase()}`;
+  const x = Math.min(...subs.map(m => m.cx - m.larg / 2)) - 10;
+  const [sx, sy] = P(x, subs[0].sy + 10, 6); // no começo da fileira, longe da plaquinha do titular
+  const w = larguraTexto(txt, 7, 800) + 18;
+  rr(sx - 2, sy - 8, w, 15, 4, 'rgba(14,14,18,.8)');
+  g.fillStyle = AGENTES[titular]?.cor || '#888'; g.fillRect(sx - 2, sy - 8, 3, 15);
+  escrever(txt, sx + 8, sy, '#E8E2D8', 7, 800, 'left');
+}
+function iconeSub(nome, t) {
+  const m = SUB_MESAS[nome], s = estado[nome];
+  if (m.topoTela == null) return;
+  const x = m.xTela + 10, y = m.topoTela - 3;
+  if (s.situacao === 'trabalhando') { const f = Math.floor(t / 300) % 3; for (let k = 0; k < 3; k++) circ(x - 6 + k * 5, y, 1.6, k === f ? '#F2C45A' : '#6B6670'); }
 }

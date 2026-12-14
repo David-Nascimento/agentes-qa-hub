@@ -112,7 +112,7 @@ function lancar(de, para, item, ms = 700) {
   return new Promise(res => voos.push({ item, story: storyDaCena, piso: de.piso, x0: de.x, y0: de.y, x1: para.x, y1: para.y, t0: performance.now(), dur: ms / vel, fim: res }));
 }
 function falar(nome, frase, tipo = 'fala', ms = 1600) {
-  const a = atores[nome];
+  const a = atores[nome] || SUB_MESAS[nome]; // subagente (ADR 0039) fala da mesa menor dele
   if (!a) return Promise.resolve();
   if (estado[nome]) estado[nome].ultimo = Math.max(estado[nome].ultimo, agora()); // quem fala (ou é chamado) acorda
   focar(a.piso);
@@ -130,7 +130,10 @@ function roteiro() {
     falar: (n, f, tipo, ms) => ok() ? falar(n, f, tipo, ms) : nada,
     esperar: ms => ok() && !pular ? dormir(ms / vel) : nada,
     entregar: (de, para, item, ms) => ok() && atores[de] && atores[para] ? lancar(maos(atores[de]), maos(atores[para]), item, ms) : nada,
-    lancarPara: (de, ponto, item, ms) => ok() && atores[de] ? lancar(maos(atores[de]), ponto, item, ms) : nada,
+    lancarPara: (de, ponto, item, ms) => {
+      const s = SUB_MESAS[de], a = atores[de] || (s && { x: s.cx, y: s.sy, piso: s.piso }); // da mesa do subagente também
+      return ok() && a ? lancar(maos(a), ponto, item, ms) : nada;
+    },
     pegar: (n, item) => { if (ok() && atores[n]) atores[n].carregando = item; },
     emote: (n, tipo, ms) => { if (ok() && atores[n]) atores[n].emote = { tipo, ate: performance.now() + ms / vel }; },
     comemorar: (nomes, ms) => { if (ok()) for (const n of nomes) if (atores[n]) atores[n].pulaAte = performance.now() + ms / vel; },
@@ -436,21 +439,22 @@ async function cena(e, r) {
       const m = e.msg || '';
       if (!tem(e.agente)) break;
       if (quem === 'Zeus' && /^\d\/5 |^Pronto/.test(m)) break;           // a cena da etapa já mostra
-      if (/^Critérios: |cenário\(s\) (por|do arquivo)|^Story [A-Z]/.test(m)) break;
+      if (/^Critérios: |cenário\(s\) (por|do arquivo|escritos por)|^Story [A-Z]/.test(m)) break;
+      const fala = e.subagente && SUB_MESAS[e.subagente] && SUBAGENTES[e.subagente].titular === e.agente ? e.subagente : quem; // quem fez a parte
       const caso = m.match(/^Caso (\S+) criado/);
       if (caso) {
-        r.falar(quem, `${caso[1]} criado`, 'ok', 900);
-        await r.lancarPara(quem, { x: 533, y: 64, piso: 0 }, 'cartao', 600);
+        r.falar(fala, `${caso[1]} criado`, 'ok', 900);
+        await r.lancarPara(fala, { x: 533, y: 64, piso: 0 }, 'cartao', 600);
         zephyrBrilho = performance.now() + 500;
         await r.esperar(250);
         break;
       }
       const resultado = m.match(/^(\S+) → (\w+)/);
       if (resultado) {
-        await r.falar(quem, `${resultado[1]}: ${resultado[2]}`, /fail/i.test(resultado[2]) ? 'erro' : /pass/i.test(resultado[2]) ? 'ok' : 'fala', 900);
+        await r.falar(fala, `${resultado[1]}: ${resultado[2]}`, /fail/i.test(resultado[2]) ? 'erro' : /pass/i.test(resultado[2]) ? 'ok' : 'fala', 900);
         break;
       }
-      await r.falar(quem, m, /falh|erro|FAILURE/i.test(m) ? 'erro' : 'fala', 1100);
+      await r.falar(fala, m, /falh|erro|FAILURE/i.test(m) ? 'erro' : 'fala', 1100);
       break;
     }
   }
