@@ -59,7 +59,10 @@ test('várias stories em paralelo: cada evento e cada log saem com a story certa
   const r = resumoVarias(itens);
   assert.match(r, /Zeus · 3 stories/);
   assert.match(r, /✗ PROJ-999: erro na etapa 1\/5/);
-  assert.match(r, /1 de 3 precisam de atenção|2 de 3 precisam de atenção/);
+  // no mock as duas stories rodam no mesmo job: o build da PROJ-102 também traz o teste reprovado da PROJ-101
+  // e termina UNSTABLE. Build que não termina SUCCESS não é aprovado (execucaoComFalha): as três pedem atenção.
+  assert.match(r, /✗ PROJ-102: 2 ok · 0 falha · build UNSTABLE/);
+  assert.match(r, /3 de 3 precisam de atenção/);
 });
 
 test('Têmis: espera pelo mesmo job de outra story não é atraso', () => {

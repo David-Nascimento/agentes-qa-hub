@@ -304,3 +304,35 @@ test('antes de começar: falta no .env para tudo, sem ler nem criar nada', async
   const depois = mock.estado();
   assert.equal(depois.casos.length + depois.builds.length, antes.casos.length + antes.builds.length);
 });
+
+test('ZEPHYR_CYCLE=auto: grava no ciclo que o job imprimiu e, com tudo SUCCESS, liga o ciclo à story', async () => {
+  const mock = criarMock({ falhar: 'nenhum-cenario-tem-isso' });
+  await new Promise(ok => mock.servidor.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${mock.servidor.address().port}`;
+  const pasta = await mkdtemp(join(tmpdir(), 'agentes-ciclo-auto-'));
+  try {
+    const r = await executarFluxo(carregarConfig({ JIRA_URL: base, JIRA_TOKEN: 't', ZEPHYR_CYCLE: 'auto', JENKINS_URL: base, JENKINS_USER: 'a', JENKINS_TOKEN: 't', JENKINS_JOB: 'parametrizado-karate', POLL_MS: '10' }), 'PROJ-101', { saida: pasta });
+    assert.equal(r.ciclo, 'PROJ-C7');               // lido do "[TEST_CYCLE] [PROJ-C7]" do console
+    assert.equal(r.build.resultado, 'SUCCESS');      // o job com parâmetros rodou pelo buildWithParameters
+    assert.equal(r.cicloVinculado, 'PROJ-C7');
+    assert.ok(r.gravados > 0);
+    const ciclo = await (await fetch(`${base}/rest/atm/1.0/testrun/PROJ-C7`, { headers: { Authorization: 'Bearer t' } })).json();
+    assert.equal(ciclo.issueKey, 'PROJ-101');
+  } finally {
+    mock.servidor.close();
+    await rm(pasta, { recursive: true, force: true });
+  }
+});
+
+test('Hefesto: JENKINS_JOB que é pasta roda o job de dentro (não dispara a pasta)', async () => {
+  const mock = criarMock();
+  await new Promise(ok => mock.servidor.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${mock.servidor.address().port}`;
+  try {
+    const b = await criarHefesto(carregarConfig({ JIRA_URL: base, JENKINS_URL: base, JENKINS_USER: 'a', JENKINS_TOKEN: 't', POLL_MS: '10' })).executar('qa', {});
+    assert.equal(b.job, 'qa/ruby-e2e');
+    assert.ok(b.casos.length >= 0 && b.numero > 0);
+  } finally {
+    mock.servidor.close();
+  }
+});

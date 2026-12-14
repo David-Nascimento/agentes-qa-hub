@@ -43,3 +43,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0037](0037-talos-regressoes.md) | Talos: o que mudou entre duas execuções (regressões, pulados, sumidos, corrigidos, novos, lentos) e linha de base | Aceito |
 | [0038](0038-pasta-infra.md) | Pasta `infra/` para ambiente e infraestrutura (env, Docker, Jenkins) e `.env` enxuto com o completo por agente | Aceito |
 | [0039](0039-subagentes.md) | Subagentes: peças leves dentro de um titular (Métis e Nice na Atena; Pã, Autólico e Eudoro no Hermes), lista à direita e andar das equipes no painel | Aceito |
+| [0040](0040-validacao-na-empresa.md) | Fail-closed na aprovação (UNSTABLE e sem resultado não são "ok"), incidente em build UNSTABLE, ciclo do Zephyr (auto e ligado à story), BDD em inglês, pasta e parâmetros do Jenkins, Node 22.9 | Aceito |

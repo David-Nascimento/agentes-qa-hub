@@ -16,7 +16,8 @@ import {
 import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from './hermes.js';
 import { cfgDaCamada, criarHefesto, descreverExecutor } from './hefesto.js';
-import { coberturaMarkdown, criarIris, jobDinamico, planoMarkdown, resolverJobs, slugDoComponente } from './iris.js';
+import { coberturaMarkdown, criarIris, jobDinamico, jobNaPasta, planoMarkdown, resolverJobs, slugDoComponente } from './iris.js';
+import { ehPastaDoJenkins } from '../integracoes/jenkins.js';
 import { bugsMarkdown, candidatosABug, criarMnemosine, frase, rascunhoDeBug, triagemMarkdown, ROTULO } from './mnemosine.js';
 import { logger } from '../core/log.js';
 import { comStory, emitir, storyAtual } from '../core/eventos.js';
@@ -360,24 +361,35 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   }
   async function expandirPorComponente(lista) {
     const logIris = logger('Íris', cfg);
-    const precisa = lista.filter(c => (c ? c.tipo : cfg.executor?.tipo || 'jenkins') === 'jenkins' && jobDinamico(c ? c.jenkinsJob : cfg.jenkins.job));
+    const ehJenkins = c => (c ? c.tipo : cfg.executor?.tipo || 'jenkins') === 'jenkins';
+    const jobDe = c => (c ? c.jenkinsJob : cfg.jenkins.job);
+    // JENKINS_JOB fixo que é uma pasta do Jenkins: procura o job que roda dentro dela (só leitura)
+    const pastas = new Set();
+    if (!cfg.dryRun) {
+      for (const c of lista.filter(x => ehJenkins(x) && jobDe(x) && !jobDinamico(jobDe(x)))) {
+        try { if (ehPastaDoJenkins(await hefesto.classeDoJob(jobDe(c)))) pastas.add(c); } catch { /* o disparo mostra o erro de verdade */ }
+      }
+    }
+    const precisa = lista.filter(c => ehJenkins(c) && (jobDinamico(jobDe(c)) || pastas.has(c)));
     if (!precisa.length) return lista;
     Object.assign(atual, { n: 4, agente: 'Íris', acao: 'achar o job do Jenkins de cada componente da story' });
     let jobs = null;
     try { jobs = await hefesto.listarJobs(); } catch (e) {
-      if (precisa.some(c => /^auto$/i.test((c ? c.jenkinsJob : cfg.jenkins.job).trim()))) throw e; // auto precisa da lista
+      if (precisa.some(c => pastas.has(c) || /^auto$/i.test(jobDe(c).trim()))) throw e; // auto e pasta precisam da lista
       log(`Sem a lista de jobs do Jenkins (${resumirErro(e)}); uso o modelo sem conferir`);
     }
     const saida = [];
     for (const c of lista) {
       if (!precisa.includes(c)) { saida.push(c); continue; }
       const modelo = c ? c.jenkinsJob : cfg.jenkins.job;
-      const r = resolverJobs(modelo, story, { jobs, mapa: cfg.jenkins.jobsComponentes, branches: cfg.jenkins.branches });
+      const opcoesJobs = { jobs, mapa: cfg.jenkins.jobsComponentes, branches: cfg.jenkins.branches };
+      const r = pastas.has(c) ? jobNaPasta(modelo, story, opcoesJobs) : resolverJobs(modelo, story, opcoesJobs);
       if (r.erro) throw erroCom(r.erro, 'configuracao', r.acao);
       for (const it of r.itens) {
         const base = c || { nome: '', tipo: 'jenkins', github: cfg.executor?.github, local: cfg.executor?.local, junit: cfg.executor?.junit, quando: [] };
-        const nome = !c ? slugDoComponente(it.componente) : r.itens.length > 1 ? `${c.nome}·${slugDoComponente(it.componente)}` : c.nome;
-        logIris(`Componente ${it.componente} → ${it.job} (${it.motivo})`);
+        const slug = it.componente ? slugDoComponente(it.componente) : '';
+        const nome = !c ? slug : r.itens.length > 1 && slug ? `${c.nome}·${slug}` : c.nome;
+        logIris(`${it.componente ? `Componente ${it.componente}` : `Pasta ${modelo}`} → ${it.job} (${it.motivo})`);
         saida.push({ ...base, nome, base: c?.nome || null, componente: it.componente, jenkinsJob: it.job, motivoJob: it.motivo });
       }
     }
@@ -464,7 +476,9 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     execucoes: execucoes.map(x => ({ camada: x.camada || null, job: x.build?.job || null, numero: x.build?.numero ?? null, resultado: x.build?.simulado ? 'SIMULADO' : x.build?.resultado || null, erro: x.erro || null, casos: (x.build?.casos || []).slice(0, 500).map(c => ({ nome: c.nome, status: c.status, erro: c.erro ? String(c.erro).slice(0, 300) : null })) })),
   });
 
-  etapa(5, 'Hermes', 'Hermes gravando os resultados no ciclo', `gravar os resultados no ciclo ${cfg.zephyr.cycle || '(ZEPHYR_CYCLE vazio)'}`);
+  // ZEPHYR_CYCLE=auto: o ciclo que o job criou e imprimiu no console (o Hefesto leu)
+  const ciclo = cfg.zephyr.cicloAuto ? rodaram.map(x => x.build.ciclo).find(Boolean) || null : cfg.zephyr.cycle;
+  etapa(5, 'Hermes', 'Hermes gravando os resultados no ciclo', `gravar os resultados no ciclo ${ciclo || (cfg.zephyr.cicloAuto ? '(ZEPHYR_CYCLE=auto: ciclo não achado no log)' : '(ZEPHYR_CYCLE vazio)')}`);
   // Íris junta as camadas e mede a cobertura; Mnemósine faz a triagem com o histórico e a memória de erros
   const avaliado = multi ? criarIris(cfg).avaliar(gerado.cenarios, chaves, execucoes, storyKey) : null;
   const casados = multi ? avaliado.resultados : casarResultados(gerado.cenarios, chaves, build.casos, rodaram[0].onde);
@@ -508,6 +522,10 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   }
   if (ateN === nivel('executar')) log('Tarefa "executar": resultados no resumo, sem gravar no ciclo do Zephyr');
   const gravados = new Set(ponto.ler('gravados') || []);
+  if (gravar && !ciclo) {
+    throw erroCom(`Zeus: ZEPHYR_CYCLE=auto, mas ${rodaram.map(x => `${x.build.job}${x.build.numero != null ? ` #${x.build.numero}` : ''}`).join(', ')} não imprimiu o ciclo no console`, 'dados',
+      'O job precisa imprimir "[TEST_CYCLE] [CHAVE-DO-CICLO]" no log; ou defina ZEPHYR_CYCLE com a chave do ciclo.');
+  }
   if (gravar) {
     const origemTexto = rodaram.map(x => `${x.camada ? `${x.camada}: ` : ''}${x.build.job}${x.build.numero != null ? ` #${x.build.numero}` : ''}`).join(' · ');
     for (const r of resultados) {
@@ -516,9 +534,20 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
       const ex = r.exemplos ? ` · exemplos: ${r.exemplos.pass} ok, ${r.exemplos.fail} falha de ${Math.max(r.exemplos.esperado || 0, r.exemplos.total)}${r.exemplos.faltam ? ` (${r.exemplos.faltam} sem resultado)` : ''}` : '';
       const comentario = `${origemTexto}${ex}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
       if (gravados.has(r.chave)) continue; // já gravado antes de o pedido cair: não grava duas vezes
-      await hermes.gravarResultado(r.chave, r, { comentario });
+      await hermes.gravarResultado(r.chave, r, { comentario, ciclo });
       gravados.add(r.chave);
       ponto.gravar('gravados', [...gravados]);
+    }
+  }
+
+  // o ciclo vai para a story só quando todos os builds terminam SUCCESS (o Zephyr mostra a execução na story)
+  let cicloVinculado = null;
+  if (gravar && ciclo && cfg.zephyr.vincularCiclo !== false && rodaram.every(x => x.build.resultado === 'SUCCESS')) {
+    try {
+      const v = await hermes.vincularCiclo(story.key, ciclo);
+      if (v.vinculado) cicloVinculado = ciclo;
+    } catch (e) {
+      log(`não liguei o ciclo ${ciclo} à ${story.key}: ${resumirErro(e)} (os resultados já estão gravados)`);
     }
   }
 
@@ -527,7 +556,9 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const relatorio = {
     story: story.key,
     titulo: story.titulo,
-    ciclo: cfg.zephyr.cycle,
+    ciclo,
+    ...(gravar ? { gravados: gravados.size } : {}),
+    ...(cicloVinculado ? { cicloVinculado } : {}),
     cenariosPor: textoRevisado !== null ? `revisado:${feature}` : gerado.origem,
     qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
     ...(naoCasados.length && semResultado ? { testesSemCenario: naoCasados.slice(0, 50) } : {}),
@@ -559,6 +590,10 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     triagem,
     pontos: avaliacao.pontos,
     build: relatorio.build ? `${relatorio.build.job}${relatorio.build.numero != null ? ` #${relatorio.build.numero}` : ''}` : 'simulado',
+    // o painel pinta o build (UNSTABLE amarelo) e deixa cinza a gravação que não aconteceu; a Têmis fecha o incidente de testes no SUCCESS
+    buildResultado: relatorio.build?.resultado || null,
+    gravados: gravar ? gravados.size : 0,
+    ...(cicloVinculado ? { cicloVinculado } : {}),
   });
   return relatorio;
 }
@@ -582,6 +617,18 @@ export async function executarVarias(cfg, stories, opcoes = {}, paralelo = cfg.z
   return saida;
 }
 
+// Puro: a execução não pode ser aprovada? Teste reprovado; build que não terminou SUCCESS (UNSTABLE,
+// FAILURE, ABORTED); ou um build real sem nenhum teste aprovado e com teste pulado ou sem resultado.
+// Na dúvida não aprova: quem aprova é evidência, não ausência de erro.
+export function execucaoComFalha(r) {
+  if (!r) return false;
+  const t = r.totais || {};
+  if ((t.fail || 0) > 0) return true;
+  const res = r.build?.resultado;
+  if (res && res !== 'SUCCESS') return true;
+  return !!r.build && !(t.pass > 0) && (t.skip || 0) + (t.blocked || 0) > 0;
+}
+
 // uma linha por story: como terminou
 export function linhaDoResultado(story, r, erro = null) {
   if (erro) return `✗ ${story}: erro${erro.etapa ? ` na etapa ${erro.etapa}/5` : ''} · ${erro.message}`;
@@ -589,7 +636,9 @@ export function linhaDoResultado(story, r, erro = null) {
   if (r.parcial === 'cenarios') return `✓ ${story}: ${r.cenarios} cenário(s) prontos (tarefa cenarios) · saida/${story}/${story}.feature`;
   if (r.parcial === 'casos') return `✓ ${story}: ${Object.keys(r.casos || {}).length} caso(s) no Zephyr (tarefa casos)`;
   if (r.bloqueado) return `⛔ ${story}: bloqueada${r.revisao && !r.revisao.aprovado ? ' pela Têmis' : ': revisar critérios'}`;
-  return `${r.totais.fail ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha${r.parcial === 'executar' ? ' (sem gravar no ciclo)' : ''}`;
+  const semResultado = (r.totais.skip || 0) + (r.totais.blocked || 0);
+  const build = r.build?.resultado && r.build.resultado !== 'SUCCESS' ? ` · build ${r.build.resultado}` : '';
+  return `${execucaoComFalha(r) ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha${semResultado ? ` · ${semResultado} sem resultado` : ''}${build}${r.parcial === 'executar' ? ' (sem gravar no ciclo)' : ''}`;
 }
 
 // Puro: como a story terminou, numa palavra que uma esteira (Jenkins, GitHub Actions) entende sem ler o log.
@@ -610,12 +659,12 @@ export function situacaoDoFluxo(story, r, erro = null) {
   if (r.aguardandoAprovacao) return { ...base, situacao: 'aguardando_aprovacao', totais };
   if (r.bloqueado) return { ...base, situacao: 'bloqueada', totais };
   if (r.parcial === 'cenarios' || r.parcial === 'casos') return { ...base, situacao: 'parcial', tarefa: r.parcial, totais };
-  return { ...base, situacao: totais.fail > 0 ? 'falhas' : 'ok', totais, ...(r.parcial ? { tarefa: r.parcial } : {}) };
+  return { ...base, situacao: execucaoComFalha(r) ? 'falhas' : 'ok', totais, ...(r.build?.resultado ? { build: r.build.resultado } : {}), ...(r.parcial ? { tarefa: r.parcial } : {}) };
 }
 
 // resumo do lote, uma linha por story
 export function resumoVarias(itens) {
   const linhas = itens.map(({ story, r, erro }) => linhaDoResultado(story, r, erro));
-  const ruins = itens.filter(i => i.erro || i.r.bloqueado || i.r.totais.fail > 0).length;
+  const ruins = itens.filter(i => i.erro || i.r.bloqueado || execucaoComFalha(i.r)).length;
   return [`Zeus · ${itens.length} stories`, ...linhas, ruins ? `${ruins} de ${itens.length} precisam de atenção.` : 'Todas passaram.'].join('\n');
 }

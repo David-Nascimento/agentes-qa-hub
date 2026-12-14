@@ -126,7 +126,7 @@ export function conferirConfiguracao(cfg, { feature = null, existe = () => true,
   } else {
     faltas.push(...faltasDoExecutor(cfg, cfg.executor || { tipo: 'jenkins' }, cfg.jenkins?.job, existe));
   }
-  if (grava && !cfg.dryRun && !cfg.zephyr?.cycle) faltas.push('ZEPHYR_CYCLE vazio (ciclo onde os resultados são gravados)');
+  if (grava && !cfg.dryRun && !cfg.zephyr?.cycle && !cfg.zephyr?.cicloAuto) faltas.push('ZEPHYR_CYCLE vazio (ciclo onde os resultados são gravados, ou auto para ler do log do job)');
   if (!local(cfg.jira?.url)) {
     if (!cfg.jira?.token) faltas.push('JIRA_TOKEN vazio');
     if (cfg.jira?.auth === 'basic' && !cfg.jira?.user) faltas.push('JIRA_USER vazio (JIRA_AUTH=basic)');
@@ -346,8 +346,19 @@ export function passouDaEtapa(e) {
   if (e.tipo === 'etapa' && e.etapa) return { story: e.story, etapa: e.etapa - 1 };
   // terminar só uma parte (--tarefas) conta até a etapa que essa parte cobre
   if (e.tipo === 'fluxo_fim' && !e.bloqueado) return { story: e.story, etapa: { cenarios: 2, casos: 3, executar: 4 }[e.parcial] || 5 };
-  if (e.tipo === 'build' && !(e.resultado === 'FAILURE' && !e.pass && !e.fail)) return { story: e.story, etapa: 4 };
+  // o build passa da etapa 4 quando rodou de fato; `sucesso` diz se terminou SUCCESS (o que fecha o incidente de testes)
+  if (e.tipo === 'build' && !(e.resultado === 'FAILURE' && !e.pass && !e.fail)) return { story: e.story, etapa: 4, job: e.job || null, sucesso: e.resultado === 'SUCCESS' };
   return null;
+}
+
+// build que não terminou verde (UNSTABLE, FAILURE, ABORTED) abre incidente de testes na etapa 4
+export const BUILD_COM_INCIDENTE = new Set(['UNSTABLE', 'FAILURE', 'ABORTED']);
+export const CATEGORIA_TESTES = 'testes';
+// o incidente de testes fecha só com evidência: um build SUCCESS do mesmo job, ou a story terminar SUCCESS
+function fechaIncidenteDeTestes(i, e, passo) {
+  if (e.tipo === 'build') return passo.sucesso && i.story === passo.story && (!i.job || !passo.job || i.job === passo.job);
+  if (e.tipo === 'fluxo_fim') return i.story === passo.story && e.buildResultado === 'SUCCESS';
+  return false;
 }
 
 // Puro: dado o que está aberto e um evento, o que muda. Os eventos que a própria Têmis gera
@@ -362,6 +373,16 @@ export function decidirIncidentes(abertos, e) {
       substituir: abertos.filter(i => i.story === story && i.etapa === etapa).map(i => i.id),
     };
   }
+  if (e.tipo === 'build' && BUILD_COM_INCIDENTE.has(e.resultado)) {
+    const story = e.story || null;
+    const contagem = e.pass != null || e.fail != null ? ` (${e.pass ?? 0} ok · ${e.fail ?? 0} falha)` : '';
+    return {
+      abrir: { story, etapa: 4, agente: e.agente || 'Hefesto', categoria: CATEGORIA_TESTES, ambiente: false, job: e.job || null,
+        msg: `${e.job || 'build'}${e.numero != null ? ` #${e.numero}` : ''} terminou ${e.resultado}${contagem}`,
+        acao: e.resultado === 'UNSTABLE' ? 'Veja a triagem da Mnemósine: teste reprovado é defeito ou cenário a revisar.' : 'Abra o build no Jenkins: a execução não terminou.' },
+      substituir: abertos.filter(i => i.story === story && i.etapa === 4 && i.categoria === CATEGORIA_TESTES && (!i.job || i.job === (e.job || null))).map(i => i.id),
+    };
+  }
   if (e.tipo === 'escalada') {
     const alvo = abertos.filter(i => !e.story || i.story === e.story).at(-1);
     return alvo ? { orientar: { id: alvo.id, acao: e.acao || '', categoria: e.categoria || '', ambiente: ehDeAmbiente(e.categoria) } } : {};
@@ -369,7 +390,7 @@ export function decidirIncidentes(abertos, e) {
   let fechar = [], via = '', por = null;
   const passo = passouDaEtapa(e);
   if (passo) {
-    fechar = abertos.filter(i => (i.etapa || 0) <= passo.etapa && (i.ambiente || i.story === passo.story));
+    fechar = abertos.filter(i => (i.etapa || 0) <= passo.etapa && (i.categoria === CATEGORIA_TESTES ? fechaIncidenteDeTestes(i, e, passo) : i.ambiente || i.story === passo.story));
     via = `${passo.story} passou da etapa ${passo.etapa}`;
   } else if (e.tipo === 'alerta' && e.nivel === 'ok' && /pipeline_voltou/.test(e.categoria || '')) {
     const job = String(e.chave || '').replace(/^jenkins:/, '');
@@ -515,7 +536,7 @@ export async function diagnosticarConexoes(cfg, { jira, jenkins, github, ia } = 
       });
     } else {
       await testar('Zephyr', `${cfg.zephyr?.url || cfg.jira.url}${cfg.zephyr.api}`, () => jira.zephyrOk(cfg.zephyr.cycle),
-        () => (cfg.zephyr.cycle ? `ciclo ${cfg.zephyr.cycle} acessível` : `API acessível (projeto ${cfg.jira.project})`));
+        () => (cfg.zephyr.cycle ? `ciclo ${cfg.zephyr.cycle} acessível` : `API acessível (projeto ${cfg.jira.project})${cfg.zephyr.cicloAuto ? ' · ciclo lido do log do job (ZEPHYR_CYCLE=auto)' : ''}`));
     }
   }
   if (jenkins) {

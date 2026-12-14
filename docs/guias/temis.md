@@ -90,6 +90,7 @@ A sala de incidente do painel fica em uso até o problema ser resolvido (ADR 002
 
 - **Erro de ambiente** (`acesso`, `configuracao`, `instabilidade`; por exemplo, o 401 no Jenkins): fecha quando **qualquer** story passa da etapa que falhou.
 - **Erro da story** (`dados`, `fluxo`; por exemplo, o Zephyr recusou um caso): fecha quando **a própria story** passa da etapa ou termina bem.
+- **Build que não terminou verde** (UNSTABLE, FAILURE, ABORTED; categoria `testes`, [ADR 0040](../adr/0040-validacao-na-empresa.md)): abre na etapa 4 e fecha só com evidência: um build SUCCESS do mesmo job e da mesma story, ou a story terminar SUCCESS. Seguir para a etapa 5 não fecha.
 - **O Argos vê o job voltar a passar** (`pipeline_voltou`): fecha o incidente da etapa 4 daquele job.
 - **À mão:** `npm run temis -- resolver PROJ-105 token renovado`. Sem story, fecha todos. Só registra quem encerrou e a nota em `saida/temis/resolvidos.jsonl` e no relatório do dia; não fala com Jira nem Jenkins.
 

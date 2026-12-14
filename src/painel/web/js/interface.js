@@ -93,7 +93,8 @@ function atualizarPainel() {
     else if (h.motivo === 'revisao') { pill.className = 'pill falha'; pill.textContent = 'barrada pela Têmis'; }
     else if (h.bloqueado) { pill.className = 'pill bloq'; pill.textContent = 'bloqueada'; }
     else if (h.parcial === 'cenarios' || h.parcial === 'casos') { pill.className = 'pill ok'; pill.textContent = h.parcial === 'cenarios' ? 'cenários prontos' : 'casos criados'; }
-    else if (h.totais.fail > 0) { pill.className = 'pill falha'; pill.textContent = `${h.totais.pass} ok · ${h.totais.fail} falha`; }
+    else if (h.totais.fail > 0 || h.resultado === 'FAILURE' || h.resultado === 'ABORTED') { pill.className = 'pill falha'; pill.textContent = h.totais.fail > 0 ? `${h.totais.pass} ok · ${h.totais.fail} falha` : `build ${h.resultado}`; }
+    else if (h.resultado === 'UNSTABLE' || (!(h.totais.pass > 0) && h.totais.skip > 0)) { pill.className = 'pill bloq'; pill.textContent = `instável · ${h.totais.pass ?? 0} ok${h.totais.skip ? ` · ${h.totais.skip} sem resultado` : ''}`; }
     else { pill.className = 'pill ok'; pill.textContent = `${h.totais.pass ?? 0} ok`; }
     if (h.ref && todos.includes(h.ref)) {
       const b = document.createElement('button');
@@ -120,7 +121,8 @@ function atualizarLinhaDoTempo(f) {
   const seg = NOMES_ETAPA.map((nome, i) => {
     const n = i + 1, tt = f.tempos?.[n];
     const s = tt ? Math.max(0, ((tt.fim ?? (f.fim ? tt.inicio : agora())) - tt.inicio) / 1000) : 0;
-    const estadoSeg = f.erro && f.etapa === n ? 'erro' : tt && tt.fim != null ? 'feita' : tt && !f.fim ? 'agora' : 'falta';
+    const fixo = f.fim ? estadoDaEtapa(f, n - 1) : null; // UNSTABLE amarelo, etapa pulada cinza
+    const estadoSeg = f.erro && f.etapa === n ? 'erro' : fixo === 'instavel' || (fixo === 'erro' && n === 4) ? fixo : fixo === 'falta' && tt ? 'falta' : tt && tt.fim != null ? 'feita' : tt && !f.fim ? 'agora' : 'falta';
     return { n, nome, s, estadoSeg, gargalo: gg && gg.n === n };
   });
   const total = seg.reduce((a, b) => a + b.s, 0) || 1;
@@ -148,14 +150,20 @@ function atualizarLinhaDoTempo(f) {
 // A story em foco com as 5 etapas, o tempo de cada uma, o status, o gargalo e o resultado; as outras em andamento, uma linha cada.
 const SITUACAO_ESTEIRA = {
   erro: ['ERRO · SALA DE INCIDENTE', 'erro'], aguardando: ['AGUARDANDO APROVAÇÃO', 'espera'], bloqueada: ['BLOQUEADA', 'espera'],
-  cenarios: ['CENÁRIOS PRONTOS', 'ok'], casos: ['CASOS CRIADOS', 'ok'], falhas: ['COM FALHAS', 'erro'], ok: ['CONCLUÍDA', 'ok'],
+  cenarios: ['CENÁRIOS PRONTOS', 'ok'], casos: ['CASOS CRIADOS', 'ok'], falhas: ['COM FALHAS', 'erro'], instavel: ['INSTÁVEL · UNSTABLE', 'espera'], ok: ['CONCLUÍDA', 'ok'],
   andamento: ['EM ANDAMENTO', 'andamento'], parada: ['AGUARDANDO STORY', ''],
 };
 function situacaoNaEsteira(f) {
   if (!f.story) return 'parada';
   if (f.erro) return 'erro';
   if (f.aguardando && !f.aprovado) return 'aguardando';
-  if (f.fim) return f.bloqueado ? 'bloqueada' : f.parcial === 'cenarios' || f.parcial === 'casos' ? f.parcial : f.totais?.fail ? 'falhas' : 'ok';
+  if (f.fim) {
+    if (f.bloqueado) return 'bloqueada';
+    if (f.parcial === 'cenarios' || f.parcial === 'casos') return f.parcial;
+    const res = f.resultado || f.build?.resultado;
+    if (f.totais?.fail || res === 'FAILURE' || res === 'ABORTED') return 'falhas';
+    return res === 'UNSTABLE' || semAprovado(f) ? 'instavel' : 'ok';
+  }
   return f.etapa ? 'andamento' : 'parada';
 }
 function tempoDaEtapaNaEsteira(f, n) {

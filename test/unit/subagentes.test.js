@@ -45,7 +45,7 @@ test('o log do subagente sai em nome do titular, com o subagente num campo à pa
 
 test('o Hermes continua com a mesma interface: quem chama não percebe a divisão', () => {
   const h = criarHermes(carregarConfig({ JIRA_URL: 'http://localhost:1', JIRA_TOKEN: 'x' }));
-  assert.deepEqual(Object.keys(h).sort(), ['buscarCasoExistente', 'criarCasos', 'gravarResultado', 'lerStory', 'listarCampos']);
+  assert.deepEqual(Object.keys(h).sort(), ['buscarCasoExistente', 'criarCasos', 'gravarResultado', 'lerStory', 'listarCampos', 'vincularCiclo']);
 });
 
 test('painel: mesmos subagentes e titulares do back, lista à direita e andar das equipes', async () => {

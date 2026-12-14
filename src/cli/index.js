@@ -1,8 +1,9 @@
-#!/usr/bin/env node
-// Ponto de entrada: npm run <agente> -- <argumentos>
+#!/usr/bin/env -S node --disable-warning=ExperimentalWarning --experimental-sqlite
+// Ponto de entrada: npm run <agente> -- <argumentos>, ou o binário agentes-qa <agente> <argumentos>
+// de dentro de qualquer projeto de automação (npm link no hub)
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PASTA_ENV, aplicarAmbiente, carregarConfig, ehChaveDeStory, lerArquivoEnv } from '../core/config.js';
+import { PASTA_ENV, aplicarAmbiente, carregarConfig, ehChaveDeStory, envParaCarregar, lerArquivoEnv, saidaDoHub } from '../core/config.js';
 import { readFileSync } from 'node:fs';
 import { adicionarDestino, emitir } from '../core/eventos.js';
 import { abrirBanco } from '../dados/banco.js';
@@ -19,7 +20,8 @@ import {
 import { criarIA } from '../integracoes/ia.js';
 import { criarHermes } from '../agentes/hermes.js';
 import { criarHefesto } from '../agentes/hefesto.js';
-import { executarFluxo, executarVarias, linhaDoResultado, resumoVarias, situacaoDoFluxo } from '../agentes/zeus.js';
+import { confirmar, perguntarParametros } from '../core/perguntar.js';
+import { execucaoComFalha, executarFluxo, executarVarias, linhaDoResultado, resumoVarias, situacaoDoFluxo } from '../agentes/zeus.js';
 import { vigiar } from '../agentes/argos.js';
 import { aprovar, conexoesTexto, criarVigiaDeIncidentes, diagnosticarConexoes, relatorioDoDia, resolverIncidente } from '../agentes/temis.js';
 import { criarClienteJira } from '../integracoes/jira-zephyr.js';
@@ -129,18 +131,18 @@ async function gravarSituacao(story, r, erro = null) {
   } catch { /* sem pasta de saída: a esteira usa o código de saída */ }
 }
 
-// O .env mora em infra/env/ (ADR 0038) e o npm run já o carrega. Quem ainda tem o .env na raiz continua
-// funcionando: ele é lido sem passar por cima do que já veio, e o aviso diz para mover.
+// O .env mora em infra/env/ (ADR 0038). O npm run já o carrega; o binário agentes-qa, não. Por isso o CLI
+// lê o .env certo sem passar por cima do que já veio: o da pasta atual, o antigo na raiz (com aviso para
+// mover) ou, rodando de dentro de outro projeto, o infra/env/.env do próprio hub.
 function envDaRaiz() {
-  const ler = arq => { try { return readFileSync(arq, 'utf8'); } catch { return null; } };
-  const raiz = ler('.env');
-  if (raiz == null) return;
-  if (ler(join(PASTA_ENV, '.env')) != null) {
-    console.error(`[Zeus] Há um .env na raiz e outro em ${PASTA_ENV}/.env: vale o de ${PASTA_ENV}/. Apague o da raiz para não confundir.`);
-    return;
-  }
-  for (const [k, v] of Object.entries(lerArquivoEnv(raiz))) if (process.env[k] === undefined) process.env[k] = v;
-  console.error(`[Zeus] .env na raiz: mova para ${PASTA_ENV}/.env (ADR 0038). Por enquanto ele vale.`);
+  const escolhido = envParaCarregar({ existe: existsSync });
+  if (!escolhido) return;
+  let texto;
+  try { texto = readFileSync(escolhido.arquivo, 'utf8'); } catch { return; }
+  for (const [k, v] of Object.entries(lerArquivoEnv(texto))) if (process.env[k] === undefined) process.env[k] = v;
+  if (escolhido.legadoTambem) console.error(`[Zeus] Há um .env na raiz e outro em ${PASTA_ENV}/.env: vale o de ${PASTA_ENV}/. Apague o da raiz para não confundir.`);
+  if (escolhido.legado) console.error(`[Zeus] .env na raiz: mova para ${PASTA_ENV}/.env (ADR 0038). Por enquanto ele vale.`);
+  if (escolhido.doHub) console.error(`[Zeus] Sem .env nesta pasta: usando o do agentes-qa-hub (${escolhido.arquivo})`);
 }
 
 async function main() {
@@ -159,9 +161,9 @@ async function main() {
   const { params, resto, feature, junit, camadas, flags } = separar(args);
   if (!agente || ['-h', '--help', 'ajuda'].includes(agente)) return console.log(AJUDA);
   const cfg = carregarConfig();
-  if (process.env.EVENTOS !== 'off' && !cfg.eventos.arquivo) cfg.eventos.arquivo = join('saida', 'eventos.jsonl');
+  if (process.env.EVENTOS !== 'off' && !cfg.eventos.arquivo) cfg.eventos.arquivo = saidaDoHub('eventos.jsonl');
   // banco do escritório (ADR 0026): fila, pontos de controle e o barramento de eventos que o painel lê
-  if (process.env.BANCO !== 'off' && !cfg.banco.arquivo) cfg.banco.arquivo = join('saida', 'agentes.db');
+  if (process.env.BANCO !== 'off' && !cfg.banco.arquivo) cfg.banco.arquivo = saidaDoHub('agentes.db');
   const banco = cfg.banco.arquivo ? abrirBanco(cfg.banco.arquivo) : null;
   if (banco) adicionarDestino(e => banco.eventos.gravar(e));
   // a Têmis decide abrir e resolver incidentes no back (ADR 0028); o painel só mostra
@@ -239,13 +241,22 @@ async function main() {
       const invalidas = resto.filter(s => !ehChaveDeStory(s));
       if (invalidas.length) throw erroCom(`${invalidas.map(s => `"${s.slice(0, 60)}"`).join(', ')} não parece story (ex.: PROJ-101)`, 'configuracao', 'Use a chave do Jira: letras maiúsculas, hífen e número. Nada foi lido nem criado.');
       const tarefas = flags.tarefas ? lerTarefas(flags.tarefas, await lerRegistro(cfg.registro.pasta || 'registro')) : { ate: 'gravar', agentes: null };
+      // no terminal, antes de escrever de verdade no Zephyr (na esteira não pergunta: vale o padrão)
+      if (!cfg.dryRun && tarefas.ate !== 'cenarios') {
+        const oQue = tarefas.ate === 'casos' ? 'criar os casos' : tarefas.ate === 'executar' ? 'criar os casos e rodar o job' : 'criar os casos, rodar o job e gravar no ciclo';
+        if (!(await confirmar(cfg, `Vai ${oQue} no projeto ${cfg.jira.project} de verdade (DRY_RUN=false). Continuar?`))) {
+          console.log('Cancelado: nada foi criado. Para só simular, use DRY_RUN=true.');
+          break;
+        }
+        if (tarefas.ate !== 'casos') Object.assign(params, await perguntarParametros(cfg, params));
+      }
       if (resto.length > 1) {
         // várias stories (ADR 0024): até ZEUS_PARALELO ao mesmo tempo; uma que falha não para as outras
         if (feature) throw erroCom('--feature vale para uma story só', 'configuracao', 'Rode a story da .feature sozinha: npm run zeus -- PROJ-101 --feature caminho.feature');
         const itens = await executarVarias(cfg, resto, { params, camadas, ate: tarefas.ate, agentes: tarefas.agentes });
         for (const i of itens) await gravarSituacao(i.story, i.r, i.erro);
         console.log('\n' + resumoVarias(itens));
-        if (itens.some(i => i.erro || i.r.bloqueado || i.r.totais.fail > 0)) process.exitCode = 1;
+        if (itens.some(i => i.erro || i.r.bloqueado || execucaoComFalha(i.r))) process.exitCode = 1;
         break;
       }
       let r;
@@ -259,7 +270,7 @@ async function main() {
       if (r.parcial) console.log(`\n${linhaDoResultado(resto[0], r)}`);
       if (r.aguardandoAprovacao) console.log(`\nTêmis: confira saida/${resto[0]}/revisao-temis.md e aprove com: npm run temis -- aprovar ${resto[0]}`);
       else if (r.revisao && !r.revisao.aprovado) console.log(`\nTêmis: gravação bloqueada. Motivos em saida/${resto[0]}/revisao-temis.md`);
-      if (r.bloqueado || r.totais.fail > 0) process.exitCode = 1; // pipeline vê a falha
+      if (r.bloqueado || execucaoComFalha(r)) process.exitCode = 1; // pipeline vê a falha (UNSTABLE e sem resultado também)
       break;
     }
     case 'escritorio': {
@@ -519,7 +530,7 @@ async function main() {
       } else if (acao === 'relatorio') {
         const dia = alvo || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         // o arquivo girado (eventos.1.jsonl) entra antes: o dia pode ter começado nele
-        const arq = cfg.eventos.arquivo || join('saida', 'eventos.jsonl');
+        const arq = cfg.eventos.arquivo || saidaDoHub('eventos.jsonl');
         const texto = (await readFile(arq.replace(/(\.jsonl)?$/, '.1.jsonl'), 'utf8').catch(() => '')) + (await readFile(arq, 'utf8').catch(() => ''));
         const eventos = texto.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
         const r = relatorioDoDia(eventos, dia);

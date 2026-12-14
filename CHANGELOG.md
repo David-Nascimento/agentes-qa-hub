@@ -2,6 +2,29 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.5.0] - 2026-12-14
+
+Ajustes da validação num Jira, Zephyr Scale Server e Jenkins de empresa. Decisão em [ADR 0040](docs/adr/0040-validacao-na-empresa.md).
+
+### Corrigido
+- **Fail-closed:** build UNSTABLE, FAILURE ou ABORTED, ou build real sem nenhum teste aprovado e com teste pulado, não termina como "ok" (antes o Zeus olhava só as falhas). Vale para o `situacao.json`, a linha do resultado e o código de saída.
+- **Jenkins:** job com parâmetros que recusa o `/build` (HTTP 400) roda pelo `/buildWithParameters`; `JENKINS_JOB` que é pasta ou sigla acha o job que roda dentro dela (único, pelo componente da story ou pelo nome da pasta, com `main` e `master` primeiro), no Zeus e no Hefesto.
+- **Zephyr:** BDD recusado em português (HTTP 400 "Invalid BDD Script") repete com Given/When/Then.
+- **Painel:** build UNSTABLE ou 0 ok com teste pulado em amarelo (quadro, linha do tempo e histórico), FAILURE e ABORTED vermelhos; casos e gravação que não aconteceram em cinza.
+
+### Adicionado
+- **Incidente em build UNSTABLE, FAILURE ou ABORTED:** a Têmis abre a sala na etapa 4; fecha com build SUCCESS do mesmo job, a story terminar SUCCESS, o Argos ver o job voltar ou `temis resolver`.
+- **`ZEPHYR_CYCLE=auto`:** a chave do ciclo vem do console do job (`[TEST_CYCLE] [CHAVE]`).
+- **Ciclo ligado à story** quando todos os builds terminam SUCCESS (`ZEPHYR_VINCULAR_CICLO`).
+- **`ZEPHYR_CUSTOM_FIELDS`:** campos próprios obrigatórios do caso.
+- **Perguntas no terminal** antes de criar casos de verdade e para os parâmetros em `JENKINS_PERGUNTAR` (nunca na esteira; `PERGUNTAR=false` desliga).
+- Listas do `.env` aceitam vírgula ou ponto e vírgula.
+- **Binário `agentes-qa`** (`npm link` no hub) para rodar de dentro do projeto de automação: sem `.env` na pasta, usa o do hub; eventos e banco sempre na `saida/` do hub, para o painel acompanhar; os arquivos da story ficam no projeto.
+- O `fluxo_fim` leva `buildResultado` e `gravados`.
+
+### Alterado
+- Node 22.9+: os scripts passam `--experimental-sqlite`.
+
 ## [1.4.0] - 2026-12-14
 
 Subagentes: peças leves dentro de um agente titular, para dividir o trabalho de quem faz muita coisa. Decisão em [ADR 0039](docs/adr/0039-subagentes.md).

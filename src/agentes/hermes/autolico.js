@@ -1,6 +1,6 @@
 // Autólico, subagente do Hermes (ADR 0039): cria os casos de teste no Zephyr, sem duplicar.
 // Antes de criar, procura um caso igual da mesma story (ADR 0033); se a busca falhar, interrompe.
-import { scriptDoCenario } from '../atena/feature.js';
+import { passosParaBddIngles, scriptDoCenario } from '../atena/feature.js';
 import { logDoSubagente } from '../subagentes.js';
 
 export function criarAutolico(cfg, jira) {
@@ -12,15 +12,27 @@ export function criarAutolico(cfg, jira) {
       log(`[dry-run] criaria ${key}: ${cenario.nome}`);
       return key;
     }
-    const d = await jira.criarCasoTeste({
+    const proprios = cfg.zephyr?.camposProprios || {};
+    const corpo = texto => ({
       projectKey: cfg.jira.project,
       name: cenario.nome,
       objective: cenario.criterio,
       status: 'Draft',
       labels: ['agentes-ia', cenario.id],
       issueLinks: [storyKey],
-      testScript: { type: 'BDD', text: scriptDoCenario(cenario) },
+      testScript: { type: 'BDD', text: texto },
+      ...(Object.keys(proprios).length ? { customFields: proprios } : {}), // ZEPHYR_CUSTOM_FIELDS
     });
+    const texto = scriptDoCenario(cenario);
+    let d;
+    try {
+      d = await jira.criarCasoTeste(corpo(texto));
+    } catch (e) {
+      // Zephyr com o BDD só em inglês: repete uma vez com Given/When/Then (o texto dos passos não muda)
+      if (e.status !== 400 || !/invalid\s*bdd|bdd\s*script|gherkin/i.test(e.message || '')) throw e;
+      log(`o Zephyr recusou o BDD em português; mandando com as palavras-chave em inglês: ${cenario.nome}`);
+      d = await jira.criarCasoTeste(corpo(passosParaBddIngles(texto)));
+    }
     log(`Caso ${d.key} criado: ${cenario.nome}`);
     return d.key;
   }

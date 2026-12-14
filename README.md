@@ -1,14 +1,14 @@
 # agentes-qa-hub
 
 [![CI](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Nascimento/agentes-qa-hub/actions/workflows/ci.yml)
-![Versão 1.4.0](https://img.shields.io/badge/vers%C3%A3o-1.4.0-4C9A2A)
-![Node.js 22.13+](https://img.shields.io/badge/node-22.13%2B-4C9A2A)
+![Versão 1.5.0](https://img.shields.io/badge/vers%C3%A3o-1.5.0-4C9A2A)
+![Node.js 22.9+](https://img.shields.io/badge/node-22.9%2B-4C9A2A)
 ![Dependências: 0](https://img.shields.io/badge/depend%C3%AAncias-0-4C9A2A)
 ![Licença: proprietária](https://img.shields.io/badge/licen%C3%A7a-propriet%C3%A1ria-lightgrey)
 
 Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, passando pelo Jenkins.
 
-**Versão 1.0:** a esteira completa roda de ponta a ponta. A story que cai em "Em teste" no Jira entra sozinha na fila, passa pelas cinco etapas e termina com os resultados no Zephyr; quando um caso falha, vira bug no Jira, sem duplicar, e o time é avisado no Teams. Tudo testado no mock (323 testes); a validação no Jira, no Zephyr e no Teams da empresa é o próximo passo.
+**Versão 1.0:** a esteira completa roda de ponta a ponta. A story que cai em "Em teste" no Jira entra sozinha na fila, passa pelas cinco etapas e termina com os resultados no Zephyr; quando um caso falha, vira bug no Jira, sem duplicar, e o time é avisado no Teams. Tudo testado no mock (338 testes); a validação no Jira, no Zephyr e no Teams da empresa é o próximo passo.
 
 ![Fluxo: o Cairós traz as stories do quadro do Jira e a Héstia cuida da fila; story → Atena → Hermes → Hefesto → resultado no Zephyr; o Zeus orquestra uma ou várias stories, a Têmis supervisiona e revisa antes de gravar, a Íris e a Mnemósine analisam e cuidam dos bugs, o Talos compara a execução com a linha de base, o Jano abre a porta para agentes de fora, o Argos vigia as pipelines e o Eco avisa no Teams ou por e-mail](docs/img/fluxo.png)
 
@@ -32,7 +32,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 **Subagentes** ([ADR 0039](docs/adr/0039-subagentes.md)) são peças leves dentro de um agente titular: cada um faz uma parte do trabalho num arquivo próprio (`src/agentes/<titular>/<nome>.js`), sem `npm run`, skill ou guia, e quem responde pelo resultado é o titular. No log aparecem como `[Hermes › Pã]`; no painel, ficam numa lista própria à direita e sentam em mesas menores junto do titular, no andar das equipes.
 | **Têmis** | Supervisora: cronometra as etapas e cobra prazo, tenta de novo só quando é seguro, escala o erro com o que fazer e **revisa os cenários antes de gravar no Zephyr**, com aprovação humana no Jira real. [Guia](docs/guias/temis.md). |
 
-**Sem dependências** (só Node.js 22.13+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
+**Sem dependências** (só Node.js 22.9+), **nenhum segredo no código**, **HTTPS obrigatório** fora do localhost e **`DRY_RUN`** para simular antes de escrever em sistemas reais.
 
 ## Início rápido (mock, sem tocar em nada real)
 
@@ -40,7 +40,7 @@ Agentes de IA para QA: da story no Jira ao resultado no ciclo do Zephyr Scale, p
 git clone https://github.com/David-Nascimento/agentes-qa-hub.git
 cd agentes-qa-hub
 copy infra\env\.env.example infra\env\.env
-npm test                      # 323 testes
+npm test                      # 338 testes
 npm run mock                  # terminal 1: Jira, Zephyr, Jenkins e IA falsos em localhost:8089
 npm run zeus -- PROJ-101      # terminal 2: fluxo completo
 ```
@@ -98,6 +98,16 @@ Com as camadas declaradas (`EXECUTOR_API`, `EXECUTOR_WEB`, `EXECUTOR_APP`), a **
 | ![Triagem](docs/img/triagem.png) | ![Cobertura](docs/img/cobertura.png) |
 
 [Executores](docs/guias/executores.md) · [Íris: camadas](docs/guias/iris.md) · [Mnemósine: memória e triagem](docs/guias/mnemosine.md).
+
+## De dentro do projeto de automação: `agentes-qa`
+
+```bash
+cd agentes-qa-hub && npm link          # uma vez: instala o binário agentes-qa
+cd ../meu-projeto-de-automacao
+agentes-qa zeus PROJ-101               # o mesmo que npm run zeus -- PROJ-101
+```
+
+Sem `.env` na pasta, vale o `infra/env/.env` do hub. Os arquivos da story (`saida/<STORY>/`) ficam no projeto onde você rodou; `eventos.jsonl` e `agentes.db` ficam sempre na `saida/` do hub, para o painel acompanhar ([ADR 0040](docs/adr/0040-validacao-na-empresa.md)).
 
 ## Outros ambientes: sua máquina e a empresa
 
@@ -237,7 +247,7 @@ agentes-qa-hub/
 | [Operação](docs/operacao.md) | Comandos, saídas e solução de problemas |
 | [Segurança](docs/seguranca.md) | Segredos, HTTPS, `DRY_RUN` e privacidade com IA |
 | [Guias](docs/guias/) | Jira e Zephyr, Jenkins, esteira no Jenkins, Docker, executores, ambientes, várias stories, escritório (Héstia), Jano (agentes de fora), IA, Íris, Mnemósine, Atena, Têmis, painel, Argos, QA Automation Kit |
-| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (39 decisões) |
+| [Decisões (ADR)](docs/adr/) | Por que o projeto é como é (40 decisões) |
 | [Roadmap](docs/roadmap.md) | Validação no ambiente real, próximas funcionalidades, agentes novos e escala |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 
@@ -245,7 +255,7 @@ agentes-qa-hub/
 
 | Integração | Situação |
 | --- | --- |
-| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (323 testes no projeto) |
+| Atena: critérios, regras, IA e `.feature` revisado | ✅ testado (338 testes no projeto) |
 | Painel dos agentes (coworking com andares) | ✅ ao vivo e modo demonstração |
 | Argos: Jenkins, GitHub Actions e Zephyr | ✅ no mock · ⏳ validar com o Jenkins, o GitHub e o Zephyr reais |
 | Hefesto ↔ Jenkins real | ✅ validado (job `karate-api-tests`, 4/4 aprovados) |

@@ -1,6 +1,6 @@
 # Instruções para agentes de IA (Antigravity, Claude Code, Gemini CLI)
 
-Projeto: agentes de QA em Node.js 22.13+, sem dependências (ESM, `node:test`). Arquitetura em `docs/arquitetura.md`; decisões em `docs/adr/`.
+Projeto: agentes de QA em Node.js 22.9+, sem dependências (ESM, `node:test`). Arquitetura em `docs/arquitetura.md`; decisões em `docs/adr/`.
 
 ## Camadas (dependência sempre para baixo: cli, painel → agentes → integracoes, dados → core)
 

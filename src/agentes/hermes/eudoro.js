@@ -22,5 +22,23 @@ export function criarEudoro(cfg, jira) {
     return { status };
   }
 
-  return { gravarResultado };
+  // liga o ciclo à story (issueKey do ciclo). O PUT do Zephyr Server exige projectKey e name no corpo
+  // (sem eles responde 500), então lê o ciclo antes. Já ligado à mesma story: não escreve de novo.
+  async function vincularCiclo(storyKey, ciclo = cfg.zephyr.cycle) {
+    if (!ciclo) return { vinculado: false, motivo: 'sem ciclo' };
+    if (cfg.dryRun) {
+      log(`[dry-run] ligaria o ciclo ${ciclo} à ${storyKey}`);
+      return { simulado: true };
+    }
+    const atual = await jira.lerCiclo(ciclo);
+    if (atual?.issueKey === storyKey) {
+      log(`Ciclo ${ciclo} já ligado à ${storyKey}`);
+      return { vinculado: true, jaEstava: true };
+    }
+    await jira.atualizarCiclo(ciclo, { projectKey: atual?.projectKey || cfg.jira.project, name: atual?.name || ciclo, issueKey: storyKey });
+    log(`Ciclo ${ciclo} ligado à ${storyKey}`);
+    return { vinculado: true };
+  }
+
+  return { gravarResultado, vincularCiclo };
 }

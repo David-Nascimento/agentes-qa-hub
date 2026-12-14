@@ -21,7 +21,7 @@ Nenhum segredo vira parâmetro: todos entram por `withCredentials`, só durante 
 ## 2. Criar o job
 
 1. **New Item > Pipeline**, com **Pipeline script from SCM** apontando para o repositório do projeto e **Script Path** `infra/jenkins/Jenkinsfile` (ADR 0038).
-2. O agente precisa de Docker (a esteira roda em `node:22`). Sem Docker, ou com agente Windows, troque o bloco `agent` por `agent { label 'linux' }` num agente com Node 22.13+.
+2. O agente precisa de Docker (a esteira roda em `node:22`). Sem Docker, ou com agente Windows, troque o bloco `agent` por `agent { label 'linux' }` num agente com Node 22.9+.
 3. Rode uma vez sem parâmetros: o Jenkins aprende a lista de parâmetros e roda só os testes do projeto.
 
 ## 3. Parâmetros

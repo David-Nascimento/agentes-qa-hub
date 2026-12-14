@@ -5,6 +5,7 @@
 //   POST {ZEPHYR_API}/testcase
 //   POST {ZEPHYR_API}/testrun/{ciclo}/testcase/{caso}/testresult
 //   GET  {ZEPHYR_API}/testrun/{ciclo}/testresults            (Argos: execuções do ciclo, com executionTime)
+//   GET · PUT {ZEPHYR_API}/testrun/{ciclo}                     (Eudoro: liga o ciclo à story; o PUT exige projectKey e name)
 //   GET  {ZEPHYR_API}/testcase/{caso}                        (Mnemósine: bugs ligados ao caso, issueLinks)
 //   GET  {ZEPHYR_API}/testcase/search?query=<TQL>             (Hermes, na retomada: o caso já existe?)
 //   POST /rest/api/2/issue · POST /rest/api/2/issueLink      (Mnemósine: bug de falha nova, só com MNEMOSINE_BUGS=abrir)
@@ -62,6 +63,9 @@ export function criarClienteJira(cfg, { cloud = ehJiraCloud(cfg.jira.url) } = {}
         method: 'POST',
         body: corpo,
       }),
+    // o ciclo (testrun): só leitura, e o PUT que liga o ciclo à story
+    lerCiclo: ciclo => zhttp(`${api}/testrun/${encodeURIComponent(ciclo)}`),
+    atualizarCiclo: (ciclo, corpo) => zhttp(`${api}/testrun/${encodeURIComponent(ciclo)}`, { method: 'PUT', body: corpo }),
     // só leitura: resultados lançados no ciclo (caso, status, tempo de execução em ms, fim)
     resultadosDoCiclo: async ciclo => {
       const lista = await zhttp(`${api}/testrun/${encodeURIComponent(ciclo)}/testresults`);

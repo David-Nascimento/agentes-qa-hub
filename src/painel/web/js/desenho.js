@@ -245,7 +245,7 @@ function quadroDeLuzes(t) {
   const gg = gargalo(f);
   for (let i = 0; i < 5; i++) {
     const u = u0 + 12 + i * 16, e = f.story ? estadoDaEtapa(f, i) : 'falta';
-    const cor = { erro: '#E5484D', bloqueada: '#E8A33D', feita: '#2F9E6B', agora: Math.floor(t / 400) % 2 ? '#F5C542' : '#C9961F', falta: '#CFCAD9' }[e];
+    const cor = { erro: '#E5484D', bloqueada: '#E8A33D', instavel: '#F2C45A', feita: '#2F9E6B', agora: Math.floor(t / 400) % 2 ? '#F5C542' : '#C9961F', falta: '#CFCAD9' }[e];
     naParedeFundo(u, u + 9, 50, 62, tom(cor, -0.35), PAREDE_Y); naParedeFundo(u + 1, u + 8, 51, 61, cor, PAREDE_Y);
     naParedeFundo(u + 2, u + 4, 58, 60, tom(cor, 0.45), PAREDE_Y); // brilho da lâmpada
     if (i < 4) naParedeFundo(u + 9, u + 16, 55, 57, f.story && (e === 'feita') ? '#2F9E6B' : '#CFCAD9', PAREDE_Y); // fio entre as luzes

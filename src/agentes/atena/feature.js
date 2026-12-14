@@ -13,6 +13,17 @@ export function scriptDoCenario(c) {
   return linhas.join('\n');
 }
 
+// Zephyr que só aceita Gherkin em inglês (HTTP 400 "Invalid BDD Script"): as palavras-chave do começo de
+// cada linha viram Given/When/Then/And/But (e Examples); o resto do texto fica em português. Puro.
+const EM_INGLES = [[/^(\s*)Dado\b/i, 'Given'], [/^(\s*)Dada\b/i, 'Given'], [/^(\s*)Dados\b/i, 'Given'], [/^(\s*)Dadas\b/i, 'Given'],
+  [/^(\s*)Quando\b/i, 'When'], [/^(\s*)Ent[ãa]o\b/i, 'Then'], [/^(\s*)E\b/, 'And'], [/^(\s*)Mas\b/i, 'But'], [/^(\s*)Exemplos:/i, 'Examples:']];
+export function passosParaBddIngles(texto = '') {
+  return String(texto).split('\n').map(l => {
+    for (const [re, en] of EM_INGLES) if (re.test(l)) return l.replace(re, `$1${en}`);
+    return l;
+  }).join('\n');
+}
+
 const CENARIO = /^\s*(?:Cen[áa]rio|Exemplo|Scenario):\s*(.+?)\s*$/i;
 const ESQUEMA = /^\s*(?:Esquema do Cen[áa]rio|Delinea[çc][ãa]o do Cen[áa]rio|Scenario Outline|Scenario Template):\s*(.+?)\s*$/i;
 const FUNC = /^\s*(?:Funcionalidade|Caracter[íi]stica|Feature):\s*(.+?)\s*$/i;

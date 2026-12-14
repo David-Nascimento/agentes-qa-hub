@@ -87,7 +87,7 @@ Detalhes e motivos: [ADR 0033](../adr/0033-estabilidade-para-uso-continuo.md).
 
 ## O banco
 
-`saida/agentes.db` (fora do Git), SQLite que já vem no Node 22.13+, sem dependência. Guarda a fila, os pontos de controle e os **eventos**: todo comando grava neles e o painel lê de lá (o `saida/eventos.jsonl` continua sendo gravado, para o relatório do dia e para quem já lê o arquivo). Eventos com mais de `ESCRITORIO_DIAS_EVENTOS` dias (padrão 30) são apagados ao abrir o escritório.
+`saida/agentes.db` (fora do Git), SQLite que já vem no Node 22.9+ (os scripts passam `--experimental-sqlite`, que o 22.9 exige), sem dependência. Guarda a fila, os pontos de controle e os **eventos**: todo comando grava neles e o painel lê de lá (o `saida/eventos.jsonl` continua sendo gravado, para o relatório do dia e para quem já lê o arquivo). Eventos com mais de `ESCRITORIO_DIAS_EVENTOS` dias (padrão 30) são apagados ao abrir o escritório.
 
 | Variável | Padrão | O que é |
 | --- | --- | --- |

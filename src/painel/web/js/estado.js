@@ -107,10 +107,22 @@ function gargalo(f) {
   const maior = d.reduce((a, b) => (b.s > a.s ? b : a));
   return { n: maior.n, nome: NOMES_ETAPA[maior.n - 1] || `etapa ${maior.n}`, s: maior.s, pct: Math.round((maior.s / total) * 100) };
 }
-// situação de cada etapa de uma story: feita, agora, erro, bloqueada (barrada ou esperando aprovação) ou falta
+// terminou com 0 ok e algum teste pulado ou sem resultado: tão duvidoso quanto UNSTABLE (amarelo)
+const semAprovado = f => !!(f.fim && f.totais && !(f.totais.pass > 0) && (f.totais.skip || 0) + (f.totais.blocked || 0) > 0);
+// situação de cada etapa de uma story: feita, agora, erro, bloqueada (barrada ou esperando aprovação),
+// instavel (build UNSTABLE) ou falta. Etapa que não aconteceu fica cinza (falta), não verde: casos sem
+// nenhum caso criado nem reaproveitado, e a gravação sem nada gravado (tarefa executar ou ciclo vazio).
 function estadoDaEtapa(f, i) {
   const n = i + 1;
   if (f.erro && f.etapa === n) return 'erro';
+  if (n === 4 && f.build && (f.etapa > 4 || f.fim)) {
+    if (f.build.resultado === 'FAILURE' || f.build.resultado === 'ABORTED') return 'erro';
+    if (f.build.resultado === 'UNSTABLE' || semAprovado(f)) return 'instavel';
+  }
+  if (f.fim && !f.erro && !f.bloqueado) {
+    if (n === 3 && f.casosNovos === 0 && !f.casosReuso) return 'falta';
+    if (n === 5 && (f.parcial === 'executar' || f.gravados === 0)) return 'falta';
+  }
   if (f.fim && f.bloqueado && f.etapa === n) return 'bloqueada';
   if (f.etapa > n || (f.fim && !f.bloqueado && f.etapa >= n)) return 'feita';
   if (f.etapa === n && !f.fim) return f.aguardando ? 'bloqueada' : 'agora';
@@ -193,13 +205,13 @@ function aplicar(e, recente) {
       marcar(e.agente || 'Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 8000);
       break;
     case 'fluxo_fim':
-      if (f) { fecharEtapa(f, ts); f.fim = true; f.totais = e.totais; f.etapa = e.bloqueado || e.parcial ? f.etapa : 5; f.ativo = null; f.bloqueado = !!e.bloqueado; f.parcial = e.parcial || null; }
+      if (f) { fecharEtapa(f, ts); f.fim = true; f.totais = e.totais; f.etapa = e.bloqueado || e.parcial ? f.etapa : 5; f.ativo = null; f.bloqueado = !!e.bloqueado; f.parcial = e.parcial || null; f.resultado = e.buildResultado || null; f.gravados = e.gravados ?? null; }
       if (!replay) {
-        historico.unshift({ story: e.story, titulo: e.titulo || f?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? f?.pontos, build: e.build, bloqueado: !!e.bloqueado, motivo: e.motivo || null, parcial: e.parcial || null, triagem: e.triagem || f?.triagem || null, ts, gargalo: gargalo(f), ref: e });
+        historico.unshift({ story: e.story, titulo: e.titulo || f?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? f?.pontos, build: e.build, resultado: e.buildResultado || f?.build?.resultado || null, bloqueado: !!e.bloqueado, motivo: e.motivo || null, parcial: e.parcial || null, triagem: e.triagem || f?.triagem || null, ts, gargalo: gargalo(f), ref: e });
         historico.splice(30);
       }
       if (!algumaRodando(e.story)) for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;
-      marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) ? 'erro' : 'ok', t, 9000);
+      marcar('Zeus', e.bloqueado || (e.totais && e.totais.fail > 0) || ['UNSTABLE', 'FAILURE', 'ABORTED'].includes(e.buildResultado) ? 'erro' : 'ok', t, 9000);
       break;
     case 'erro':
       marcar(estado[e.agente] ? e.agente : 'Zeus', 'erro', t, 9000);

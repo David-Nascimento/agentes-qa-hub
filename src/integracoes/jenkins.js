@@ -47,6 +47,15 @@ export function linhaDeErroDoLog(texto = '') {
   return '';
 }
 
+// ZEPHYR_CYCLE=auto: a chave do ciclo que o job criou, impressa como "[TEST_CYCLE] [PROJ-C12]". Puro; vale a última.
+export function extrairCicloDoLog(texto = '') {
+  const achados = [...String(texto).matchAll(/\[TEST_CYCLE\]\s*\[?\s*([A-Z][A-Z0-9_]*-C\d+)/g)];
+  return achados.length ? achados.at(-1)[1] : null;
+}
+
+// pasta do Jenkins (Folder, organização, multibranch): tem jobs dentro e não roda
+export const ehPastaDoJenkins = classe => /Folder|MultiBranchProject|OrganizationFolder/i.test(classe || '');
+
 const STATUS_CASO = { PASSED: 'pass', FIXED: 'pass', FAILED: 'fail', REGRESSION: 'fail', SKIPPED: 'skip' };
 
 export function criarClienteJenkins(cfg, log = () => {}) {
@@ -65,18 +74,28 @@ export function criarClienteJenkins(cfg, log = () => {}) {
     return { [d.crumbRequestField]: d.crumb, ...(cookie ? { Cookie: cookie } : {}) };
   }
 
-  async function disparar(job, params = {}) {
-    const temParams = Object.keys(params).length > 0;
-    const q = temParams ? '?' + new URLSearchParams(params) : '';
-    const rota = `${caminhoJob(job)}/${temParams ? 'buildWithParameters' : 'build'}${q}`;
-    let res;
+  async function postar(rota) {
     try {
-      res = await jenkins(rota, { method: 'POST', raw: true });
+      return await jenkins(rota, { method: 'POST', raw: true });
     } catch (e) {
       // 403 com senha (ou sem login): o Jenkins exige o crumb (proteção CSRF). Com API token isso não acontece.
       if (e.status !== 403) throw e;
       log('Jenkins pediu o crumb (CSRF); tentando de novo com ele');
-      res = await jenkins(rota, { method: 'POST', raw: true, headers: await crumb() });
+      return jenkins(rota, { method: 'POST', raw: true, headers: await crumb() });
+    }
+  }
+
+  async function disparar(job, params = {}) {
+    const temParams = Object.keys(params).length > 0;
+    const q = temParams ? '?' + new URLSearchParams(params) : '';
+    let res;
+    try {
+      res = await postar(`${caminhoJob(job)}/${temParams ? 'buildWithParameters' : 'build'}${q}`);
+    } catch (e) {
+      // job com parâmetros recusa o /build (HTTP 400): o /buildWithParameters roda com os valores padrão do job
+      if (e.status !== 400 || temParams) throw e;
+      log(`${job} tem parâmetros: disparando com os valores padrão do job (buildWithParameters)`);
+      res = await postar(`${caminhoJob(job)}/buildWithParameters`);
     }
     const fila = res.headers.get('location');
     if (!fila) throw erroCom('Hefesto: o Jenkins não devolveu o item da fila (Location)', 'fluxo', 'Confira se o JENKINS_URL aponta para o Jenkins (e não para um proxy que remove cabeçalhos).');
@@ -151,6 +170,12 @@ export function criarClienteJenkins(cfg, log = () => {}) {
     return saida;
   }
 
+  // Só leitura: a classe do job (pasta, multibranch ou job que roda)
+  async function classeDoJob(job) {
+    const d = await jenkins(`${caminhoJob(job)}/api/json?tree=_class`);
+    return d?._class || '';
+  }
+
   // Diagnóstico (só leitura): quem o Jenkins acha que você é
   const eu = () => jenkins('/whoAmI/api/json');
 
@@ -183,5 +208,5 @@ export function criarClienteJenkins(cfg, log = () => {}) {
     return mascarar(fim, cfg);
   }
 
-  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs, ultimosBuilds, finalDoLog, eu };
+  return { disparar, aguardarInicio, aguardarFim, lerResultados, listarJobs, ultimosBuilds, finalDoLog, classeDoJob, eu };
 }

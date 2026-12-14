@@ -24,7 +24,9 @@ Para outro ambiente (ex.: a empresa), crie `infra/env/.env.<nome>` só com o que
 | `JIRA_TOKEN` | sim | — | PAT ou token de API |
 | `JIRA_PROJECT` | sim | `PROJ` | Chave do projeto onde os casos são criados |
 | `JIRA_CAMPO_CRITERIOS` | não | vazio | Id do campo próprio com os critérios de aceite (ex.: `customfield_10500`). Vazio = seção "Critérios de aceite" da descrição. Descubra com `npm run hermes -- campos <STORY>` |
-| `ZEPHYR_CYCLE` | para gravar | — | Ciclo (testrun) que recebe os resultados |
+| `ZEPHYR_CYCLE` | para gravar | — | Ciclo (testrun) que recebe os resultados. `auto`: o job cria o ciclo e imprime `[TEST_CYCLE] [CHAVE]` no console; o Hefesto lê a chave do log ([ADR 0040](adr/0040-validacao-na-empresa.md)) |
+| `ZEPHYR_VINCULAR_CICLO` | não | `true` | Com todos os builds SUCCESS, liga o ciclo à story (`PUT` do testrun com `projectKey`, `name` e `issueKey`) |
+| `ZEPHYR_CUSTOM_FIELDS` | não | — | Campos próprios obrigatórios do caso, com `;` ou `,`. `true`/`false` viram sim/não. Ex.: `Automatizado=true;Plataforma=Web` |
 | `ZEPHYR_API_PATH` | não | `/rest/atm/1.0` | Caminho da API ATM do Zephyr Scale Server/DC |
 | `ZEPHYR_URL` | não | o `JIRA_URL` | Zephyr em outro endereço que o Jira (ex.: Jira Cloud de testes + Zephyr do mock). Com ele, as credenciais são `ZEPHYR_AUTH` (padrão `bearer`), `ZEPHYR_USER` e `ZEPHYR_TOKEN`; sem ele, valem as do Jira. HTTPS fora da máquina local |
 | `HERMES_CONFERIR` | `true` | Antes de criar cada caso, o Hermes procura no Zephyr um igual da mesma story e reaproveita: a story que volta para "Em teste" não duplica casos. `false` cria sem procurar ([ADR 0033](adr/0033-estabilidade-para-uso-continuo.md)) |
@@ -40,6 +42,8 @@ Para outro ambiente (ex.: a empresa), crie `infra/env/.env.<nome>` só com o que
 | `JENKINS_BRANCH` | não | `main,master,develop` | Branch preferida quando o componente é multibranch |
 | `JENKINS_JOBS_COMPONENTES` | não | — | Exceções `componente=caminho/do/job`, separadas por `;` |
 | `JENKINS_PARAMS` | não | — | Parâmetros padrão do job, separados por `;`. Ex.: `AMBIENTE=des;TAGS=@smoke` |
+| `JENKINS_PERGUNTAR` | não | — | Parâmetros sim/não que o `npm run zeus` pergunta no terminal antes de disparar. Ex.: `SalvarEvidencias` |
+| `PERGUNTAR` | não | `true` | Pergunta no terminal antes de criar casos de verdade. Na esteira (`CI`, `BUILD_NUMBER`) ou sem terminal não pergunta |
 | `BUILD_TIMEOUT_S` | não | `900` | Tempo máximo esperando fila e build |
 | `POLL_MS` | não | `2000` | Intervalo entre consultas ao Jenkins |
 

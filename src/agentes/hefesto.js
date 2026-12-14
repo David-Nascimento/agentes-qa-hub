@@ -8,10 +8,12 @@
 import { spawn } from 'node:child_process';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { criarClienteJenkins, caminhoJob, motivo } from '../integracoes/jenkins.js';
+import { criarClienteJenkins, caminhoJob, extrairCicloDoLog, motivo } from '../integracoes/jenkins.js';
 import { criarExecucaoGitHub } from '../integracoes/github-execucao.js';
 import { lerVariosJUnit, passouDoTeto } from '../core/junit.js';
 import { lerZip } from '../core/zip.js';
+import { ehPastaDoJenkins } from '../integracoes/jenkins.js';
+import { jobNaPasta } from './iris.js';
 import { logger } from '../core/log.js';
 import { erroCom } from '../core/erros.js';
 import { ambienteDoFilho } from '../core/ambiente-filho.js';
@@ -107,8 +109,22 @@ export function criarHefesto(cfg) {
 
   // retomar: { job, numero } de um build disparado antes de o escritório cair. Em vez de disparar outro,
   // acompanha esse até o fim (ADR 0033). aoIniciar: avisa o número assim que o Jenkins tira o build da fila.
-  async function viaJenkins(job, params, { retomar = null, aoIniciar = () => {} } = {}) {
+  // JENKINS_JOB que é pasta ou sigla: o WorkflowJob que roda dentro dela, pelos componentes da story ou pelo
+  // nome da pasta (main e master primeiro). Disparar a pasta não roda nada e o Jenkins não devolve a fila.
+  async function resolverJobAutomatico(job, story = {}) {
+    let classe = '';
+    try { classe = await jenkins.classeDoJob(job); } catch { return job; } // o disparo mostra o erro de verdade
+    if (!ehPastaDoJenkins(classe)) return job;
+    const r = jobNaPasta(job, story, { jobs: await jenkins.listarJobs(), mapa: cfg.jenkins.jobsComponentes, branches: cfg.jenkins.branches });
+    if (r.erro) throw erroCom(`Hefesto: ${r.erro}`, 'configuracao', r.acao);
+    if (r.itens.length > 1) throw erroCom(`Hefesto: a pasta ${job} tem um job por componente (${r.itens.map(i => i.job).join(', ')})`, 'configuracao', 'Rode pelo Zeus (ele roda um job por componente) ou aponte o JENKINS_JOB para um deles.');
+    log(`${job} é uma pasta: rodando ${r.itens[0].job} (${r.itens[0].motivo})`);
+    return r.itens[0].job;
+  }
+
+  async function viaJenkins(job, params, { retomar = null, aoIniciar = () => {}, story = {} } = {}) {
     if (!job) throw erroCom('Hefesto: nenhum job para rodar', 'configuracao', 'Defina JENKINS_JOB no .env (npm run hefesto -- jobs lista os nomes).');
+    if (!cfg.dryRun && !retomar) job = await resolverJobAutomatico(job, story);
     if (cfg.dryRun) {
       const q = Object.keys(params).length ? '?' + new URLSearchParams(params) : '';
       log(`[dry-run] dispararia ${job}${q}`);
@@ -132,7 +148,13 @@ export function criarHefesto(cfg) {
       build = await jenkins.aguardarFim(job, numero);
     }
     const casos = await jenkins.lerResultados(job, numero);
-    return { job, numero, resultado: resultadoDoJenkins(build.result, casos), duracaoMs: build.duration, url: build.url, casos };
+    // ZEPHYR_CYCLE=auto: o job criou o ciclo e imprimiu a chave no console
+    let ciclo = null;
+    if (cfg.zephyr?.cicloAuto) {
+      try { ciclo = extrairCicloDoLog(await jenkins.finalDoLog(job, numero, 262144)); } catch (e) { log(`não li o console de ${job} #${numero} (${e.message})`); }
+      log(ciclo ? `Ciclo ${ciclo} criado pelo job (ZEPHYR_CYCLE=auto)` : `${job} #${numero} não imprimiu "[TEST_CYCLE] [CHAVE]" no console`);
+    }
+    return { job, numero, resultado: resultadoDoJenkins(build.result, casos), duracaoMs: build.duration, url: build.url, casos, ...(cfg.zephyr?.cicloAuto ? { ciclo } : {}) };
   }
 
   async function viaGitHub(params) {
@@ -215,5 +237,5 @@ export function criarHefesto(cfg) {
     return viaJenkins(job, params, opcoes);
   }
 
-  return { executar, lerJUnit: viaJUnit, listarJobs: jenkins.listarJobs };
+  return { executar, lerJUnit: viaJUnit, listarJobs: jenkins.listarJobs, classeDoJob: jenkins.classeDoJob };
 }

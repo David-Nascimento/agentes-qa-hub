@@ -19,6 +19,7 @@ export function criarHermes(cfg) {
     criarCasos: autolico.criarCasos,
     buscarCasoExistente: autolico.buscarCasoExistente,
     gravarResultado: eudoro.gravarResultado,
+    vincularCiclo: eudoro.vincularCiclo,
   };
 }
 

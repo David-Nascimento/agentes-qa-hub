@@ -224,6 +224,28 @@ export function resolverJobs(modelo, story = {}, { jobs = null, mapa = {}, branc
   return { itens };
 }
 
+// JENKINS_JOB apontando para uma pasta (ou sigla) do Jenkins: disparar a pasta não roda nada (o Jenkins não
+// devolve a fila). Um job só dentro dela: é esse; vários: o do componente da story, como no JENKINS_JOB=auto. Puro.
+export function jobNaPasta(pasta, story = {}, { jobs = [], mapa = {}, branches } = {}) {
+  const dentro = jobs.filter(j => j.job.startsWith(`${pasta}/`));
+  if (!dentro.length) {
+    return { erro: `o JENKINS_JOB (${pasta}) é uma pasta do Jenkins sem job que rode dentro`, acao: 'aponte o JENKINS_JOB para o job (npm run hefesto -- jobs lista os caminhos)' };
+  }
+  if (dentro.length === 1) return { itens: [{ componente: null, job: dentro[0].job, motivo: `único job da pasta ${pasta}` }] };
+  const r = (story.componentes || []).length ? resolverJobs('auto', story, { jobs: dentro, mapa, branches }) : null;
+  if (r && !r.erro) return r;
+  // sem componente que resolva: o job com o nome da pasta (sigla) e, entre as branches, main e master primeiro
+  const sigla = slugDoComponente(pasta.split('/').pop());
+  const comNome = dentro.filter(j => j.job.slice(pasta.length + 1).split('/').some(s => slugDoComponente(s).includes(sigla)));
+  let cand = comNome.length ? comNome : dentro;
+  const ramo = j => normalizar(j.job.split('/').pop());
+  const pref = (branches || ['main', 'master', 'develop']).find(b => cand.some(j => ramo(j) === normalizar(b)));
+  if (pref) cand = cand.filter(j => ramo(j) === normalizar(pref));
+  if (cand.length === 1) return { itens: [{ componente: null, job: cand[0].job, motivo: `pasta ${pasta}${comNome.length ? ', pelo nome' : ''}${pref ? `, branch ${pref}` : ''}` }] };
+  const motivo = r?.erro || `${cand.length} jobs possíveis (${cand.slice(0, 4).map(j => j.job).join(', ')}${cand.length > 4 ? '…' : ''})`;
+  return { erro: `o JENKINS_JOB (${pasta}) é uma pasta com ${dentro.length} jobs: ${motivo}`, acao: r?.acao || 'marque o componente na story ou aponte o JENKINS_JOB para o job (npm run hefesto -- jobs lista os caminhos)' };
+}
+
 // ---------------------------------------------------------------- o agente
 export function criarIris(cfg) {
   const log = logger('Íris', cfg);

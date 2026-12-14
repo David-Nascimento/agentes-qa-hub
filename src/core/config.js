@@ -1,4 +1,6 @@
 // Configuração lida do ambiente (.env). Nenhum segredo fica no código.
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ehCredencialDoProjeto, lerNomesDeVariaveis } from './ambiente-filho.js';
 
 const env = process.env;
@@ -12,7 +14,8 @@ export const ehChaveDeStory = k => typeof k === 'string' && CHAVE_DE_STORY.test(
 // Jira Cloud (site .atlassian.net): autenticação basic (e-mail + token) e o Zephyr Scale é um app à parte,
 // com outra API (ainda não suportada: só o Zephyr Scale Server/Data Center)
 export const ehJiraCloud = url => /^https:\/\/[^/]+\.atlassian\.net(?:\/|$)/i.test(String(url || ''));
-const lista = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
+// listas aceitam vírgula ou ponto e vírgula: "a, b" e "a;b" dão o mesmo
+const lista = v => String(v || '').split(/[,;]/).map(s => s.trim()).filter(Boolean);
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
 
 // ---------------------------------------------------------------- ambientes (ADR 0019)
@@ -20,6 +23,24 @@ const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
 // Escolha com --ambiente empresa ou AMBIENTE=empresa. Puro: quem lê o arquivo é a CLI.
 // Os arquivos ficam em infra/env/ (ADR 0038). Na raiz ainda são lidos, com aviso, até alguém mover.
 export const PASTA_ENV = 'infra/env';
+
+// Raiz do agentes-qa-hub, de onde quer que o comando rode (o binário agentes-qa chamado de dentro de um
+// projeto de automação). fileURLToPath, e não URL.pathname: no Windows o pathname vem como /E:/…
+export const RAIZ_DO_HUB = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// eventos.jsonl e agentes.db ficam sempre na saida/ do hub: o painel acompanha os agentes mesmo quando o
+// comando roda em outro projeto. Os arquivos da story (saida/<STORY>/) ficam no projeto onde se rodou.
+export const saidaDoHub = (...partes) => join(RAIZ_DO_HUB, 'saida', ...partes);
+
+// Puro: qual .env o CLI carrega (sem passar por cima do que já veio do npm run ou do ambiente).
+// 1. infra/env/.env da pasta atual; 2. .env na raiz da pasta atual (antigo, com aviso);
+// 3. fora do hub e sem nenhum dos dois: o infra/env/.env do próprio hub.
+export function envParaCarregar({ existe, cwd = process.cwd(), raiz = RAIZ_DO_HUB }) {
+  const local = join(cwd, PASTA_ENV, '.env'), legado = join(cwd, '.env'), doHub = join(raiz, PASTA_ENV, '.env');
+  if (existe(local)) return { arquivo: local, legadoTambem: existe(legado) };
+  if (existe(legado)) return { arquivo: legado, legado: true };
+  if (resolve(cwd) !== resolve(raiz) && existe(doHub)) return { arquivo: doHub, doHub: true };
+  return null;
+}
 export function lerArquivoEnv(texto = '') {
   const vars = {};
   for (const bruta of String(texto).replace(/^\uFEFF/, '').split(/\r?\n/)) {
@@ -71,7 +92,14 @@ export function carregarConfig(e = env) {
     // Vazio = o mesmo servidor e as mesmas credenciais do Jira, como no Jira Server/Data Center.
     zephyr: {
       api: e.ZEPHYR_API_PATH || '/rest/atm/1.0',
-      cycle: e.ZEPHYR_CYCLE || '',
+      // ZEPHYR_CYCLE=auto: o próprio job cria o ciclo e imprime "[TEST_CYCLE] [CHAVE]" no console;
+      // o Hefesto lê a chave do log do build e o Hermes grava nesse ciclo
+      cycle: /^auto$/i.test((e.ZEPHYR_CYCLE || '').trim()) ? '' : (e.ZEPHYR_CYCLE || '').trim(),
+      cicloAuto: /^auto$/i.test((e.ZEPHYR_CYCLE || '').trim()),
+      // ligar o ciclo à story (issueKey do ciclo) quando todos os builds terminam SUCCESS
+      vincularCiclo: e.ZEPHYR_VINCULAR_CICLO !== 'false',
+      // campos próprios obrigatórios do caso de teste: "Automatizado=true;Plataforma=Web"
+      camposProprios: lerCamposProprios(e.ZEPHYR_CUSTOM_FIELDS),
       separado: !!url(e.ZEPHYR_URL),
       url: url(e.ZEPHYR_URL) || url(e.JIRA_URL) || 'http://localhost:8089',
       auth: url(e.ZEPHYR_URL) ? (e.ZEPHYR_AUTH === 'basic' ? 'basic' : 'bearer') : e.JIRA_AUTH === 'basic' ? 'basic' : 'bearer',
@@ -92,7 +120,11 @@ export function carregarConfig(e = env) {
       branches: lista(e.JENKINS_BRANCH).length ? lista(e.JENKINS_BRANCH) : ['main', 'master', 'develop'],
       // Parâmetros padrão do job, ex.: AMBIENTE=des;TAGS=@smoke;THREADS=2 (o --param da linha de comando vence)
       params: lerParams(e.JENKINS_PARAMS),
+      // parâmetros sim/não que o npm run zeus pergunta no terminal antes de disparar (ex.: SalvarEvidencias)
+      perguntar: lista(e.JENKINS_PERGUNTAR),
     },
+    // perguntas no terminal antes de criar casos e de disparar o job (só com terminal interativo e fora do CI)
+    perguntar: e.PERGUNTAR !== 'false',
     // GitHub Actions (leitura): token opcional para repositório público, obrigatório para privado
     github: {
       api: url(e.GITHUB_API) || 'https://api.github.com',
@@ -128,7 +160,7 @@ export function carregarConfig(e = env) {
       // enquanto um build roda, a próxima rodada vem mais cedo (s): dá para acompanhar a execução
       intervaloRodandoS: Math.max(5, num(e.ARGOS_INTERVALO_RODANDO_S, 15)),
       repos: lista(e.ARGOS_GITHUB_REPOS),
-      ciclos: lista(e.ARGOS_CICLOS).length ? lista(e.ARGOS_CICLOS) : lista(e.ZEPHYR_CYCLE),
+      ciclos: lista(e.ARGOS_CICLOS).length ? lista(e.ARGOS_CICLOS) : lista(e.ZEPHYR_CYCLE).filter(c => !/^auto$/i.test(c)),
       builds: Math.min(50, Math.max(3, num(e.ARGOS_BUILDS, 10))),
       fatorLento: Math.max(1.1, num(e.ARGOS_FATOR_LENTO, 1.5)),
       pasta: e.ARGOS_PASTA || 'saida/argos',
@@ -281,6 +313,19 @@ export function ehLocal(valor) {
   } catch {
     return false;
   }
+}
+
+// "Automatizado=true;Plataforma=Web" ou com vírgula entre os pares → { Automatizado: true, Plataforma: 'Web' }.
+// A vírgula só separa quando vem antes de outro "nome=": um valor com vírgula fica inteiro. true/false viram booleano.
+export function lerCamposProprios(texto = '') {
+  const campos = {};
+  for (const par of String(texto).split(/;|,(?=\s*[^=,;]+=)/)) {
+    const i = par.indexOf('=');
+    if (i <= 0) continue;
+    const v = par.slice(i + 1).trim();
+    campos[par.slice(0, i).trim()] = /^(true|false)$/i.test(v) ? v.toLowerCase() === 'true' : v;
+  }
+  return campos;
 }
 
 // "A=1;B=x y" → { A: '1', B: 'x y' }. Separador ; porque as tags do Karate podem ter vírgula.

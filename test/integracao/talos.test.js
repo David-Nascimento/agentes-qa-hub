@@ -1,7 +1,7 @@
 // Talos (ADR 0037) contra o mock: compara builds do Jenkins (só leitura), dois JUnit e entra no fluxo do Zeus.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -72,9 +72,13 @@ test('dois JUnit de qualquer executor', async () => {
 });
 
 test('CLI: npm run talos -- comparar sai com 1 quando há regressão', async () => {
+  // fora do hub e sem .env, o CLI usaria o infra/env/.env do hub (o da máquina): um .env vazio na pasta
+  // isola o teste, e os eventos ficam desligados para não ir para a saida/ do hub
+  await mkdir(join(pasta, 'infra', 'env'), { recursive: true });
+  await writeFile(join(pasta, 'infra', 'env', '.env'), '');
   // spawn assíncrono: o mock roda neste mesmo processo e precisa do laço de eventos livre
   const filho = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(process.cwd(), 'src/cli/index.js'), 'talos', 'comparar', 'karate-api-tests', '5', '6'], {
-    cwd: pasta, env: { PATH: process.env.PATH, ...env({ BANCO: 'off' }) },
+    cwd: pasta, env: { PATH: process.env.PATH, ...env({ BANCO: 'off', EVENTOS: 'off' }) },
   });
   let stdout = '', stderr = '';
   filho.stdout.on('data', d => { stdout += d; });

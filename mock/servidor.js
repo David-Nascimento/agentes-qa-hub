@@ -68,7 +68,7 @@ export function criarMock({
 } = {}) {
   let estado;
   const reset = () => {
-    estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], issues: [], colunas: {}, escritas: 0, seq: { caso: 0, fila: 0, build: 0, resultado: 0 } };
+    estado = { casos: [], resultados: [], fila: [], builds: [], ia: [], issues: [], colunas: {}, ciclos: {}, escritas: 0, seq: { caso: 0, fila: 0, build: 0, resultado: 0 } };
     if (historico) semearHistorico(estado);
   };
   reset();
@@ -338,7 +338,14 @@ export function criarMock({
     if (m && req.method === 'GET') {
       const ciclo = decodeURIComponent(m[1]);
       const itens = estado.resultados.filter(r => r.ciclo === ciclo);
-      return json(res, 200, { key: ciclo, name: 'Ciclo do mock', status: 'In Progress', items: itens });
+      return json(res, 200, { key: ciclo, projectKey: 'PROJ', name: 'Ciclo do mock', status: 'In Progress', ...(estado.ciclos[ciclo] ? { issueKey: estado.ciclos[ciclo] } : {}), items: itens });
+    }
+    if (m && req.method === 'PUT') {
+      // como no Zephyr Server: sem projectKey e name o PUT do ciclo responde 500
+      const b = await lerCorpo(req);
+      if (!b.projectKey || !b.name) return json(res, 500, { message: 'projectKey e name são obrigatórios' });
+      estado.ciclos[decodeURIComponent(m[1])] = b.issueKey || null;
+      return json(res, 200, {});
     }
     m = p.match(/^\/rest\/atm\/1\.0\/testrun\/([^/]+)\/testresults$/);
     if (m && req.method === 'GET') {
@@ -401,6 +408,8 @@ export function criarMock({
       const { job, resto } = lerJob(p.split('/').filter(Boolean));
       // job "nao-existe…" imita o 404 do Jenkins para nome errado no JENKINS_JOB
       if (!job || /^nao-existe/.test(job)) return json(res, 404, {});
+      // job "parametrizado…" imita o Jenkins com parâmetros: o /build sem parâmetro responde 400
+      if (req.method === 'POST' && resto[0] === 'build' && /^parametrizado/.test(job)) return json(res, 400, { message: 'Nothing is submitted' });
       if (req.method === 'POST' && (resto[0] === 'build' || resto[0] === 'buildWithParameters')) {
         const fila = ++estado.seq.fila;
         const numero = ++estado.seq.build;
@@ -422,8 +431,11 @@ export function criarMock({
       // GET /job/X/api/json: últimos builds do job (o Argos usa)
       if (resto[0] === 'api' && req.method === 'GET') {
         const builds = estado.builds.filter(b => b.job === job).sort((a, b) => b.numero - a.numero);
+        const pasta = ['Projetos', 'qa', 'Projetos/portal', 'Projetos/portal/web'].includes(job) ? 'com.cloudbees.hudson.plugins.folder.Folder'
+          : ['Projetos/auten', 'Projetos/gacc-gcli', 'Projetos/portal/web/e2e'].includes(job) ? 'org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject' : null;
         return json(res, 200, {
           name: job,
+          _class: pasta || 'org.jenkinsci.plugins.workflow.job.WorkflowJob',
           builds: builds.map(b => ({
             number: b.numero,
             building: !!b.rodando,
@@ -451,7 +463,7 @@ export function criarMock({
         const falhou = (build.resultado && build.resultado !== 'SUCCESS') || build.casos.some(c => c.status === 'FAILED');
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end([
-          'Started by timer', '[Pipeline] stage', '[Pipeline] { (Testes)', '+ mvn test -Dkarate.options=--tags @smoke',
+          'Started by timer', '[Pipeline] stage', '[Pipeline] { (Testes)', '[TEST_CYCLE] [PROJ-C7]', '+ mvn test -Dkarate.options=--tags @smoke',
           ...Array.from({ length: 50 }, (_, i) => `[INFO] linha ${i + 1} do log`),
           ...(build.log || (falhou ? ['[ERROR] Tests run: 4, Failures: 1', '[ERROR] status code was: 500, expected: 200'] : ['[INFO] Tests run: 4, Failures: 0'])),
           '[Pipeline] }', `Finished: ${build.resultado || (falhou ? 'UNSTABLE' : 'SUCCESS')}`,

@@ -22,6 +22,9 @@ Este guia liga os agentes ao Jenkins que **roda a sua suíte**. Para rodar os pr
 - Os nomes dos cenários no relatório precisam **conter a chave do caso** (`PROJ-T12 Login…`) ou ser **iguais** aos do `.feature`. O `.feature` gerado e o revisado já saem com a chave no nome.
 - Se o job clona o código do GitHub, a versão publicada na branch do job é a que roda. Código corrigido só na máquina não vale.
 
+- **Job com parâmetros:** se o `/build` responder HTTP 400, o Hefesto dispara pelo `/buildWithParameters` com os valores padrão do job. Para perguntar parâmetros sim/não no terminal antes de disparar (ex.: `SalvarEvidencias`), use `JENKINS_PERGUNTAR`.
+- **`JENKINS_JOB` numa pasta:** se o caminho é uma pasta (Folder ou multibranch), o Zeus procura o job que roda dentro dela: um só é esse; vários, o do componente da story.
+
 ## Ler o resultado
 
 A tabela do Hefesto mostra cada teste com status e tempo, e a seção **"Motivo das falhas"** traz a exceção tirada do stack trace do JUnit, não só a linha da feature.

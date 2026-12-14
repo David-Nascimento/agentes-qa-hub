@@ -36,6 +36,7 @@ Ficam em `src/integracoes/jira-zephyr.js`:
 | Listar campos | `GET /rest/api/2/issue/{key}?expand=names` |
 | Criar caso | `POST {ZEPHYR_API_PATH}/testcase` |
 | Gravar resultado | `POST {ZEPHYR_API_PATH}/testrun/{ciclo}/testcase/{caso}/testresult` |
+| Ligar o ciclo à story | `GET` e `PUT {ZEPHYR_API_PATH}/testrun/{ciclo}` (o `PUT` leva `projectKey`, `name` e `issueKey`) |
 
 `ZEPHYR_API_PATH` é `/rest/atm/1.0` por padrão. Confirme na documentação da versão do Zephyr Scale da empresa.
 
@@ -43,7 +44,9 @@ Ficam em `src/integracoes/jira-zephyr.js`:
 
 - **Rodar de novo não duplica casos.** Antes de criar cada caso, o Hermes procura no Zephyr (`testcase/search`, TQL `projectKey = "…" AND name = "…"`) um caso com o mesmo nome e o rótulo do cenário ou a story ligada, e reaproveita. Vale quando a story volta para "Em teste" ou roda sem o `.feature` revisado. Se a busca falhar na sua instância, ele avisa e cria; `HERMES_CONFERIR=false` desliga a busca.
 
-- O Zephyr da empresa pode exigir **campos obrigatórios próprios** (pasta, plataforma, "automatizado"). Se a criação do caso falhar com HTTP 400, a mensagem diz qual campo falta: o conteúdo do caso é montado em `src/agentes/hermes.js`.
+- O Zephyr da empresa pode exigir **campos obrigatórios próprios** (pasta, plataforma, "automatizado"). Declare em `ZEPHYR_CUSTOM_FIELDS` (ex.: `Automatizado=true;Plataforma=Web`). Se a criação do caso falhar com HTTP 400, a mensagem diz qual campo falta: o caso é montado pelo Autólico, em `src/agentes/hermes/autolico.js`.
+- **BDD só em inglês:** se o Zephyr responder HTTP 400 "Invalid BDD Script", o Autólico repete uma vez com Given/When/Then/And/But; o texto dos passos continua em português.
+- **Ciclo criado pelo job:** com `ZEPHYR_CYCLE=auto`, o job imprime `[TEST_CYCLE] [CHAVE]` no console e o Hermes grava nesse ciclo. Com todos os builds SUCCESS, o Eudoro liga o ciclo à story (`ZEPHYR_VINCULAR_CICLO=false` desliga).
 - Os testes que já existem no projeto de automação **não têm a chave do caso no nome**. Para o resultado voltar ao caso certo, o nome precisa ser igual ou conter `PROJ-T…`.
 
 ## Rede corporativa
