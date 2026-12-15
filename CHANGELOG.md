@@ -2,6 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.6.0] - 2026-12-15
+
+Cada cenário esperado precisa de evidência. Decisão em [ADR 0041](docs/adr/0041-evidencia-de-cada-cenario.md).
+
+### Alterado
+- **Cenário esperado sem resultado segura a aprovação:** se a story gerou 3 cenários e o relatório trouxe só 2 (ou um Esquema do Cenário veio com exemplo faltando), a execução não é aprovada, mesmo com o build verde. `situacao.json` fica `falhas` com `cenariosSemResultado`, a linha do resultado diz quantos não rodaram, o `resumo.md` avisa no topo e o painel mostra o build em amarelo.
+
 ## [1.5.0] - 2026-12-14
 
 Ajustes da validação num Jira, Zephyr Scale Server e Jenkins de empresa. Decisão em [ADR 0040](docs/adr/0040-validacao-na-empresa.md).

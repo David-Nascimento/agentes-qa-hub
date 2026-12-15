@@ -94,7 +94,7 @@ function atualizarPainel() {
     else if (h.bloqueado) { pill.className = 'pill bloq'; pill.textContent = 'bloqueada'; }
     else if (h.parcial === 'cenarios' || h.parcial === 'casos') { pill.className = 'pill ok'; pill.textContent = h.parcial === 'cenarios' ? 'cenários prontos' : 'casos criados'; }
     else if (h.totais.fail > 0 || h.resultado === 'FAILURE' || h.resultado === 'ABORTED') { pill.className = 'pill falha'; pill.textContent = h.totais.fail > 0 ? `${h.totais.pass} ok · ${h.totais.fail} falha` : `build ${h.resultado}`; }
-    else if (h.resultado === 'UNSTABLE' || (!(h.totais.pass > 0) && h.totais.skip > 0)) { pill.className = 'pill bloq'; pill.textContent = `instável · ${h.totais.pass ?? 0} ok${h.totais.skip ? ` · ${h.totais.skip} sem resultado` : ''}`; }
+    else if (h.resultado === 'UNSTABLE' || h.cenariosSemResultado > 0 || (!(h.totais.pass > 0) && h.totais.skip > 0)) { pill.className = 'pill bloq'; pill.textContent = `${h.cenariosSemResultado > 0 ? `${h.cenariosSemResultado} cenário(s) não rodou(aram)` : 'instável'} · ${h.totais.pass ?? 0} ok${h.totais.skip ? ` · ${h.totais.skip} sem resultado` : ''}`; }
     else { pill.className = 'pill ok'; pill.textContent = `${h.totais.pass ?? 0} ok`; }
     if (h.ref && todos.includes(h.ref)) {
       const b = document.createElement('button');

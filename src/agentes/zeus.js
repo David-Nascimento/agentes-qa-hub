@@ -131,6 +131,7 @@ export function resumoMarkdown(r) {
       ? [`- Qualidade dos critérios: ${r.qualidadeCriterios.pontos}/100 (${r.qualidadeCriterios.vagos} vago(s); veja avaliacao-criterios.md)`]
       : []),
     `- Resultado: ${r.totais.pass} ok · ${r.totais.fail} falha · ${r.totais.skip} sem resultado`,
+    ...(r.build && r.cenariosSemResultado ? [`- ⚠ ${r.cenariosSemResultado} cenário(s) esperado(s) sem resultado no relatório: a execução não é aprovada sem evidência de cada cenário`] : []),
     '',
     '| Caso | Cenário | Tipo | Status | Tempo |',
     '| --- | --- | --- | --- | --- |',
@@ -487,6 +488,8 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const usados = new Set(casados.flatMap(r => r.testes || [r.teste]).filter(Boolean));
   const naoCasados = multi ? [] : (build.casos || []).filter(t => !usados.has(t.nome)).map(t => t.nome);
   const semResultado = casados.filter(r => !r.encontrado).length;
+  // cenário esperado sem evidência (ADR 0041): não apareceu no relatório, ou o esquema veio com exemplo faltando
+  const cenariosSemResultado = semEvidencia(casados);
   if (!multi && semResultado && (build.casos || []).length) {
     log(`${semResultado} cenário(s) sem teste no relatório; ${naoCasados.length} teste(s) do relatório sem cenário${naoCasados.length ? ` (ex.: ${naoCasados.slice(0, 2).join('; ')})` : ''}. Veja resumo.md`);
   }
@@ -558,6 +561,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     titulo: story.titulo,
     ciclo,
     ...(gravar ? { gravados: gravados.size } : {}),
+    ...(simulado ? {} : { cenariosSemResultado }),
     ...(cicloVinculado ? { cicloVinculado } : {}),
     cenariosPor: textoRevisado !== null ? `revisado:${feature}` : gerado.origem,
     qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
@@ -594,6 +598,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     buildResultado: relatorio.build?.resultado || null,
     gravados: gravar ? gravados.size : 0,
     ...(cicloVinculado ? { cicloVinculado } : {}),
+    ...(!simulado && cenariosSemResultado ? { cenariosSemResultado } : {}),
   });
   return relatorio;
 }
@@ -626,8 +631,15 @@ export function execucaoComFalha(r) {
   if ((t.fail || 0) > 0) return true;
   const res = r.build?.resultado;
   if (res && res !== 'SUCCESS') return true;
+  // cenário que a story pediu e não voltou com resultado: o build verde não prova que ele rodou (ADR 0041)
+  if (r.build && (r.cenariosSemResultado || 0) > 0) return true;
   return !!r.build && !(t.pass > 0) && (t.skip || 0) + (t.blocked || 0) > 0;
 }
+
+// Puro: quantos cenários esperados ficaram sem evidência. Não achado no relatório (em nenhuma camada) ou
+// Esquema do Cenário com exemplo que não apareceu. Teste pulado pelo executor não entra aqui: esse já deixa
+// o build UNSTABLE.
+export const semEvidencia = casados => casados.filter(r => !r.encontrado || (r.exemplos?.faltam || 0) > 0).length;
 
 // uma linha por story: como terminou
 export function linhaDoResultado(story, r, erro = null) {
@@ -637,7 +649,8 @@ export function linhaDoResultado(story, r, erro = null) {
   if (r.parcial === 'casos') return `✓ ${story}: ${Object.keys(r.casos || {}).length} caso(s) no Zephyr (tarefa casos)`;
   if (r.bloqueado) return `⛔ ${story}: bloqueada${r.revisao && !r.revisao.aprovado ? ' pela Têmis' : ': revisar critérios'}`;
   const semResultado = (r.totais.skip || 0) + (r.totais.blocked || 0);
-  const build = r.build?.resultado && r.build.resultado !== 'SUCCESS' ? ` · build ${r.build.resultado}` : '';
+  const build = r.build?.resultado && r.build.resultado !== 'SUCCESS' ? ` · build ${r.build.resultado}`
+    : r.cenariosSemResultado ? ` · ${r.cenariosSemResultado} cenário(s) esperado(s) não rodaram` : '';
   return `${execucaoComFalha(r) ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha${semResultado ? ` · ${semResultado} sem resultado` : ''}${build}${r.parcial === 'executar' ? ' (sem gravar no ciclo)' : ''}`;
 }
 
@@ -659,7 +672,7 @@ export function situacaoDoFluxo(story, r, erro = null) {
   if (r.aguardandoAprovacao) return { ...base, situacao: 'aguardando_aprovacao', totais };
   if (r.bloqueado) return { ...base, situacao: 'bloqueada', totais };
   if (r.parcial === 'cenarios' || r.parcial === 'casos') return { ...base, situacao: 'parcial', tarefa: r.parcial, totais };
-  return { ...base, situacao: execucaoComFalha(r) ? 'falhas' : 'ok', totais, ...(r.build?.resultado ? { build: r.build.resultado } : {}), ...(r.parcial ? { tarefa: r.parcial } : {}) };
+  return { ...base, situacao: execucaoComFalha(r) ? 'falhas' : 'ok', totais, ...(r.build?.resultado ? { build: r.build.resultado } : {}), ...(r.cenariosSemResultado ? { cenariosSemResultado: r.cenariosSemResultado } : {}), ...(r.parcial ? { tarefa: r.parcial } : {}) };
 }
 
 // resumo do lote, uma linha por story

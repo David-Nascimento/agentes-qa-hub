@@ -74,7 +74,7 @@ Quando marcar: com o `.feature` revisado (`FEATURE`), ou quando o time confia no
 
 A descrição do build traz uma linha por story (`✓ PROJ-101: 4 ok · 0 falha`).
 
-O `situacao.json` também serve para outras ferramentas: `situacao` é `ok`, `parcial`, `falhas`, `aguardando_aprovacao`, `bloqueada` ou `erro`, com `totais`, `etapa` e uma `linha` pronta para mostrar.
+O `situacao.json` também serve para outras ferramentas: `situacao` é `ok`, `parcial`, `falhas`, `aguardando_aprovacao`, `bloqueada` ou `erro`, com `totais`, `etapa` e uma `linha` pronta para mostrar. `falhas` também vale para o build que não terminou SUCCESS e para o cenário esperado que não voltou no relatório (`cenariosSemResultado`, [ADR 0041](../adr/0041-evidencia-de-cada-cenario.md)): sem evidência, a story não é aprovada.
 
 ## 7. Primeira rodada
 
