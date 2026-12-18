@@ -234,6 +234,7 @@ async function main() {
         for (const c of falhas) console.log(`- ${c.nome}: ${c.erro.split('\n').find(l => l.trim()) .trim().slice(0, 300)}`);
       }
       console.log(`${r.job} #${r.numero ?? '-'}: ${r.resultado ?? 'simulado'}`);
+      if (r.relatorioVelho?.length) { console.log(`⚠ JUnit de outra execução: ${r.relatorioVelho.join(', ')}. Não é evidência desta execução.`); process.exitCode = 1; }
       break;
     }
     case 'zeus': {

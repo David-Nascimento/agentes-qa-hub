@@ -46,3 +46,4 @@ Cada decisão técnica relevante fica registrada aqui: o contexto, o que foi dec
 | [0040](0040-validacao-na-empresa.md) | Fail-closed na aprovação (UNSTABLE e sem resultado não são "ok"), incidente em build UNSTABLE, ciclo do Zephyr (auto e ligado à story), BDD em inglês, pasta e parâmetros do Jenkins, Node 22.9 | Aceito |
 | [0041](0041-evidencia-de-cada-cenario.md) | Cada cenário esperado precisa de evidência: cenário que não voltou no relatório (ou esquema com exemplo faltando) segura a aprovação | Aceito |
 | [0042](0042-tempo-zero-suspeito.md) | Teste aprovado em tempo zero (menos de `EVIDENCIA_TEMPO_MINIMO_MS`, padrão 5 ms) não é evidência: segura a aprovação e avisa no Zephyr | Aceito |
+| [0043](0043-relatorio-velho.md) | JUnit de outra execução não é evidência: o executor `local` compara com o início do comando e o `junit` com `EVIDENCIA_IDADE_MAXIMA_H` (padrão 24 h) | Aceito |

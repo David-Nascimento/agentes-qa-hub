@@ -132,6 +132,7 @@ export function resumoMarkdown(r) {
       : []),
     `- Resultado: ${r.totais.pass} ok · ${r.totais.fail} falha · ${r.totais.skip} sem resultado`,
     ...(r.build && r.cenariosSemResultado ? [`- ⚠ ${r.cenariosSemResultado} cenário(s) esperado(s) sem resultado no relatório: a execução não é aprovada sem evidência de cada cenário`] : []),
+    ...(r.build && (r.relatorioVelho || []).length ? [`- ⚠ JUnit de outra execução (${r.relatorioVelho.slice(0, 3).join(', ')}): gravado antes do comando ou velho demais, não é evidência desta execução`] : []),
     ...(r.build && r.cenariosSuspeitos ? [`- ⚠ ${r.cenariosSuspeitos} cenário(s) aprovado(s) em tempo zero, rápido demais para chegar ao serviço: ${(r.suspeitos || []).slice(0, 5).join('; ')}`] : []),
     '',
     '| Caso | Cenário | Tipo | Status | Tempo |',
@@ -496,6 +497,8 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const rapidos = rodaram.map(x => testesSuspeitos(x.build.casos || [], limiteMs));
   const suspeitos = simulado ? [] : cenariosSuspeitos(casados, new Set(rapidos.flatMap(x => [...x.nomes])));
   if (!simulado && limiteMs > 0 && rapidos.some(x => x.semTempo)) log('o relatório não traz o tempo dos testes (todos com 0 s): a regra do tempo zero não se aplica a ele');
+  // relatório velho (ADR 0043): o JUnit é de outra execução (antes do comando, ou passou da idade)
+  const relatorioVelho = simulado ? [] : [...new Set(rodaram.flatMap(x => x.build.relatorioVelho || []))];
   if (suspeitos.length) log(`${suspeitos.length} cenário(s) aprovado(s) em menos de ${limiteMs} ms, rápido demais para chegar ao serviço: ${suspeitos.slice(0, 3).map(s => s.nome).join('; ')}`);
   if (!multi && semResultado && (build.casos || []).length) {
     log(`${semResultado} cenário(s) sem teste no relatório; ${naoCasados.length} teste(s) do relatório sem cenário${naoCasados.length ? ` (ex.: ${naoCasados.slice(0, 2).join('; ')})` : ''}. Veja resumo.md`);
@@ -571,6 +574,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     ...(gravar ? { gravados: gravados.size } : {}),
     ...(simulado ? {} : { cenariosSemResultado }),
     ...(suspeitos.length ? { cenariosSuspeitos: suspeitos.length, suspeitos: suspeitos.map(s => s.nome) } : {}),
+    ...(relatorioVelho.length ? { relatorioVelho } : {}),
     ...(cicloVinculado ? { cicloVinculado } : {}),
     cenariosPor: textoRevisado !== null ? `revisado:${feature}` : gerado.origem,
     qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
@@ -609,6 +613,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     ...(cicloVinculado ? { cicloVinculado } : {}),
     ...(!simulado && cenariosSemResultado ? { cenariosSemResultado } : {}),
     ...(suspeitos.length ? { cenariosSuspeitos: suspeitos.length } : {}),
+    ...(relatorioVelho.length ? { relatorioVelho: relatorioVelho.length } : {}),
   });
   return relatorio;
 }
@@ -645,6 +650,8 @@ export function execucaoComFalha(r) {
   if (r.build && (r.cenariosSemResultado || 0) > 0) return true;
   // aprovado em tempo zero não prova que a chamada chegou ao serviço (ADR 0042)
   if (r.build && (r.cenariosSuspeitos || 0) > 0) return true;
+  // JUnit de outra execução não prova nada sobre esta (ADR 0043)
+  if (r.build && (r.relatorioVelho || []).length > 0) return true;
   return !!r.build && !(t.pass > 0) && (t.skip || 0) + (t.blocked || 0) > 0;
 }
 
@@ -679,6 +686,7 @@ export function linhaDoResultado(story, r, erro = null) {
     r.build?.resultado && r.build.resultado !== 'SUCCESS' ? `build ${r.build.resultado}` : null,
     r.cenariosSemResultado ? `${r.cenariosSemResultado} cenário(s) esperado(s) não rodaram` : null,
     r.cenariosSuspeitos ? `${r.cenariosSuspeitos} aprovado(s) em tempo zero` : null,
+    (r.relatorioVelho || []).length ? 'relatório de outra execução' : null,
   ].filter(Boolean);
   const build = motivos.length ? ` · ${motivos.join(' · ')}` : '';
   return `${execucaoComFalha(r) ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha${semResultado ? ` · ${semResultado} sem resultado` : ''}${build}${r.parcial === 'executar' ? ' (sem gravar no ciclo)' : ''}`;
@@ -702,7 +710,7 @@ export function situacaoDoFluxo(story, r, erro = null) {
   if (r.aguardandoAprovacao) return { ...base, situacao: 'aguardando_aprovacao', totais };
   if (r.bloqueado) return { ...base, situacao: 'bloqueada', totais };
   if (r.parcial === 'cenarios' || r.parcial === 'casos') return { ...base, situacao: 'parcial', tarefa: r.parcial, totais };
-  return { ...base, situacao: execucaoComFalha(r) ? 'falhas' : 'ok', totais, ...(r.build?.resultado ? { build: r.build.resultado } : {}), ...(r.cenariosSemResultado ? { cenariosSemResultado: r.cenariosSemResultado } : {}), ...(r.cenariosSuspeitos ? { cenariosSuspeitos: r.cenariosSuspeitos } : {}), ...(r.parcial ? { tarefa: r.parcial } : {}) };
+  return { ...base, situacao: execucaoComFalha(r) ? 'falhas' : 'ok', totais, ...(r.build?.resultado ? { build: r.build.resultado } : {}), ...(r.cenariosSemResultado ? { cenariosSemResultado: r.cenariosSemResultado } : {}), ...(r.cenariosSuspeitos ? { cenariosSuspeitos: r.cenariosSuspeitos } : {}), ...((r.relatorioVelho || []).length ? { relatorioVelho: r.relatorioVelho } : {}), ...(r.parcial ? { tarefa: r.parcial } : {}) };
 }
 
 // resumo do lote, uma linha por story

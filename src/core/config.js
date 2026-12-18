@@ -210,7 +210,8 @@ export function carregarConfig(e = env) {
     // arquivo de eventos para o painel; o CLI liga (saida/eventos.jsonl), os testes deixam desligado
     eventos: { arquivo: e.EVENTOS_ARQUIVO || '' },
     // ADR 0042: teste aprovado em menos que isso (ms) não é evidência de que chegou ao serviço; 0 desliga
-    evidencia: { tempoMinimoMs: Math.max(0, num(e.EVIDENCIA_TEMPO_MINIMO_MS, 5)) },
+    // ADR 0043: JUnit pronto (EXECUTOR=junit) mais velho que isso (horas) é de outra execução; 0 desliga
+    evidencia: { tempoMinimoMs: Math.max(0, num(e.EVIDENCIA_TEMPO_MINIMO_MS, 5)), idadeMaximaH: Math.max(0, num(e.EVIDENCIA_IDADE_MAXIMA_H, 24)) },
     // banco do escritório (ADR 0026): o CLI liga (saida/agentes.db); os testes, só com BANCO_ARQUIVO
     banco: { arquivo: e.BANCO_ARQUIVO || '' },
     // Cairós: stories que caem nas colunas de teste do Jira entram sozinhas na fila (ADR 0032)

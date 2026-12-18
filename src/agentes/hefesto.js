@@ -63,6 +63,15 @@ export function resultadoDoJenkins(resultado, casos = []) {
   return resultado;
 }
 
+// Puro (ADR 0043): os arquivos de JUnit que não são desta execução. Com `desde` (o comando local começou),
+// é velho o arquivo gravado antes disso; com `idadeMaximaMs` (JUnit pronto), o que passou da idade.
+// A folga cobre a diferença de relógio entre o comando e o disco.
+export function arquivosVelhos(arquivos = [], { desde = null, idadeMaximaMs = 0, agora = Date.now(), folgaMs = 2000 } = {}) {
+  return arquivos
+    .filter(a => (desde != null && a.mtimeMs < desde - folgaMs) || (idadeMaximaMs > 0 && agora - a.mtimeMs > idadeMaximaMs))
+    .map(a => a.nome);
+}
+
 // arquivo.xml | pasta (todos os .xml, recursivo até 3 níveis) | pasta/*.xml
 export async function arquivosJUnit(caminho, base = process.cwd()) {
   let alvo = isAbsolute(caminho) ? caminho : resolve(base, caminho);
@@ -99,12 +108,18 @@ export function criarHefesto(cfg) {
   async function lerArquivos(caminho, base) {
     const arquivos = await arquivosJUnit(caminho, base);
     if (!arquivos.length) throw erroCom(`Hefesto: nenhum .xml em ${caminho}`, 'configuracao', 'Ligue o reporter JUnit do executor e confira o EXECUTOR_JUNIT.');
-    const tamanhos = await Promise.all(arquivos.map(async f => ({ nome: f, bytes: (await stat(f)).size })));
+    const tamanhos = await Promise.all(arquivos.map(async f => { const s = await stat(f); return { nome: f, bytes: s.size, mtimeMs: s.mtimeMs }; }));
     const teto = passouDoTeto(tamanhos);
     if (teto) throw erroCom(`Hefesto: JUnit grande demais: ${teto}`, 'dados', 'Confira o EXECUTOR_JUNIT: ele deve apontar só para os .xml do relatório de testes.');
     const textos = await Promise.all(arquivos.map(async f => ({ nome: f, texto: await readFile(f, 'utf8') })));
     log(`JUnit: ${arquivos.length} arquivo(s) em ${caminho}`);
-    return lerVariosJUnit(textos);
+    return { casos: lerVariosJUnit(textos), arquivos: tamanhos };
+  }
+  // relatório velho (ADR 0043): avisa e devolve os nomes, para o Zeus não aprovar a execução
+  function conferirIdade(arquivos, opcoes) {
+    const velhos = arquivosVelhos(arquivos, opcoes).map(f => basename(f));
+    if (velhos.length) log(`JUnit de outra execução: ${velhos.slice(0, 3).join(', ')}${velhos.length > 3 ? ` e mais ${velhos.length - 3}` : ''} ${opcoes.desde != null ? 'foi gravado antes de o comando começar' : `tem mais de ${cfg.evidencia?.idadeMaximaH ?? 24} h`}`);
+    return velhos.length ? { relatorioVelho: velhos } : {};
   }
 
   // retomar: { job, numero } de um build disparado antes de o escritório cair. Em vez de disparar outro,
@@ -210,23 +225,27 @@ export function criarHefesto(cfg) {
       return { simulado: true, job, casos: [] };
     }
     log(`Rodando "${comando}" em ${resolve(pasta)}`);
+    const inicio = Date.now();
     const r = await rodarComando(comando, pasta, variaveis);
-    let casos;
+    let casos, idade = {};
     try {
-      casos = await lerArquivos(cfg.executor.junit, pasta);
+      const lidos = await lerArquivos(cfg.executor.junit, pasta);
+      casos = lidos.casos;
+      idade = conferirIdade(lidos.arquivos, { desde: inicio });
     } catch (e) {
       if (r.codigo !== 0) {
         throw erroCom(`Hefesto: o comando terminou com código ${r.codigo} e não gerou o JUnit${r.saida.length ? ` · ${r.saida.at(-1).slice(0, 160)}` : ''}`, 'fluxo', 'Rode o comando no terminal para ver o erro completo e confira o EXECUTOR_JUNIT.');
       }
       throw e;
     }
-    return { job, numero: null, resultado: resultadoGeral(casos, r.codigo === 0), duracaoMs: r.duracaoMs, url: '', casos };
+    return { job, numero: null, resultado: resultadoGeral(casos, r.codigo === 0), duracaoMs: r.duracaoMs, url: '', casos, ...idade };
   }
 
   // só lê: vale para o resultado de qualquer pipeline (baixado ou numa pasta compartilhada)
   async function viaJUnit(caminho = cfg.executor.junit) {
-    const casos = await lerArquivos(caminho);
-    return { job: `JUnit · ${basename(caminho)}`, numero: null, resultado: resultadoGeral(casos), duracaoMs: casos.reduce((a, c) => a + c.duracao * 1000, 0), url: '', casos, simulado: cfg.dryRun };
+    const { casos, arquivos } = await lerArquivos(caminho);
+    const idade = conferirIdade(arquivos, { idadeMaximaMs: (cfg.evidencia?.idadeMaximaH ?? 24) * 3600000 });
+    return { job: `JUnit · ${basename(caminho)}`, numero: null, resultado: resultadoGeral(casos), duracaoMs: casos.reduce((a, c) => a + c.duracao * 1000, 0), url: '', casos, simulado: cfg.dryRun, ...idade };
   }
 
   async function executar(job = cfg.jenkins.job, extras = {}, opcoes = {}) {

@@ -2,6 +2,13 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.8.0] - 2026-12-18
+
+JUnit de outra execução não é evidência. Decisão em [ADR 0043](docs/adr/0043-relatorio-velho.md).
+
+### Adicionado
+- **Relatório velho:** no `EXECUTOR=local`, o JUnit gravado antes de o comando começar; no `EXECUTOR=junit`, o com mais de `EVIDENCIA_IDADE_MAXIMA_H` horas (padrão 24). A execução não é aprovada: `situacao.json` com `relatorioVelho`, linha do resultado, aviso no `resumo.md`, painel em amarelo e `npm run hefesto` com código 1.
+
 ## [1.7.0] - 2026-12-18
 
 Teste aprovado em tempo zero não é evidência. Decisão em [ADR 0042](docs/adr/0042-tempo-zero-suspeito.md).

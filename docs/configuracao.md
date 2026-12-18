@@ -43,6 +43,7 @@ Para outro ambiente (ex.: a empresa), crie `infra/env/.env.<nome>` só com o que
 | `JENKINS_JOBS_COMPONENTES` | não | — | Exceções `componente=caminho/do/job`, separadas por `;` |
 | `JENKINS_PARAMS` | não | — | Parâmetros padrão do job, separados por `;`. Ex.: `AMBIENTE=des;TAGS=@smoke` |
 | `EVIDENCIA_TEMPO_MINIMO_MS` | não | `5` | Teste aprovado em menos que isso (ms) não conta como evidência: rápido demais para chegar ao serviço. `0` desliga ([ADR 0042](adr/0042-tempo-zero-suspeito.md)) |
+| `EVIDENCIA_IDADE_MAXIMA_H` | não | `24` | Com `EXECUTOR=junit`, o JUnit mais velho que isso (horas) é de outra execução e não aprova. `0` desliga. No `EXECUTOR=local`, vale o início do comando ([ADR 0043](adr/0043-relatorio-velho.md)) |
 | `JENKINS_PERGUNTAR` | não | — | Parâmetros sim/não que o `npm run zeus` pergunta no terminal antes de disparar. Ex.: `SalvarEvidencias` |
 | `PERGUNTAR` | não | `true` | Pergunta no terminal antes de criar casos de verdade. Na esteira (`CI`, `BUILD_NUMBER`) ou sem terminal não pergunta |
 | `BUILD_TIMEOUT_S` | não | `900` | Tempo máximo esperando fila e build |

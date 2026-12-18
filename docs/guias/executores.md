@@ -116,3 +116,7 @@ npm run hefesto -- junit E:\resultados                       # mostra o que leu,
 | `Cenário não encontrado no relatório do GitHub Actions` | O título do teste não tem a chave nem o nome do cenário |
 
 Antes da etapa 1, a Têmis confere o `.env` do executor escolhido (repositório, workflow e token; comando e caminho do JUnit) e para tudo se faltar algo.
+
+## Relatório de outra execução
+
+O Hefesto confere a data do JUnit ([ADR 0043](../adr/0043-relatorio-velho.md)). No `local`, o arquivo gravado antes de o comando começar é da execução anterior (o comando falhou antes de gravar?). No `junit`, o arquivo com mais de `EVIDENCIA_IDADE_MAXIMA_H` horas (padrão 24). Nos dois casos a execução não é aprovada, e o motivo aparece na linha do resultado e no resumo.
