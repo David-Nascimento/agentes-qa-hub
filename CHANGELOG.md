@@ -2,6 +2,14 @@
 
 Mudanças relevantes do projeto. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.7.0] - 2026-12-18
+
+Teste aprovado em tempo zero não é evidência. Decisão em [ADR 0042](docs/adr/0042-tempo-zero-suspeito.md).
+
+### Adicionado
+- **Tempo zero suspeito:** cenário aprovado por um teste que passou em menos de `EVIDENCIA_TEMPO_MINIMO_MS` (padrão 5 ms), rápido demais para a chamada ter chegado ao serviço, segura a aprovação mesmo com o build verde. A linha do resultado e o `resumo.md` dizem quais cenários, o `situacao.json` leva `cenariosSuspeitos`, o painel mostra o build em amarelo e o comentário do resultado no Zephyr ganha `[suspeito: …]`. Relatório sem tempo (todos com 0 s) fica de fora, com aviso; `0` desliga.
+- Mock: `rapido` (ou `MOCK_RAPIDO`) faz um caso "passar" em 1 ms.
+
 ## [1.6.0] - 2026-12-15
 
 Cada cenário esperado precisa de evidência. Decisão em [ADR 0041](docs/adr/0041-evidencia-de-cada-cenario.md).

@@ -58,6 +58,7 @@ function lerBugs(texto = '') {
 
 export function criarMock({
   falhar = process.env.MOCK_FALHAR ?? 'bloque',
+  rapido = process.env.MOCK_RAPIDO || '', // trecho do nome: esse caso "passa" em 1 ms, como a chamada que nem chega ao serviço
   exigirCrumb = process.env.MOCK_CRUMB === 'true', // imita o Jenkins com login por senha (CSRF ligado)
   ia = process.env.MOCK_IA || 'ok', // ok | parcial (deixa o critério 2 sem cenário) | quebrado (resposta sem JSON)
   // bugs ligados aos casos (triagem): { bloque: ['PROJ-88'] } = caso com "bloque" no nome tem o PROJ-88 ligado
@@ -421,7 +422,7 @@ export function criarMock({
             name: `${c.key} ${c.name}`,
             className: job,
             status: falha ? 'FAILED' : 'PASSED',
-            duration: +(0.4 + (c.name.length % 7) / 10).toFixed(2),
+            duration: rapido && c.name.toLowerCase().includes(rapido.toLowerCase()) ? 0.001 : +(0.4 + (c.name.length % 7) / 10).toFixed(2),
             errorDetails: falha ? 'Esperava a conta bloqueada, mas o login foi aceito' : null,
           };
         });

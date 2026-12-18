@@ -109,7 +109,7 @@ function gargalo(f) {
 }
 // terminou com 0 ok e algum teste pulado ou sem resultado: tão duvidoso quanto UNSTABLE (amarelo)
 // ou com cenário esperado que não voltou no relatório (ADR 0041)
-const semAprovado = f => !!(f.fim && ((f.cenariosSemResultado || 0) > 0 || (f.totais && !(f.totais.pass > 0) && (f.totais.skip || 0) + (f.totais.blocked || 0) > 0)));
+const semAprovado = f => !!(f.fim && ((f.cenariosSemResultado || 0) > 0 || (f.cenariosSuspeitos || 0) > 0 || (f.totais && !(f.totais.pass > 0) && (f.totais.skip || 0) + (f.totais.blocked || 0) > 0)));
 // situação de cada etapa de uma story: feita, agora, erro, bloqueada (barrada ou esperando aprovação),
 // instavel (build UNSTABLE) ou falta. Etapa que não aconteceu fica cinza (falta), não verde: casos sem
 // nenhum caso criado nem reaproveitado, e a gravação sem nada gravado (tarefa executar ou ciclo vazio).
@@ -206,9 +206,9 @@ function aplicar(e, recente) {
       marcar(e.agente || 'Hefesto', e.fail > 0 || e.resultado === 'FAILURE' ? 'erro' : 'ok', t, 8000);
       break;
     case 'fluxo_fim':
-      if (f) { fecharEtapa(f, ts); f.fim = true; f.totais = e.totais; f.etapa = e.bloqueado || e.parcial ? f.etapa : 5; f.ativo = null; f.bloqueado = !!e.bloqueado; f.parcial = e.parcial || null; f.resultado = e.buildResultado || null; f.gravados = e.gravados ?? null; f.cenariosSemResultado = e.cenariosSemResultado || 0; }
+      if (f) { fecharEtapa(f, ts); f.fim = true; f.totais = e.totais; f.etapa = e.bloqueado || e.parcial ? f.etapa : 5; f.ativo = null; f.bloqueado = !!e.bloqueado; f.parcial = e.parcial || null; f.resultado = e.buildResultado || null; f.gravados = e.gravados ?? null; f.cenariosSemResultado = e.cenariosSemResultado || 0; f.cenariosSuspeitos = e.cenariosSuspeitos || 0; }
       if (!replay) {
-        historico.unshift({ story: e.story, titulo: e.titulo || f?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? f?.pontos, build: e.build, resultado: e.buildResultado || f?.build?.resultado || null, cenariosSemResultado: e.cenariosSemResultado || 0, bloqueado: !!e.bloqueado, motivo: e.motivo || null, parcial: e.parcial || null, triagem: e.triagem || f?.triagem || null, ts, gargalo: gargalo(f), ref: e });
+        historico.unshift({ story: e.story, titulo: e.titulo || f?.titulo || '', totais: e.totais || {}, pontos: e.pontos ?? f?.pontos, build: e.build, resultado: e.buildResultado || f?.build?.resultado || null, cenariosSemResultado: e.cenariosSemResultado || 0, cenariosSuspeitos: e.cenariosSuspeitos || 0, bloqueado: !!e.bloqueado, motivo: e.motivo || null, parcial: e.parcial || null, triagem: e.triagem || f?.triagem || null, ts, gargalo: gargalo(f), ref: e });
         historico.splice(30);
       }
       if (!algumaRodando(e.story)) for (const n of ORDEM) if (estado[n].situacao === 'trabalhando') marcar(n, 'ocioso', t); else estado[n].ultimo = t;

@@ -132,6 +132,7 @@ export function resumoMarkdown(r) {
       : []),
     `- Resultado: ${r.totais.pass} ok · ${r.totais.fail} falha · ${r.totais.skip} sem resultado`,
     ...(r.build && r.cenariosSemResultado ? [`- ⚠ ${r.cenariosSemResultado} cenário(s) esperado(s) sem resultado no relatório: a execução não é aprovada sem evidência de cada cenário`] : []),
+    ...(r.build && r.cenariosSuspeitos ? [`- ⚠ ${r.cenariosSuspeitos} cenário(s) aprovado(s) em tempo zero, rápido demais para chegar ao serviço: ${(r.suspeitos || []).slice(0, 5).join('; ')}`] : []),
     '',
     '| Caso | Cenário | Tipo | Status | Tempo |',
     '| --- | --- | --- | --- | --- |',
@@ -490,6 +491,12 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
   const semResultado = casados.filter(r => !r.encontrado).length;
   // cenário esperado sem evidência (ADR 0041): não apareceu no relatório, ou o esquema veio com exemplo faltando
   const cenariosSemResultado = semEvidencia(casados);
+  // aprovado em tempo zero (ADR 0042): passou rápido demais para a chamada ter chegado ao serviço
+  const limiteMs = cfg.evidencia?.tempoMinimoMs ?? 5;
+  const rapidos = rodaram.map(x => testesSuspeitos(x.build.casos || [], limiteMs));
+  const suspeitos = simulado ? [] : cenariosSuspeitos(casados, new Set(rapidos.flatMap(x => [...x.nomes])));
+  if (!simulado && limiteMs > 0 && rapidos.some(x => x.semTempo)) log('o relatório não traz o tempo dos testes (todos com 0 s): a regra do tempo zero não se aplica a ele');
+  if (suspeitos.length) log(`${suspeitos.length} cenário(s) aprovado(s) em menos de ${limiteMs} ms, rápido demais para chegar ao serviço: ${suspeitos.slice(0, 3).map(s => s.nome).join('; ')}`);
   if (!multi && semResultado && (build.casos || []).length) {
     log(`${semResultado} cenário(s) sem teste no relatório; ${naoCasados.length} teste(s) do relatório sem cenário${naoCasados.length ? ` (ex.: ${naoCasados.slice(0, 2).join('; ')})` : ''}. Veja resumo.md`);
   }
@@ -535,7 +542,8 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
       if (!r.chave || (multi && !Object.keys(r.camadas).length)) continue;
       const marca = r.triagem && r.triagem.tipo !== 'voltou' ? `[falha ${ROTULO[r.triagem.tipo]}${r.triagem.bug ? `: ${r.triagem.bug}` : ''}] ` : '';
       const ex = r.exemplos ? ` · exemplos: ${r.exemplos.pass} ok, ${r.exemplos.fail} falha de ${Math.max(r.exemplos.esperado || 0, r.exemplos.total)}${r.exemplos.faltam ? ` (${r.exemplos.faltam} sem resultado)` : ''}` : '';
-      const comentario = `${origemTexto}${ex}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
+      const rapido = suspeitos.some(s => s.nome === r.nome && s.chave === r.chave) ? ` — [suspeito: aprovado em menos de ${limiteMs} ms]` : '';
+      const comentario = `${origemTexto}${ex}${rapido}${r.erro ? ` — ${marca}${r.erro.slice(0, multi ? 400 : 200)}` : ''}`;
       if (gravados.has(r.chave)) continue; // já gravado antes de o pedido cair: não grava duas vezes
       await hermes.gravarResultado(r.chave, r, { comentario, ciclo });
       gravados.add(r.chave);
@@ -562,6 +570,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     ciclo,
     ...(gravar ? { gravados: gravados.size } : {}),
     ...(simulado ? {} : { cenariosSemResultado }),
+    ...(suspeitos.length ? { cenariosSuspeitos: suspeitos.length, suspeitos: suspeitos.map(s => s.nome) } : {}),
     ...(cicloVinculado ? { cicloVinculado } : {}),
     cenariosPor: textoRevisado !== null ? `revisado:${feature}` : gerado.origem,
     qualidadeCriterios: { pontos: avaliacao.pontos, ok: avaliacao.ok, atencao: avaliacao.atencao, vagos: avaliacao.vagos },
@@ -599,6 +608,7 @@ async function fluxo(cfg, storyKey, { saida = 'saida', params = {}, feature = nu
     gravados: gravar ? gravados.size : 0,
     ...(cicloVinculado ? { cicloVinculado } : {}),
     ...(!simulado && cenariosSemResultado ? { cenariosSemResultado } : {}),
+    ...(suspeitos.length ? { cenariosSuspeitos: suspeitos.length } : {}),
   });
   return relatorio;
 }
@@ -633,12 +643,28 @@ export function execucaoComFalha(r) {
   if (res && res !== 'SUCCESS') return true;
   // cenário que a story pediu e não voltou com resultado: o build verde não prova que ele rodou (ADR 0041)
   if (r.build && (r.cenariosSemResultado || 0) > 0) return true;
+  // aprovado em tempo zero não prova que a chamada chegou ao serviço (ADR 0042)
+  if (r.build && (r.cenariosSuspeitos || 0) > 0) return true;
   return !!r.build && !(t.pass > 0) && (t.skip || 0) + (t.blocked || 0) > 0;
 }
 
 // Puro: quantos cenários esperados ficaram sem evidência. Não achado no relatório (em nenhuma camada) ou
 // Esquema do Cenário com exemplo que não apareceu. Teste pulado pelo executor não entra aqui: esse já deixa
 // o build UNSTABLE.
+// Puro: os testes aprovados rápido demais para terem chegado ao serviço (ADR 0042). Um relatório em que todo
+// teste vem com tempo 0 não mede tempo (reporter sem "time"): aí a regra não se aplica e isso é dito.
+export function testesSuspeitos(casos = [], limiteMs = 5) {
+  if (!(limiteMs > 0) || !casos.length) return { nomes: new Set(), semTempo: false };
+  if (casos.every(c => !(c.duracao > 0))) return { nomes: new Set(), semTempo: true };
+  return { nomes: new Set(casos.filter(c => c.status === 'pass' && (c.duracao || 0) * 1000 < limiteMs).map(c => c.nome)), semTempo: false };
+}
+// Puro: os cenários aprovados cuja evidência é um teste suspeito (simples, exemplo de esquema ou camada)
+export function cenariosSuspeitos(casados = [], nomes = new Set()) {
+  if (!nomes.size) return [];
+  const testesDe = r => [r.teste, ...(r.testes || []), ...Object.values(r.camadas || {}).flatMap(x => [x.teste, ...(x.testes || [])])].filter(Boolean);
+  return casados.filter(r => r.status === 'pass' && testesDe(r).some(n => nomes.has(n))).map(r => ({ nome: r.nome, chave: r.chave || null }));
+}
+
 export const semEvidencia = casados => casados.filter(r => !r.encontrado || (r.exemplos?.faltam || 0) > 0).length;
 
 // uma linha por story: como terminou
@@ -649,8 +675,12 @@ export function linhaDoResultado(story, r, erro = null) {
   if (r.parcial === 'casos') return `✓ ${story}: ${Object.keys(r.casos || {}).length} caso(s) no Zephyr (tarefa casos)`;
   if (r.bloqueado) return `⛔ ${story}: bloqueada${r.revisao && !r.revisao.aprovado ? ' pela Têmis' : ': revisar critérios'}`;
   const semResultado = (r.totais.skip || 0) + (r.totais.blocked || 0);
-  const build = r.build?.resultado && r.build.resultado !== 'SUCCESS' ? ` · build ${r.build.resultado}`
-    : r.cenariosSemResultado ? ` · ${r.cenariosSemResultado} cenário(s) esperado(s) não rodaram` : '';
+  const motivos = [
+    r.build?.resultado && r.build.resultado !== 'SUCCESS' ? `build ${r.build.resultado}` : null,
+    r.cenariosSemResultado ? `${r.cenariosSemResultado} cenário(s) esperado(s) não rodaram` : null,
+    r.cenariosSuspeitos ? `${r.cenariosSuspeitos} aprovado(s) em tempo zero` : null,
+  ].filter(Boolean);
+  const build = motivos.length ? ` · ${motivos.join(' · ')}` : '';
   return `${execucaoComFalha(r) ? '✗' : '✓'} ${story}: ${r.totais.pass} ok · ${r.totais.fail} falha${semResultado ? ` · ${semResultado} sem resultado` : ''}${build}${r.parcial === 'executar' ? ' (sem gravar no ciclo)' : ''}`;
 }
 
@@ -672,7 +702,7 @@ export function situacaoDoFluxo(story, r, erro = null) {
   if (r.aguardandoAprovacao) return { ...base, situacao: 'aguardando_aprovacao', totais };
   if (r.bloqueado) return { ...base, situacao: 'bloqueada', totais };
   if (r.parcial === 'cenarios' || r.parcial === 'casos') return { ...base, situacao: 'parcial', tarefa: r.parcial, totais };
-  return { ...base, situacao: execucaoComFalha(r) ? 'falhas' : 'ok', totais, ...(r.build?.resultado ? { build: r.build.resultado } : {}), ...(r.cenariosSemResultado ? { cenariosSemResultado: r.cenariosSemResultado } : {}), ...(r.parcial ? { tarefa: r.parcial } : {}) };
+  return { ...base, situacao: execucaoComFalha(r) ? 'falhas' : 'ok', totais, ...(r.build?.resultado ? { build: r.build.resultado } : {}), ...(r.cenariosSemResultado ? { cenariosSemResultado: r.cenariosSemResultado } : {}), ...(r.cenariosSuspeitos ? { cenariosSuspeitos: r.cenariosSuspeitos } : {}), ...(r.parcial ? { tarefa: r.parcial } : {}) };
 }
 
 // resumo do lote, uma linha por story

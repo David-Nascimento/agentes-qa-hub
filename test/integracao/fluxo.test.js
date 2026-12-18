@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarMock } from '../../mock/servidor.js';
 import { carregarConfig, exigirHttps } from '../../src/core/config.js';
-import { executarFluxo, casarResultados } from '../../src/agentes/zeus.js';
+import { executarFluxo, casarResultados, execucaoComFalha } from '../../src/agentes/zeus.js';
 import { criarHermes } from '../../src/agentes/hermes.js';
 import { adicionarDestino } from '../../src/core/eventos.js';
 import { criarHefesto, caminhoJob, motivo, resultadoDoJenkins, resultadoGeral } from '../../src/agentes/hefesto.js';
@@ -334,5 +334,24 @@ test('Hefesto: JENKINS_JOB que é pasta roda o job de dentro (não dispara a pas
     assert.ok(b.casos.length >= 0 && b.numero > 0);
   } finally {
     mock.servidor.close();
+  }
+});
+
+test('tempo zero (ADR 0042): o caso que "passa" em 1 ms segura a aprovação e o comentário no Zephyr avisa', async () => {
+  const mock = criarMock({ falhar: 'nenhum-cenario-tem-isso', rapido: 'página inicial' });
+  await new Promise(ok => mock.servidor.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${mock.servidor.address().port}`;
+  const pasta = await mkdtemp(join(tmpdir(), 'agentes-tempo-zero-'));
+  try {
+    const r = await executarFluxo(carregarConfig({ JIRA_URL: base, JIRA_TOKEN: 't', ZEPHYR_CYCLE: 'PROJ-C1', JENKINS_URL: base, JENKINS_USER: 'a', JENKINS_TOKEN: 't', JENKINS_JOB: 'karate', POLL_MS: '10' }), 'PROJ-101', { saida: pasta });
+    assert.equal(r.build.resultado, 'SUCCESS');
+    assert.equal(r.cenariosSuspeitos, 1);
+    assert.match(r.suspeitos[0], /página inicial/i);
+    const comentarios = mock.estado().resultados.map(x => x.comment || '');
+    assert.ok(comentarios.some(c => /suspeito: aprovado em menos de 5 ms/.test(c)));
+    assert.equal(execucaoComFalha(r), true);
+  } finally {
+    mock.servidor.close();
+    await rm(pasta, { recursive: true, force: true });
   }
 });
